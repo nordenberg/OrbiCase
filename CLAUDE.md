@@ -1,0 +1,82 @@
+# CLAUDE.md – Globalt ärendehanteringssystem
+
+Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över organisationsgränser – från privatpersoner till konsult- och projektteam (version 1) och senare skolor och kommuner.
+
+> **Databasens sanning finns i `supabase/migrations/`.** SQL i specen är inte källan; ändra alltid via en ny migration. Avvikelser från ursprungsspecen listas i avsnitt 5.
+>
+> ⚠️ **Ärendemodellen i avsnitt 3 (träd, projekt som ärenden, åtkomst, checklista, fasta attribut) är beslutad men ännu inte införd i migrationerna.** `0001`/`0002` har fortfarande `projects`, `case_tasks`, `batch_id` och `github_*`-kolumner. Se att göra-listan i avsnitt 4. Där specen och migrationerna skiljer sig gäller specen.
+
+## Läge just nu
+- **Nästa arbete:** att göra-listan i [avsnitt 4](docs/spec/4-byggplan.md#att-göra-i-ordning) – arbeta om migrationerna, sedan steg 1 i byggplanen.
+- **Drift:** bara EU (`eu-north-1`). Datamodellen är förberedd för fler regioner, men relä, katalogsynk och US-projektet byggs först när en betalande kund kräver USA (avsnitt 6).
+- **Uppskjutet till efter första pilotfeedbacken:** tidpooler (avsnitt 3.H.4).
+- **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3), radering kontra arkiv (före `case_events` designas klart). Se avsnitt 5.
+
+## Kärnan i en mening per begrepp
+- **Allt är ett ärende** i ett träd: inköpslista, skoluppgift och projekt med delprojekt. Projekt = ärende med `kind = 'project'`. Inga deluppgifter, batcher eller separata projekt.
+- **Global inkorg:** en JOIN-fri rad per ärende jag är direkt inblandad i; flera e-postidentiteter på samma konto.
+- **Åtkomst:** arv från överordnat ärende som standard, lägen `inherit`/`org`/`owners`, urklickning, ägare ovanför ser alltid.
+- **E-postbrygga:** externa utan konto deltar via e-post (vilande konto); okända avsändare hamnar i för-inkorgen.
+- **Resursplanering:** tillgänglighet dag för dag × effektivitetsfaktor, kvarvarande tid sprids mellan start och deadline.
+
+## Specen – var finns vad
+Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnittsnumren används som hänvisningar i hela specen.
+
+| Avsnitt | Fil | Innehåll |
+|---|---|---|
+| 1 | [docs/spec/1-produkt.md](docs/spec/1-produkt.md) | Kärnkoncept, målgrupp för version 1, affärsmodell och planer |
+| 2 | Nedan | Teknisk stack och arkitekturprinciper |
+| 3 | [docs/spec/3-funktioner.md](docs/spec/3-funktioner.md) | A inkorg + för-inkorg, B ärendevy, C ärendeträd/projekt/fasta attribut, D åtkomst, E checklista/kapacitet, F filer, G integrationer, H resursplanering |
+| 4 | [docs/spec/4-byggplan.md](docs/spec/4-byggplan.md) | Byggplan och att göra-lista |
+| 5 | [docs/spec/5-avvikelser-och-oppna-fragor.md](docs/spec/5-avvikelser-och-oppna-fragor.md) | Avvikelser från ursprungsspecen, öppna frågor |
+| 6 | [docs/spec/6-dataregioner.md](docs/spec/6-dataregioner.md) | Dataregioner, `case_origin`, synkning, inloggning över regioner |
+| 7 | [docs/spec/7-sakerhet-prestanda-ekonomi.md](docs/spec/7-sakerhet-prestanda-ekonomi.md) | Säkerhet, prestanda, ekonomi |
+| 8 | [docs/spec/8-ekosystem.md](docs/spec/8-ekosystem.md) | Öppenhet/standard, Microsoft, Apple, Google |
+| 9 | Nedan | Konventioner |
+
+Ändras ett beslut: uppdatera rätt fil i `docs/spec/` och, om det påverkar läget eller kärnan, avsnitten ovan.
+
+---
+
+## 2. Teknisk stack
+
+> **Välj det tråkiga.** Varje beroende ska ha minst 5 års produktionsanvändning i stor skala *eller* ligga bakom ett eget gränssnitt så att det kan bytas. Inga experimentella funktioner i produktion. Så få runtimes och delar som möjligt. Varje leverantör har en dokumenterad utväg (Supabase: öppen källkod, kan självhostas; data är vanlig Postgres).
+
+- **Monorepo (pnpm workspaces) från start.** Turborepo kan läggas till senare som byggcache om byggtiden blir ett problem.
+  - `apps/web` – Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, PWA.
+  - `apps/mobile` – senare: native iOS-app med Expo/React Native (avsnitt 8).
+  - `apps/worker` – TypeScript-worker för asynkront utskick (se nedan).
+  - `packages/shared` – DB-typer (`supabase gen types`), Zod-scheman (bl.a. för projektens `field_schema`), API-klient, domänlogik som delas av webb, app och worker.
+  - `supabase/` – migrationer och pgTAP-tester. **Inga Edge Functions** (en runtime: Node). Webhooks i Next.js route handlers, bakgrundsjobb och regionrelä i `apps/worker`.
+- **Klient-state:** TanStack Query med optimistic updates.
+- **Rich text:** Tiptap (`@tiptap/react`, `@tiptap/extension-image`, `TaskList`/`TaskItem`) + `browser-image-compression` (skärmklipp → WebP före uppladdning). Innehållet struktureras så att det senare kan flyttas till Yjs (t.ex. Hocuspocus) för samtidig redigering utan datakonvertering.
+- **Backend:** Supabase i `eu-north-1` (Postgres, Auth, Realtime Broadcast, Storage).
+- **Inloggning:** Magic Link + OAuth (Microsoft/Entra ID, Apple, Google) från start. **Passkeys** (WebAuthn) läggs till när Supabase Auths stöd är kontrollerat och stabilt – se att göra-listan.
+- **Kö:** **pg-boss** (Node, Postgres `SKIP LOCKED`, i bruk sedan 2016) i samma databas – ingen ny infrastruktur. Inte pgmq/Supabase Queues (för ungt).
+- **Realtid:** Supabase Realtime Broadcast ligger bakom ett eget litet gränssnitt i `packages/shared`, så att det kan bytas mot egen WebSocket/SSE utan att appen påverkas (funktionen är relativt ny hos Supabase).
+- **Sök:** Postgres fulltext (svensk konfiguration) + `pg_trgm`. Separat sökmotor först om det behövs.
+- **E-post:** Postmark (in- och utgående). SPF/DKIM/DMARC kontrolleras i egen kod.
+- **Integrationer:** GitHub App (REST + webhooks), Stripe Billing (graduated pricing).
+- **Test & drift:** pgTAP (varje RLS-policy), Vitest (delad logik, worker), Playwright (huvudflöden), Sentry från första piloten.
+- **PDF/A-arkiv (Enterprise):** eget arbetspaket – generering (t.ex. Gotenberg) + validering (veraPDF).
+
+### Arkitekturprinciper
+1. **Behörighet i Postgres.** RLS, kolumnrättigheter och `SECURITY DEFINER`-hjälpfunktioner. Klienten pratar med Supabase direkt med användarens JWT; service role bara i server-kod (worker, webhooks, e-post, billing, inbjudningar).
+2. **Utskick i TypeScript, inte i PL/pgSQL.** Triggers gör bara två saker: håller data konsistent i samma transaktion (t.ex. `ancestor_ids`, låst deadline på tidpooler, skribentens egen inkorgsrad) och lägger ett jobb i kön. All fan-out – andras inkorgsrader, lyft, sammanställningar, `case_access`-omräkning, notiser, e-post, regionsynk – görs av `apps/worker`. Koden blir typad, testbar och delad.
+3. **Realtid via Broadcast, inte `postgres_changes`.** `postgres_changes` kontrollerar RLS per prenumerant och ändring och skalar dåligt. Workern (eller `realtime.broadcast_changes` från databasen) skickar på privata kanaler: `user:{user_id}` för inkorg/kapacitet och `case:{case_id}` för tråden. Kanalbehörighet via Realtime Authorization (RLS på `realtime.messages`).
+4. **JOIN-fria läsvägar** för inkorg och kapacitet (denormaliserat, inkrementellt uppdaterat).
+
+### Hosting & driftfrågor
+- Supabase Cloud körs på AWS. Kräver en kommun Azure eller svensk drift kan Supabase köras självhostat (t.ex. Azure) – med eget driftansvar. Ha ett svar klart före första upphandlingen; bygg inget som låser oss till Supabase Cloud-specifika funktioner utan att notera det.
+- Next.js-hosting i EU-region (t.ex. Vercel med EU-funktioner eller egen container).
+
+---
+
+## 9. Konventioner
+- TypeScript strict; generera DB-typer med `supabase gen types typescript` till `packages/shared`.
+- Delad logik (validering, domänregler, typer) ligger i `packages/shared`, aldrig duplicerad i webb/app/worker.
+- Nya tabeller: RLS på från start, policies med `(select auth.uid())`, och ett pgTAP-test per policy.
+- Triggers bara för konsistens i samma transaktion + köa jobb. Fan-out hör hemma i `apps/worker`.
+- Realtid: Broadcast på privata kanaler, aldrig `postgres_changes` för användardata.
+- Ingen affärslogik som bara finns i klienten.
+- Svenska i UI, engelska i kod och databas.

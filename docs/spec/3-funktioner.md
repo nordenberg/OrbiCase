@@ -1,0 +1,205 @@
+> Del av specen. Översikt, stack och konventioner finns i [CLAUDE.md](../../CLAUDE.md). Hänvisningar som "avsnitt 3.H" pekar på filen med samma nummer i den här mappen.
+
+## 3. Funktioner
+
+### A. Global inkorg (`/inbox`)
+- Listvyn läser **endast** `user_inbox_items` (inga JOINs). Mål < 10 ms.
+- Filterbrickor per identitet (t.ex. `Alla jobb`, `Privat`, `Kund A`); kapacitetsmätaren räknas om när filter ändras.
+- Varje inkorgsrad har en identitet (`user_inbox_items.identity_id`, som användaren själv kan byta). Identiteten styr vilket namn/vilken adress som **visas** för mottagarna och vart deras svar hamnar – inte den tekniska avsändaradressen (se 3.G). Ärendet sparar bara adressen personen bjöds in på (`case_participants.notify_email`). Se avsnitt 6.
+- Inkorgsstatus är per person: `E` sätter `inbox_state = 'done'` bara för mig.
+- Kortkommandon: `J`/`K`, `Enter`, `E`, `C`, `Cmd/Ctrl+Enter`.
+
+**Vilka rader finns**
+- **En rad per ärende jag är direkt inblandad i** (ägare, deltagare, gäst eller ansvarig) – vanliga ärenden, projekt och delprojekt behandlas lika.
+- Ärenden jag bara har *ärvd* åtkomst till (eller ser för att jag äger något överordnat) får ingen rad. De syns i det överordnade ärendets lista över underärenden.
+- Exempel skola: eleven har två rader (Läxa 1 och sin inlämning); läraren har en rad (Läxa 1).
+
+**Lyft** = raden hamnar överst och blir oläst; arkiverad (`E`) kommer tillbaka (`inbox_state = 'inbox'`, `is_unread = true`, ny `last_activity_at`).
+- Ny händelse i ett ärende (inlägg, statusändring, ny bilaga) från någon annan lyfter **bara de direkt inblandades rad för just det ärendet**.
+- **Ingenting lyfts uppåt i trädet** – varken vanliga överordnade ärenden eller projekt. Ett projekt lyfts bara av aktivitet i själva projektet.
+- Överordnade rader hålls aktuella genom att deras **sammanställning uppdateras utan lyft**. Deadline håller dem synliga (visas på raden, fångas av kapacitetsmätaren och veckofiltret).
+
+**Sammanställning på raden** (uppdateras tyst av triggers)
+- Antal underärenden per status i hela underträdet, t.ex. `12/25 klara · 3 väntar`, plus antal försenade.
+- Närmaste deadline i underträdet.
+- Mina återstående minuter.
+- Fler mätvärden att följa (t.ex. ett eget fält som "inlämnad") bestäms senare; underlaget finns i datamodellen.
+
+**Två vyer – samma rader**
+- **Vanlig vy:** platt lista sorterad på `last_activity_at`. Ärenden i projekt visas som fristående rader med en projektetikett (`Webbplats › Design`).
+- **Projektvy:** grupperad per projekt, delprojekt inuti sitt projekt. Inom ett projekt sorteras raderna på senaste aktivitet; projekten sorteras på senaste aktivitet bland sina rader. Ärenden utan projekt i gruppen "Utan projekt".
+- Oläst-status och `E` är desamma i båda vyerna (det är samma rader).
+- Projektetiketter fungerar också som filterbrickor, som identiteterna.
+- Varje rad bär `nearest_project_id` och `project_path` (rubriker från roten till närmaste projekt) så att båda vyerna kan läsas JOIN-fritt. `project_path` är text: för ärenden i en annan region/ett annat system är den `NULL` och rubrikerna hämtas därifrån (som `case_title`, se avsnitt 6). Grupperingen bygger på `nearest_project_id` och fungerar ändå.
+
+**Inne i ett ärende, projekt eller delprojekt** visar listan över underärenden *alla* underärenden jag har åtkomst till, även med ärvd åtkomst.
+
+**För-inkorg** – ett gemensamt begrepp för allt som kommer in från okända avsändare (ersätter "karantän"). Samma funktion för alla vägar in: e-post till min inadress från okända, svar i ett ärende från ej verifierad avsändare (hamnar hos ärendets ägare), och senare tilldelningar från andra system (avsnitt 6 och 8).
+- **Direkt till vanliga inkorgen:** min organisations domäner, avsändare jag redan arbetat med i ett ärende, adresser/domäner jag godkänt, domäner som organisationens administratör godkänt för alla.
+- **Allt annat → för-inkorgen.** Val per rad: *Godkänn den här gången*, *Godkänn alltid* (adress, domän eller – för administratör – hela organisationen), *Skräp* (avsändaren blockeras och släpps inte in igen).
+- **Verifiering först, godkännande sedan:** SPF/DKIM/DMARC respektive serversignatur kontrolleras innan godkännandelistan används. Ej verifierat kommer aldrig direkt in, oavsett lista.
+- **Bara metadata tills godkänt:** innehåll från okända servrar hämtas inte automatiskt (skydd mot attacker och mot att avsändaren ser att jag tittat).
+- **Inget viktigt får försvinna:** antalet visas tydligt, rader med nära deadline lyfts fram, deras tid visas separat i kapacitetsmätaren ("3 h väntar på godkännande").
+- **Gränser:** max antal per avsändare; obehandlade rader rensas efter 30 dagar.
+- **Avvisning är tyst:** blockerade avsändare får inget besked (bekräftar inte att adressen finns).
+- **Godkännanden kan återkallas** av användaren och administratören.
+- **AI (senare, när AI-principen i avsnitt 5 är beslutad):** bedömer (riktigt ärende/skräp/nätfiske), sammanfattar, föreslår (t.ex. "godkänn hela domänen") och upptäcker förväxlingsbara domäner. Regler: AI **föreslår, användaren bestämmer**; trolig skräp hamnar i en egen mapp och raderas aldrig tyst; AI kan **inte agera** (godkänna, blockera, hämta) – innehållet är data, inte instruktioner, eftersom för-inkorgen är just där angripare försöker lura systemet. Version 1 klarar sig med reglerna ovan.
+
+### B. Ärendevyn (`/cases/[id]`)
+- Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), händelseström (`case_events`), Tiptap-svarsruta.
+- Höger 30 %: underärenden, status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, bilagor.
+- Sökväg (breadcrumb) överst: `Projekt X › Delprojekt Y › Ärendet`. Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk till innehåll.
+- Projekt (`kind = 'project'`) öppnas som standard i en list-/tavelvy över underärendena; tråd och dokument ligger på egna flikar. Samma data, annan presentation.
+- Skapa underärende: skriv rubrik + Enter – inget formulär.
+- Skärmklipp via Ctrl/Cmd+V: komprimera till WebP → ladda upp till Storage-bucket `files` under `{owner_org_id}/files/{uuid}.webp` → rad i `stored_files` + `case_attachments` → i `content_json` sparas endast relativ sökväg:
+  ```json
+  { "type": "image", "attrs": { "src": "org_123/files/8f9a2b.webp", "alt": "Skärmklipp" } }
+  ```
+
+### C. Ärendeträd & projekt
+**Allt är ärenden i ett träd.** Det ersätter tre specialbegrepp från ursprungsspecen:
+
+| Tidigare | Nu |
+|---|---|
+| Deluppgift (`case_tasks`) | Underärende med ansvarig, `due_date` och `remaining_minutes` |
+| Batch (`batch_id`) | En knapp i UI som skapar underärenden (se nedan) – inget i datamodellen |
+| Projekt (`projects`) | Ärende med `kind = 'project'` |
+
+**Datamodell på `cases`**
+- `parent_case_id` – överordnat ärende (NULL = toppnivå).
+- `root_case_id`, `ancestor_ids uuid[]` (GIN-index), `depth` – denormaliserat så att åtkomst och aggregat inte kräver rekursiva frågor. Max djup 6.
+- `kind` – `'case'` (standard) eller `'project'`.
+- `description_json` – redigerbar beskrivning (Tiptap), inkl. checklista.
+- `remaining_minutes` – återstående tid för ansvarig (används av kapacitetsmätaren).
+- `access_mode` och `child_access_default` – se 3.D.
+- Ett underärende har alltid samma `owner_org_id` (och därmed region) som sitt överordnade ärende. Ett helt träd ligger i en region.
+- Flytt av ärende i trädet: räkna om `root_case_id`/`ancestor_ids`/`depth` och åtkomst för hela underträdet i samma transaktion.
+
+**Projekt**
+- Ett projekt är ett ärende som alla andra: ägare, deltagare, tråd, dokument/bilagor, status.
+- Får bara ligga på toppnivå eller under ett annat projekt (delprojekt i flera nivåer). Vanliga ärenden får ligga var som helst.
+- Projektet bär fältinställningarna för sitt underträd i tabellen `project_settings` (en rad per projektärende): `field_schema`, `enabled_standard_fields`, `enable_test_module`. De ligger inte på `cases`, som hålls smal. Ett ärende får sina fält från **närmaste projekt ovanför**; ett delprojekt ärver förälderns fält och kan lägga till egna. Värden i `cases.custom_fields`, validerade mot schemat server-side.
+- Testmodulen (`test_cases`, `test_runs`) pekar på projektärendet i stället för `projects`.
+- Statusfältet är detsamma som för ärenden; UI visar projektanpassade etiketter (t.ex. Aktiv/Pausad/Avslutad).
+- Ett vanligt ärende kan **befordras till projekt** (ändra `kind`) när det växer – inget flyttas eller kopieras. Kräver att ärendet ligger på toppnivå eller under ett projekt.
+
+**Fasta attribut på `cases`**
+Tumregel: ett attribut blir fast kolumn bara om (1) databasen måste sortera, filtrera, indexera eller räkna på det, (2) behörigheten bygger på det, (3) det synkas mellan regioner/system eller (4) en affärsregel kontrolleras server-side. Allt annat läggs i `description_json`, `custom_fields` (schema från projektet), underärenden eller händelser. Nya kolumner läggs till när piloten visar att de behövs.
+
+| Grupp | Kolumner (version 1) |
+|---|---|
+| Identitet och träd | `id`, `owner_org_id`, `parent_case_id`, `root_case_id`, `ancestor_ids`, `depth`, `kind` |
+| Innehåll | `title`, `description_json` |
+| Arbetsflöde | `status`, `assignee_id`, `due_date`, `start_date`, `remaining_minutes`, `priority` |
+| Åtkomst | `access_mode`, `child_access_default` |
+| Planering | `is_time_pool` (läggs till med tidpoolerna, efter första pilotfeedbacken) |
+| Livscykel | `created_by`, `created_at`, `updated_at`, `closed_at` |
+| Övrigt | `custom_fields` (jsonb) |
+
+- **`priority`** använder samma skala som checklistan: `1 | 2 | 3 | null` (1 = viktigast). Ett begrepp för prio i hela produkten.
+- **Kopplingar till andra system** ligger i `case_external_links (case_id, system, external_id, url, status, …)`, inte i kolumner på `cases`. GitHub är en rad (`system = 'github'`); Jira, Azure DevOps m.fl. blir nya rader, inte nya kolumner.
+- `archive_hash` och övriga arkivfält läggs till i arkivsteget.
+- **Svårt att ändra senare – ska vara rätt nu:** trädet, id:n, åtkomstmodellen, betydelsen av sparade händelsetyper och formatet mellan regioner/system. Det öppna API:et kallas **beta till efter piloten** så att kolumner fortfarande kan döpas om eller tas bort.
+
+**Knappen "Skapa ett underärende per person"** (ersätter batch)
+Väljer en grupp (`groups`) eller lista med personer och:
+1. lägger till dem som deltagare på det aktuella ärendet,
+2. skapar ett underärende per person med personen som **ägare** och `access_mode = 'owners'`.
+
+Exempel skola: läraren skapar "Läxa 1" (läge Alla), bifogar PDF:en och trycker på knappen för klassen. Varje elev ser Läxa 1 och sitt eget underärende; klasskamraternas underärenden syns inte. Läraren ser alla eftersom ägare ovanför alltid ser underärenden.
+
+### D. Åtkomst & synlighet
+**Roller på ett ärende** (`case_participants.role`)
+- **Ägare** (`owner`) – får ändra synlighet, lägga till/ta bort deltagare och klicka ur personer. Rollen gäller ärendet, inte datan: `owner_org_id` äger fortfarande datan (en elev som äger sitt underärende äger inte skolans data).
+- **Deltagare** (`participant`) och **gäst** (`guest`).
+- **Ansvarig** (`cases.assignee_id`) – blir automatiskt deltagare. Kan inte ändra synlighet. Används när en extern part eller kollega får en uppgift i ett ärende den inte ska styra.
+
+**Vem ser ett ärende?** En person har åtkomst om något av följande gäller:
+1. personen är **direkt inblandad**: deltagare, gäst eller ansvarig i ärendet;
+2. personen är **ägare av något överordnat ärende** – kan aldrig klickas ur;
+3. personen har **åtkomst till det överordnade ärendet** och ärendets `access_mode` tillåter arv:
+   - `inherit` (standard) – alla med åtkomst till det överordnade, utom de som klickats ur,
+   - `org` – som `inherit`, men bara medlemmar i ägarorganisationen (externa får inte arv). I en privat arbetsyta betyder det i praktiken "bara jag" – UI ska säga det tydligt,
+   - `owners` – inget arv; bara direkt inblandade och ägare ovanför.
+
+Regeln gäller på varje nivå: den som klickas ur ett delprojekt försvinner från allt under det.
+
+- **Klicka ur personer:** `case_access_exclusions (case_id, user_id)`. En lista över undantag, inte en frusen lista över vilka som har åtkomst – den som senare läggs till på det överordnade ärendet får automatiskt åtkomst. Regel 1 och 2 går före undantag.
+- **Standard för nya underärenden:** `child_access_default` på det överordnade ärendet (standard `inherit`); kan ändras per underärende. Mallar kan sätta det (t.ex. skoluppgift → `owners`).
+- **UI i klartext:** `Synlig för: alla i "Handla till helgen" utom Kalle`.
+- **Färdigräknad åtkomst:** tabellen `case_access (user_id, case_id)` uppdateras av triggers när deltagare, ägare, `access_mode`, undantag eller trädet ändras. RLS (`is_case_participant` ersätts av `has_case_access`) blir en indexuppslagning. (Inkorgsrader styrs däremot av direkt inblandning, inte av `case_access` – se 3.A.)
+- Med åtkomst till ett underärende men inte till det överordnade ser man bara det överordnade ärendets rubrik i sökvägen, inget innehåll.
+
+**Enskilda privata inlägg** (`case_events.visible_to_user_ids`) finns kvar: `NULL` = alla med åtkomst, annars bara författaren + listade (🔒). Strukturen (underärenden med `owners`) löser det mesta; detta är för enstaka viskningar.
+
+### E. Checklista & veckokapacitet
+**Checklista** – innehåll i ett ärende, inte underärenden.
+- Ligger i `cases.description_json` som Tiptap `TaskList`/`TaskItem` med kryssrutor.
+- Prio per punkt: attribut `priority: 1 | 2 | 3 | null` på `TaskItem` (1 = viktigast, standard ingen). Visas som liten färgad etikett. Sätts med klick eller `Alt+1/2/3`, `Alt+0` tar bort.
+- Ordning = den ordning man skrev. "Sortera efter prio" ändrar bara visningen, inte vad som sparas.
+- Påverkar inte inkorg eller kapacitet. Behöver en punkt ansvarig, deadline eller tid ska den vara ett underärende.
+- Begränsning i v1: samtidig redigering = sista sparning vinner. Senare: Yjs eller punkter som egna rader (även om vi vill kunna söka på prio över ärenden).
+
+**Veckokapacitet**
+- Mätaren överst i inkorgen visar per ISO-vecka (Europe/Stockholm) min belastning mot min **effektiva kapacitet** enligt resursplaneringen (3.H). Röd vid överbokning; klick filtrerar inkorgen till veckan.
+- Belastning = öppna ärenden (alla nivåer, inklusive tidpooler – de är ärenden) där jag är ansvarig och som har `due_date`. Kvarvarande tid sprids mellan start och deadline (3.H) – inte allt i deadlineveckan.
+- Läser `user_task_load` i hemregionen (matas från ärenden med ansvarig i stället för `case_tasks`).
+
+### F. Filer & lagring
+- `stored_files` = en fysisk fil; `case_attachments` = pekare. Sista pekaren borta → `marked_for_deletion_at` (trigger); ett schemalagt jobb raderar.
+- Bilagor i ärenden stängda > 90 dagar → kall lagring (`storage_tier = 'cold'`).
+- Vid `closed`: `archive_hash` (SHA-256); Enterprise exporterar ZIP (PDF/A + `data.json` + `/bilagor/`) till `archive_webhook_url`.
+
+### G. Integrationer
+- **GitHub:** "Skapa GitHub Issue" → rad i `case_external_links` (`system = 'github'`, issue-nummer, url, status). Webhook med `X-GitHub-Delivery` som `external_event_id` (`ON CONFLICT DO NOTHING`), logga `github_event`, uppdatera status.
+- **E-post – avsändare:** vi kan inte skicka från domäner vi inte kontrollerar (SPF/DKIM/DMARC stoppar det). Standard: `From: Erik Nordenberg via [Tjänsten] <noreply@vår-domän>` + `Reply-To: reply+{region}.{case_id}@vår-domän` + magic link. **Företagsplan:** kunden verifierar sin domän (DNS: SPF/DKIM-poster) och då skickas från deras egna adresser (`erik@kundA.se`). Egen sändardomän och dess rykte (uppvärmning, DMARC-rapporter) sköts från start.
+- **E-post – gäster utan konto:** inbjudan via e-post skapar ett **vilande konto** (`auth.admin.inviteUserByEmail`, ingen inloggning krävs). Gästen deltar enbart via e-post: svarar, bifogar, får notiser. Kontot aktiveras när personen klickar på inloggningslänken – då finns hela historiken redan där. Vilande konton räknas inte som användarlicenser.
+- **E-post – inkommande:** verifiera SPF/DKIM/DMARC och att avsändaren är deltagare – annars för-inkorgen (3.A, avsnitt 7); strippa citerad historik, ignorera `Auto-Submitted`, idempotens via Message-ID i `external_event_id`.
+- **Öppet API:** all behörighet i RLS → Outlook-add-in / MCP-klienter kan använda samma API. Partnerintegrationer (Microsoft, Apple, Google): avsnitt 8.
+
+### H. Resursplanering (`/planning`)
+Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadlines nås utan att någon överbelastas. Ingen tidrapportering i v1.
+
+**1. Tillgänglighet dag för dag** (ersätter `user_preferences.weekly_capacity_minutes`)
+- Grundschema per person: `user_work_schedule (user_id, weekday 1–7, minutes)`, standard 480 min mån–fre. Deltid = lägre minuter.
+- Undantag per datum: `user_availability_exceptions (user_id, date, minutes, reason)` – semester, sjukdom, föräldraledighet, halvdag. Senare hämtas frånvaro automatiskt från Outlook-kalendern via Microsoft Graph (avsnitt 8).
+- Röda dagar: `holidays (calendar_code, date, name)` + `organizations.holiday_calendar` (standard `SE`). Referensdata, samma i alla regioner.
+- Tillgänglig tid en dag = grundschema − undantag − röda dagar.
+
+**2. Effektivitetsfaktor**
+- `user_preferences.focus_factor`, standard 0,70 (Scrum focus factor).
+- Effektiv kapacitet = tillgänglig tid × faktor. 40 h i kalendern → 28 h effektivt. UI visar båda talen.
+- Alla uppskattningar (`remaining_minutes`, tidpooler) anges i **effektiva timmar**; faktorn används bara på kalendersidan.
+- Senare ev. faktor per organisation (konsult hos flera kunder).
+
+**3. Startdatum och utspridning** (gäller alla ärenden)
+- `cases.start_date` (frivilligt).
+- Kvarvarande tid sprids ut över personens effektiva kapacitet från `max(start_date, idag)` till `due_date`, proportionellt per dag. Lediga dagar får inget.
+- Att lägga tiden sent = sätta startdatum sent.
+- Ärenden utan deadline räknas inte in i kapaciteten (visas separat som "utan deadline").
+- Signal när någon ligger efter: samma kvarvarande tid trycks in på allt färre dagar → rött när det inte går ihop.
+
+**4. Tidpooler** – reserverad tid per person i ett projekt
+> **Byggs efter första pilotfeedbacken**, när Excel-kunden använt tillgänglighet, faktor, utspridning och planeringsvy några veckor och vi vet att pooler behövs. Designen nedan står fast; kolumnen `is_time_pool`, indexet och deadlinetriggern läggs till då.
+
+En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time_pool = true`. Det ger Anna ett eget arbetsutrymme för projektet: checklista över det hon ser är kvar, anteckningar, bilagor och tråd.
+- **Placering:** underärende direkt under projektet (`kind = 'project'`), med personen som ansvarig. En pool per (projekt, person) – unikt index på `(parent_case_id, assignee_id) WHERE is_time_pool`.
+- **Deadline låst till projektets:** trigger håller poolens `due_date` = projektets `due_date` och följer med när projektets deadline ändras. Kan inte ändras i poolen. Pool i delprojekt följer delprojektets deadline.
+- **Kapacitet:** räknas som vilket ärende som helst – `remaining_minutes` sprids mellan start och deadline.
+- **Skapas i planeringen:** "Anna ska lägga 20 h i A" → poolens `remaining_minutes` förifylls med 20 − Annas befintliga uppskattningar i A (3) = 17 h, går att justera.
+- **Dra från poolen:** när ett ärende i projektets underträd skapas med Anna som ansvarig, eller dess `remaining_minutes` ökar, frågar UI: *"Ta 5 h från tidpoolen i A (17 h kvar)?"* (förvalt ja). Närmaste projekts pool föreslås först. Poolen går inte under 0; tar man mer än som finns läggs resten ovanpå och syns som extra belastning. Naturligt flöde: en punkt i poolens checklista som växer görs om till eget ärende → frågan kommer automatiskt.
+- **Minskning** av ett ärende ger ingen fråga (oftast utfört arbete). Att lägga tillbaka tid i poolen är ett eget val. Arbete utan eget ärende: Anna minskar poolen själv.
+- **Ingår inte i projektets sammanställning** (`12/25 klara`, antal öppna, försenade) – pooler är reserverad tid, inte leveranser.
+- **Visas separat** i projektets lista över underärenden: `Tidpooler: Anna 17 h · Johan 10 h`, inte blandat med ärendena.
+- **Inkorg:** Anna har en rad för sin pool (hon är ansvarig). Den lyfts bara när någon annan skriver i den.
+- **Synlighet:** standard arv – projektets team ser poolen och anteckningarna (öppen planering). Vill personen ha privata anteckningar sätts `access_mode = 'owners'` på poolen.
+- **Ansvarig kan inte bytas.** Ska tid flyttas till Johan dras den från Annas pool och läggs i Johans.
+- **Behörighet:** projektets ägare ändrar poolens storlek; den ansvariga får minska sin egen pool och redigera innehållet.
+- **När projektet stängs** stängs poolerna; kvarvarande tid visas som ej förbrukad reservation i uppföljningen.
+
+**5. Planeringsvy**
+- Rutnät: personer × veckor (växla till dagar). Cell = belastning per projekt (ärenden + tidpooler) mot effektiv kapacitet, grön/gul/röd.
+- Projektkoll per projekt: projektets uppskattning (`remaining_minutes` på projektet) jämfört med planerat = ärendenas kvarvarande tid i underträdet + tidpooler. Varning: `⚠️ A: 24 h ej fördelade` eller `Ärendena överstiger projektets uppskattning`.
+- Avstämning: påminnelse till projektets ägare varje vecka (oftare nära deadline) – "Hur mycket är kvar i A?" + översyn av poolerna.
+- Import av befintlig plan och tillgänglighet från Excel/CSV vid onboarding.
+- Senare: knapp som föreslår fördelning (tidigast deadline först) och tidrapportering för planerat vs utfört.

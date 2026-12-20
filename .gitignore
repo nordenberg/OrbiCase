@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+coverage/
+.turbo/
+*.log
+.DS_Store
+
+# Hemligheter – checkas aldrig in
+.env
+.env.*
+!.env.example
+
+# Supabase lokalt
+supabase/.branches/
+supabase/.temp/
