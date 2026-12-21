@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from "@orbicase/shared";
-import { Card } from "@/components/ui";
+import { Avatar, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useInvite, useIsOrgAdmin, useMe,
@@ -42,7 +42,7 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
   const ctx = { caseId, kind, me, people, isAdmin };
 
   return (
-    <Card title={t("thread.title")}>
+    <Card title={t("thread.title")} bodyClassName="bg-zinc-100">
       <Composer caseId={caseId} people={people} myId={me} />
 
       {events.isError && <p className="mt-4 text-sm text-red-600">{t("thread.loadFailed", { detail: errorText(events.error) })}</p>}
@@ -79,7 +79,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
   const collapsed = resolved && !showResolved;
 
   return (
-    <li className={`rounded-lg border ${priv ? "border-amber-200 bg-amber-50" : "border-zinc-200"} ${resolved ? "opacity-80" : ""}`}>
+    <li className={`overflow-hidden rounded-lg border shadow-sm ${priv ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"} ${resolved ? "opacity-80" : ""}`}>
       <div className="p-3">
         <Header who={nameOf(t, people, topic.actor_id, me, topic.actor_email)} at={topic.created_at}>
           {resolved && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">{t("thread.resolvedBadge")}</span>}
@@ -94,15 +94,15 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
       </div>
 
       {collapsed ? (
-        <button onClick={() => setShowResolved(true)} className="w-full border-t border-zinc-100 px-3 py-2 text-left text-xs text-zinc-500 hover:bg-zinc-50">
+        <button onClick={() => setShowResolved(true)} className="w-full border-t border-zinc-200 bg-zinc-50 px-3 py-2 text-left text-xs text-zinc-500 hover:bg-zinc-100">
           {t("thread.showDiscussion", { count: messages.length })}
         </button>
       ) : (
         replies.length > 0 && (
-          <ol className="space-y-2 border-t border-zinc-100 py-2 pl-8 pr-3">
+          <ol className="space-y-3 border-t border-zinc-200 bg-zinc-50 py-3 pl-6 pr-3">
             {replies.map((r) =>
               r.event_type === "message" || r.event_type === "email_in" ? (
-                <li key={r.id}>
+                <li key={r.id} className="border-l-2 border-zinc-300 pl-3">
                   <Header who={nameOf(t, people, r.actor_id, me, r.actor_email)} at={r.created_at} />
                   <Message e={r} {...ctx} />
                 </li>
@@ -114,7 +114,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
         )
       )}
 
-      <div className="flex flex-wrap gap-3 border-t border-zinc-100 px-3 py-1.5 text-xs text-zinc-500">
+      <div className="flex flex-wrap gap-3 border-t border-zinc-200 px-3 py-1.5 text-xs text-zinc-500">
         <button onClick={() => setReplying((v) => !v)} className="hover:text-zinc-900">{t("thread.reply")}</button>
         <button
           onClick={() => resolve.mutate({ topicId: topic.id, resolved: !resolved })}
@@ -130,7 +130,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
 
       {converting && <ConvertForm caseId={caseId} topic={topic} onDone={() => setConverting(false)} />}
       {replying && (
-        <div className="border-t border-zinc-100 p-3 pl-8">
+        <div className="border-t border-zinc-200 bg-zinc-50 p-3 pl-6">
           <ReplyBox caseId={caseId} topicId={topic.id} myId={me} onSent={() => setReplying(false)} />
         </div>
       )}
@@ -141,8 +141,9 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
 function Header({ who, at, children }: { who: string; at: string; children?: React.ReactNode }) {
   const format = useFormat();
   return (
-    <div className="mb-1 flex items-baseline justify-between gap-2 text-xs text-zinc-500">
-      <span className="flex items-baseline gap-2">
+    <div className="mb-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
+      <span className="flex items-center gap-2">
+        <Avatar name={who} />
         <span className="font-semibold text-zinc-800">{who}</span>
         {children}
       </span>
@@ -400,7 +401,7 @@ function ReplyBox({ caseId, topicId, myId, onSent }: { caseId: string; topicId: 
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
         rows={2}
         placeholder={t("thread.replyPlaceholder")}
-        className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
+        className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
       />
       <button type="submit" disabled={!text.trim()} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
         {t("thread.reply")}
@@ -437,7 +438,7 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
         rows={3}
         placeholder={t("thread.newTopicPlaceholder")}
         className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-zinc-900 ${
-          privateMode ? "border-amber-300 bg-amber-50" : "border-zinc-300"
+          privateMode ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"
         }`}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">

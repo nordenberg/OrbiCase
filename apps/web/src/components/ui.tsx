@@ -17,9 +17,11 @@ type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
   actions?: ReactNode;
   /** Padding of the body; "none" for lists that run edge to edge. */
   padding?: "normal" | "none";
+  /** Extra classes for the body, e.g. a grey inside for the thread. */
+  bodyClassName?: string;
 };
 
-export function Card({ title, meta, actions, padding = "normal", className = "", children, ...rest }: CardProps) {
+export function Card({ title, meta, actions, padding = "normal", bodyClassName = "", className = "", children, ...rest }: CardProps) {
   return (
     <section {...rest} className={`overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm ${className}`}>
       {(title || actions) && (
@@ -31,7 +33,7 @@ export function Card({ title, meta, actions, padding = "normal", className = "",
           {actions && <div className="flex items-center gap-3 text-xs">{actions}</div>}
         </header>
       )}
-      <div className={padding === "none" ? "" : "p-4"}>{children}</div>
+      <div className={`${padding === "none" ? "" : "p-4"} ${bodyClassName}`}>{children}</div>
     </section>
   );
 }
@@ -49,6 +51,25 @@ export function StatusBadge({ status, kind = "case" }: { status: string; kind?: 
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLE[status] ?? STATUS_STYLE.open}`}>
       {t(statusKey(status, kind))}
+    </span>
+  );
+}
+
+/** A round badge with the person's initial – makes it quick to see who wrote what. */
+export function Avatar({ name, muted = false }: { name: string; muted?: boolean }) {
+  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
+  // A stable colour per name, from a small calm palette.
+  const palette = ["bg-sky-600", "bg-emerald-600", "bg-violet-600", "bg-rose-600", "bg-amber-600", "bg-teal-600", "bg-indigo-600"];
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return (
+    <span
+      aria-hidden
+      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${
+        muted ? "bg-zinc-400" : palette[h % palette.length]
+      }`}
+    >
+      {initial}
     </span>
   );
 }

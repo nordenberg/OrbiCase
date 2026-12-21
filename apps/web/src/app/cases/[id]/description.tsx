@@ -149,15 +149,17 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
     <Card
       title={t("description.title")}
       actions={
-        <span className="text-zinc-400">
+        <>
+        {canEdit && <Toolbar editor={editor} />}
+        <span className="min-w-12 text-right text-zinc-500">
           {uploading > 0 && t("description.imageUploading")}
           {uploading === 0 && status === "saving" && t("description.saving")}
           {uploading === 0 && status === "saved" && t("description.saved")}
           {uploading === 0 && status === "error" && <span className="text-red-600">{t("description.unsaved")}</span>}
         </span>
+        </>
       }
     >
-      {canEdit && <Toolbar editor={editor} />}
       {readOnlyEmpty ? (
         <p className="text-sm text-zinc-400">{t("description.empty")}</p>
       ) : (
@@ -188,10 +190,10 @@ function Toolbar({ editor }: { editor: Editor }) {
     }),
   });
   const btn = (active: boolean) =>
-    `rounded px-2 py-0.5 text-sm ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`;
+    `h-6 min-w-6 rounded px-1.5 text-sm leading-6 ${active ? "bg-zinc-800 text-white" : "text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900"}`;
   const chain = () => editor.chain().focus();
   return (
-    <div className="mb-1 flex flex-wrap gap-1">
+    <div className="flex flex-wrap items-center gap-0.5 border-r border-zinc-300 pr-3">
       <button type="button" title={t("description.bold")} className={`${btn(state.bold)} font-bold`} onClick={() => chain().toggleBold().run()}>B</button>
       <button type="button" title={t("description.italic")} className={`${btn(state.italic)} italic`} onClick={() => chain().toggleItalic().run()}>I</button>
       <button type="button" title={t("description.heading")} className={btn(state.heading)} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H</button>
