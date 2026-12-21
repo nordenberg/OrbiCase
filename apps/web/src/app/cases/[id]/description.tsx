@@ -398,7 +398,8 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
 // ---------------------------------------------------------------------------
 // The checklist (decision 2026-12-21): a heading in the user's language above it (shown, not
 // stored – the document stays language-free), and the items sorted when a priority is left
-// or an item is ticked: open items by priority 1, 2, 3, then without priority; done items last.
+// or an item is ticked: open items by priority 1, 2, 3, then without priority; done items last,
+// most recently ticked first.
 // The sort changes the saved order (stable within each group).
 // ---------------------------------------------------------------------------
 const ChecklistList = TaskList.extend({
@@ -424,7 +425,19 @@ function ChecklistView({ editor, getPos }: NodeViewProps) {
 
 function sortKey(item: { attrs: Record<string, unknown> }) {
   const p = item.attrs.priority;
-  return (item.attrs.checked ? 10 : 0) + (p === 1 || p === 2 || p === 3 ? p : 4);
+  if (item.attrs.checked) return 10; // done: ordered by date only (byCheckedAt)
+  return p === 1 || p === 2 || p === 3 ? p : 4;
+}
+
+/** Done items: most recently ticked first; those without a date (ticked before dates existed) last. */
+function byCheckedAt(a: { attrs: Record<string, unknown> }, b: { attrs: Record<string, unknown> }) {
+  if (!a.attrs.checked || !b.attrs.checked) return 0;
+  const ta = typeof a.attrs.checkedAt === "string" ? Date.parse(a.attrs.checkedAt) : NaN;
+  const tb = typeof b.attrs.checkedAt === "string" ? Date.parse(b.attrs.checkedAt) : NaN;
+  if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
+  if (Number.isNaN(ta)) return 1;
+  if (Number.isNaN(tb)) return -1;
+  return tb - ta;
 }
 
 /** Re-order the checklist that contains the item at `itemPos`. */
@@ -439,7 +452,7 @@ function sortChecklist(editor: Editor, itemPos: number | undefined) {
     if (list.type.name !== "taskList" || $pos.depth === 0) return;
     const items: { node: typeof list; i: number }[] = [];
     list.forEach((node, _offset, i) => items.push({ node, i }));
-    const sorted = [...items].sort((a, b) => sortKey(a.node) - sortKey(b.node) || a.i - b.i);
+    const sorted = [...items].sort((a, b) => sortKey(a.node) - sortKey(b.node) || byCheckedAt(a.node, b.node) || a.i - b.i);
     if (sorted.every((x, i) => x.i === i)) return;
     const from = $pos.before();
     const start = from + 1;
