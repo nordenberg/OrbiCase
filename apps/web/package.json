@@ -37,7 +37,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "packageManager": "pnpm@12.30.1"
 }
