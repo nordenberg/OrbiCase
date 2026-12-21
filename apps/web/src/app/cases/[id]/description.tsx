@@ -12,6 +12,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import imageCompression from "browser-image-compression";
+import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
 import { useErrorText } from "@/lib/i18n";
 import { uploadCaseFile, useCanContribute, useImageUrl, useUpdateCase } from "@/lib/queries";
@@ -176,7 +177,10 @@ function Toolbar({ editor }: { editor: Editor }) {
       <button type="button" title={t("description.heading")} className={btn(state.heading)} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H</button>
       <button type="button" title={t("description.bulletList")} className={btn(state.bullet)} onClick={() => chain().toggleBulletList().run()}>•</button>
       <button type="button" title={t("description.orderedList")} className={btn(state.ordered)} onClick={() => chain().toggleOrderedList().run()}>1.</button>
-      <button type="button" title={t("description.taskList")} className={btn(state.task)} onClick={() => chain().toggleTaskList().run()}>☑</button>
+      <button type="button" title={t("description.taskList")} className={btn(state.task)} onClick={() => {
+        if (!state.task) focusNewPriority = true;
+        chain().toggleTaskList().run();
+      }}>☑</button>
     </div>
   );
 }
@@ -192,6 +196,7 @@ const PriorityTaskItem = TaskItem.extend({
       ...this.parent?.(),
       priority: {
         default: null,
+        keepOnSplit: false, // a new row starts without priority
         parseHTML: (el: HTMLElement) => {
           const v = Number(el.getAttribute("data-priority"));
           return v === 1 || v === 2 || v === 3 ? v : null;
@@ -205,6 +210,11 @@ const PriorityTaskItem = TaskItem.extend({
       this.editor.isActive("taskItem") && this.editor.commands.updateAttributes("taskItem", { priority });
     return {
       ...this.parent?.(),
+      Enter: () => {
+        const ok = this.editor.commands.splitListItem(this.name);
+        if (ok) focusNewPriority = true;
+        return ok;
+      },
       "Alt-1": set(1),
       "Alt-2": set(2),
       "Alt-3": set(3),
@@ -249,11 +259,42 @@ const PRIORITY_STYLE: Record<number, string> = {
   3: "border-zinc-200 bg-zinc-100 text-zinc-600",
 };
 
+// Set when a row is created (Enter, or the checklist turned on): that row starts in its
+// priority field. Typing 1–3 sets it and moves on to the text; any other character goes
+// straight into the text – so a priority is offered, never required.
+let focusNewPriority = false;
+
 function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const { t } = useTranslation();
   const checked = Boolean(node.attrs.checked);
   const priority = (node.attrs.priority as number | null) ?? null;
   const editable = editor.isEditable;
+  const prioRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!focusNewPriority || !editable) return;
+    const pos = getPos();
+    const sel = editor.state.selection.from;
+    if (pos != null && sel > pos && sel < pos + node.nodeSize) {
+      focusNewPriority = false;
+      prioRef.current?.focus();
+    }
+    // Only when the row appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** On to the row's text (the editor's cursor never left it), optionally typing a character. */
+  function toText(char?: string) {
+    const chain = editor.chain().focus();
+    if (char) chain.insertContent(char);
+    chain.run();
+  }
+
+  function setPriority(p: number | null, thenText: boolean) {
+    updateAttributes({ priority: p });
+    if (thenText) toText();
+  }
+
   return (
     <NodeViewWrapper className={`task-row ${checked ? "is-checked" : ""}`}>
       <span contentEditable={false} className="task-cell">
@@ -270,27 +311,38 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
       </span>
       <span contentEditable={false} className="task-cell">
         <input
+          ref={prioRef}
           value={priority ?? ""}
           readOnly={!editable}
           inputMode="numeric"
           maxLength={1}
-          placeholder="–"
+          placeholder={t("description.priorityPlaceholder")}
           aria-label={t("description.priority")}
           title={t("description.priorityTitle")}
           onChange={(e) => {
+            // Fallback for on-screen keyboards that send no key events.
             const v = Number(e.target.value.slice(-1));
-            updateAttributes({ priority: v === 1 || v === 2 || v === 3 ? v : null });
+            setPriority(v === 1 || v === 2 || v === 3 ? v : null, v === 1 || v === 2 || v === 3);
           }}
           onBlur={() => sortChecklist(editor, getPos())}
           onKeyDown={(e) => {
-            // Enter or arrow right: on to the text.
-            if (e.key === "Enter" || e.key === "ArrowRight") {
+            if (!editable || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === "1" || e.key === "2" || e.key === "3") {
               e.preventDefault();
-              editor.commands.focus();
+              setPriority(Number(e.key), true);
+            } else if (e.key === "0" || e.key === "Backspace" || e.key === "Delete") {
+              e.preventDefault();
+              setPriority(null, false);
+            } else if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) {
+              e.preventDefault();
+              toText();
+            } else if (e.key.length === 1) {
+              e.preventDefault();
+              toText(e.key); // no priority wanted – the character starts the text
             }
           }}
-          className={`h-5 w-6 rounded-full border text-center text-xs font-semibold outline-none placeholder:text-zinc-300 focus:ring-2 focus:ring-blue-300 ${
-            priority ? PRIORITY_STYLE[priority] : "border-dashed border-zinc-200 bg-transparent"
+          className={`h-5 w-8 rounded-full border text-center text-xs font-semibold outline-none placeholder:text-transparent focus:ring-2 focus:ring-blue-400 focus:placeholder:text-zinc-400 ${
+            priority ? PRIORITY_STYLE[priority] : "border-dashed border-zinc-200 bg-transparent focus:border-blue-300 focus:bg-blue-50"
           }`}
         />
       </span>
@@ -346,7 +398,27 @@ function sortChecklist(editor: Editor, itemPos: number | undefined) {
     const sorted = [...items].sort((a, b) => sortKey(a.node) - sortKey(b.node) || a.i - b.i);
     if (sorted.every((x, i) => x.i === i)) return;
     const from = $pos.before();
+    const start = from + 1;
+
+    // Where is the cursor: which item, and how far into it?
+    const sel = state.selection.from;
+    let cursor: { i: number; offset: number } | null = null;
+    let at = start;
+    items.forEach(({ node, i }) => {
+      if (sel > at && sel < at + node.nodeSize) cursor = { i, offset: sel - at };
+      at += node.nodeSize;
+    });
+
     const tr = state.tr.replaceWith(from, from + list.nodeSize, list.type.create(list.attrs, sorted.map((x) => x.node)));
+    if (cursor) {
+      const { i: ci, offset } = cursor;
+      let newAt = start;
+      for (const x of sorted) {
+        if (x.i === ci) break;
+        newAt += x.node.nodeSize;
+      }
+      tr.setSelection(TextSelection.near(tr.doc.resolve(newAt + offset)));
+    }
     editor.view.dispatch(tr);
   });
 }
