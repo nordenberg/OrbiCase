@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PAGE } from "@/components/ui";
+import { Logo } from "@/components/logo";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
@@ -21,7 +22,7 @@ export function AppHeader() {
   return (
     <header className="bg-zinc-900 text-zinc-100">
       <div className={`${PAGE} flex items-center justify-between py-3`}>
-        <Link href="/inbox" className="font-semibold text-white">OrbiCase</Link>
+        <Link href="/inbox" aria-label="OrbiCase" className="rounded-md hover:opacity-90"><Logo /></Link>
         <div className="flex items-center gap-4 text-sm">
           {reportCount > 0 && (
             <Link href="/reports" className="rounded-full bg-amber-400 px-2.5 py-0.5 font-medium text-zinc-900 hover:bg-amber-300">

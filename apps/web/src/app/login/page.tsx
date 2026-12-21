@@ -6,12 +6,14 @@ import { Suspense } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { getSupabase } from "@/lib/supabase/client";
 import { LanguagePicker } from "@/components/app-header";
+import { Logo } from "@/components/logo";
 import { useErrorText } from "@/lib/i18n";
 
 export default function LoginPage() {
   const { t } = useTranslation();
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+      <Logo tone="light" />
       <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-8 shadow-sm">
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-semibold">{t("login.title")}</h1>
