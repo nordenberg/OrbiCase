@@ -17,30 +17,39 @@
 Öppet API + export dokumenteras löpande från steg 1.
 
 ### Att göra (i ordning)
+Status kontrollerad mot `supabase/migrations/` 2026-12-21.
+
+**Klart**
 - [x] **Kontrollera passkey-stödet i Supabase Auth** – kontrollerat 2026-12-21: passkeys finns men är märkta BETA i Supabase. Magic Link + OAuth tills vidare (avsnitt 7).
-- [ ] **Regioner som data i stället för hårdkodat** (innan migrationerna körs på riktigt): skapa tabell `regions` (`code` t.ex. `eu-north-1`, `short_code` t.ex. `eu` för svarsadressen `reply+{short_code}.{case_id}@`, `relay_url`, `is_active`). Låt `all_regions()` läsa från den och ersätt alla `CHECK (... in ('eu-north-1', 'us-east-1'))` med FK mot `regions(code)`. Tabellen ska ha samma innehåll i alla regionprojekt. Uppdatera avsnitt 6 så att en ny region = en rad + driftsättning (nytt projekt, signeringsnyckel, `REGION_PEERS`, worker).
-- [ ] **`case_origin` i stället för `case_region`** (avsnitt 6, samma tillfälle som `regions`): byt kolumnen på `user_inbox_items` och `user_task_load` mot systemets adress, nyckel `(case_origin, case_id)`, kanonisk URL per ärende, och dokumentera formatet mellan regionerna som öppet format.
-- [ ] **Arbeta om migrationerna till ärendemodellen i avsnitt 3** (innan de körs på riktigt – skriv om `0001`/`0002` direkt, ingen data finns):
-  - [ ] `cases`: `parent_case_id`, `root_case_id`, `ancestor_ids`, `depth` (max 6), `kind`, `description_json`, `remaining_minutes`, `access_mode`, `child_access_default` – enligt tabellen "Fasta attribut" i 3.C. `priority` som `1/2/3/null`. Fältinställningarna från `projects` till ny tabell `project_settings`. `github_*` till ny tabell `case_external_links`. Ta bort `batch_id`/`batch_title`, `project_id` och arkivfälten (kommer i arkivsteget).
-  - [ ] Triggers: underärende ärver `owner_org_id` och fyller `root_case_id`/`ancestor_ids`/`depth`; projekt bara på toppnivå eller under projekt; ansvarig blir automatiskt deltagare; flytt räknar om underträdet.
-  - [ ] Ta bort `projects` och `case_tasks`; låt `test_cases`/`test_runs` peka på projektärendet.
-  - [ ] `case_access_exclusions` + färdigräknad `case_access`; ersätt `is_case_participant` med `has_case_access` i alla policies och i Storage.
-  - [ ] Inkorg: en rad per direkt inblandning; lyft bara för direkt inblandade i ärendet där händelsen skedde; tyst uppdatering av sammanställningen (status per underträd, försenade, närmaste deadline) på alla överordnade rader; `nearest_project_id` + `project_path` på raden för projektvyn. Tänk på kostnaden: en händelse djupt i ett stort träd uppdaterar sammanställningen för alla förfäder – räkna inkrementellt (+1/−1 per status) i stället för att räkna om hela underträdet.
-  - [ ] `user_task_load` och kapacitet från ärenden med ansvarig (tidpooler ingår som ärenden); regionsynkningen i `0002` anpassas på samma sätt.
-  - [ ] Resursplanering (3.H): `cases.start_date`, `user_work_schedule`, `user_availability_exceptions`, `holidays` + `organizations.holiday_calendar`, `user_preferences.focus_factor` (ersätter `weekly_capacity_minutes`). Skriv om `get_user_weekly_capacity` till effektiv kapacitet per dag och utspridning mellan start och deadline.
-  - [ ] **Tidpooler (3.H.4) – efter första pilotfeedbacken:** `cases.is_time_pool` (unikt index per projekt + ansvarig), trigger som låser deadline till projektets, pooler undantas från projektets sammanställning, frågan "ta från poolen?" i UI.
-  - [ ] Ägarbehörighet: bara ägare får ändra `access_mode`, undantag och deltagare; ägare ovanför kan inte klickas ur eller tas bort.
-  - [ ] Asynkront utskick (avsnitt 2 princip 2 och avsnitt 7): triggers behåller bara konsistens i samma transaktion + lägger jobb i kön (pg-boss). Andras inkorgsrader, lyft, sammanställningar, `case_access`-omräkning, notiser, e-post och regionsynk flyttas från PL/pgSQL till `apps/worker` (TypeScript). `deliver_to_user`/`apply_region_message` i `0002` skrivs om därefter.
-  - [ ] Ta bort `alter publication supabase_realtime add table …` ur migrationerna; inför Realtime Authorization-policies på `realtime.messages` för kanalerna `user:{id}` och `case:{id}`.
-  - [ ] pgTAP-tester för varje RLS-policy och för åtkomstreglerna i 3.D (arv, `org`, `owners`, urklickning, ägare ovanför).
-  - [ ] Gästregler: gäster får inte skapa ärenden i ägarorganisationen; domänspärren räknar gäster; gästers uppladdningar mot ägarens kvot.
-  - [ ] Revisionslogg (append-only) för ändringar av åtkomst, deltagare, ägare, `access_mode` och undantag.
-  - [ ] För-inkorg (3.A): tabell för väntande poster (källa, avsändare, verifieringsresultat, metadata, utgångsdatum), godkännandelistor per användare och organisation (adress/domän), blocklista, flöde för godkänn/godkänn alltid/skräp. Används av e-postbryggan i v1; samma tabell tar senare emot tilldelningar från andra system.
-- [ ] Kör `0001` och `0002` i EU-projektet (`eu-north-1`), lägg in rad i `region_config` och `regions`, testa triggers och RLS med flera användare (inbjudan, inlägg, privat inlägg, underärende med `inherit`/`org`/`owners`, urklickning, kapacitet). Regiontabellerna och `region_outbox` finns, men utkorgen används inte så länge det bara finns en region.
+- [x] **Regioner som data** (`0001`): `regions` (`code`, `short_code`, `relay_url`, `is_active`), `region_config` (en rad per projekt), `current_region()`, `current_origin()`, `all_regions()`. `organizations.data_region` med FK mot `regions` och trigger som kräver databasens region.
+- [x] **`case_origin` i stället för `case_region`** (`0003`): inkorgens nyckel är `(user_id, case_origin, case_id)`. Kvar: samma på `user_task_load` när den byggs, och formatet mellan regionerna dokumenterat som öppet format (när relän byggs).
+- [x] **Ärendemodellen i avsnitt 3** (`0002`–`0013`, inga gamla migrationer skrivs om längre – ändringar sker i nya migrationer):
+  - [x] `cases` med träd (`parent_case_id`, `root_case_id`, `ancestor_ids`, `depth` max 6), `kind`, `access_mode`, `child_access_default`, `priority`, `start_date`, `remaining_minutes`. Inga FK mot `auth.users` på ärendetabellerna.
+  - [x] Triggers: underärende ärver ägarorganisation och träd; projekt bara på toppnivå eller under projekt; flytt räknar om underträdet.
+  - [x] `case_access_exclusions` + färdigräknad `case_access`, `has_case_access` i alla policies. Bara ägare ändrar åtkomstläge, flytt, deltagare och urklickning.
+  - [x] Inkorg: en rad per direkt inblandning, JOIN-fri, med sökväg (`path_ids`/`path_titles`) för projektvyn.
+  - [x] Händelser (`case_events`), trådämnen, redigera/ta bort med historik, anmäl inlägg, `audit_log`.
+  - [x] pgTAP-tester per policy för det som är byggt (`supabase/tests/`, körs med `pnpm db:check`).
+- [x] Migrationerna körs i EU-projektet (`eu-north-1`) med rad i `region_config`.
+- [x] Steg 1 i byggplanen (inloggning, inkorg, skapa ärende, ärendesida) och delar av steg 2 (tråd, underärenden). Språk: svenska + engelska, standard per organisation.
+
+**Nästa (beslut 2026-12-21, i den här ordningen)**
+- [ ] **Inbjudningar till ärenden** (steg 3, utan e-postbryggan): bjud in en person med e-post. Uppslaget e-post → användare görs i **en egen funktion**, så att den senare kan fråga den globala katalogen (`email_directory`, avsnitt 6) i stället för den egna regionens konton. Flytta ägarskap (3.D) byggs i samma veva.
+- [ ] **Asynkront utskick via en enda leveransfunktion** (avsnitt 2 princip 2 och avsnitt 7): triggers behåller bara konsistens i samma transaktion + lägger jobb i kön (pg-boss). Andras inkorgsrader, lyft, `case_access`-omräkning, notiser och e-post flyttas från PL/pgSQL till `apps/worker`. **All leverans till en användares inkorg går genom en funktion (`deliver_to_user`)** – det är där regionsynken kopplas på senare: samma region → direkt, annan region → utkorg (text strippas). I dag skriver flera triggers direkt i `user_inbox_items` och hoppar över användare med konto i annan region (`inbox_on_participant`).
+- [ ] **Regel tills dess:** inga nya direkta uppslag mot `auth.users` för namn eller e-post utöver de som finns (`case_people`, `open_reports`). Personer från andra regioner har inget konto här och blir annars "Okänd".
+
+**Kvar av ärendemodellen**
+- [ ] Sammanställning per underträd på inkorgsraden (`subtree_total`/`_done`/`_waiting`/`_overdue`/`_next_due` finns som kolumner men räknas inte än). Räkna inkrementellt (+1/−1 per status) i workern i stället för att räkna om hela underträdet.
+- [ ] `project_settings` (fältinställningar) och `case_external_links` (GitHub).
+- [ ] `user_task_load` och kapacitet från ärenden med ansvarig (tidpooler ingår som ärenden).
+- [ ] Resursplanering (3.H): `user_work_schedule`, `user_availability_exceptions`, `holidays` + `organizations.holiday_calendar`, effektiv kapacitet per dag och utspridning mellan start och deadline.
+- [ ] **Tidpooler (3.H.4) – efter första pilotfeedbacken:** `cases.is_time_pool` (unikt index per projekt + ansvarig), trigger som låser deadline till projektets, pooler undantas från projektets sammanställning, frågan "ta från poolen?" i UI.
+- [ ] Realtid: Realtime Authorization-policies på `realtime.messages` för kanalerna `user:{id}` och `case:{id}`; aldrig `postgres_changes`.
+- [ ] Gästregler: gäster får inte skapa ärenden i ägarorganisationen; domänspärren räknar gäster; gästers uppladdningar mot ägarens kvot.
+- [ ] Revisionslogg (append-only) även för ändringar av åtkomst, deltagare, ägare, `access_mode` och undantag (`audit_log` finns och används för inlägg).
+- [ ] För-inkorg (3.A): tabell för väntande poster (källa, avsändare, verifieringsresultat, metadata, utgångsdatum), godkännandelistor per användare och organisation (adress/domän), blocklista, flöde för godkänn/godkänn alltid/skräp. Används av e-postbryggan i v1; samma tabell tar senare emot tilldelningar från andra system.
 - [ ] Lasttest (avsnitt 7): ärende med 500 deltagare och projektträd med 6 nivåer/2 000 ärenden – inlägg ska kännas omedelbart, inkorg < 10 ms.
-- [ ] Steg 1 i byggplanen.
 - [ ] **Språk i e-post** (beslut 2026-12-21: UI på flera språk): inloggningsmejlet kommer från Supabase Auths mall och finns bara på ett språk. När e-postbryggan byggs skickas all e-post från `apps/worker` via Postmark med mall per språk; externa utan konto får organisationens språk (`organizations.locale`, finns sedan 0013).
-- [ ] **Flytta ägarskap** (3.D): administratören flyttar ägarskapet för organisationens ärenden från en person till en annan utan att se innehållet. Byggs med inbjudningar/deltagarhantering. Loggas i `audit_log`.
 - [ ] **Nödåtkomst** (3.D) – först när en kund kräver det: orsak, tidsgräns, logg, avisering till ägare och deltagare, ev. två administratörer.
 
 **När USA ska öppnas** (först när en betalande kund kräver det – avsnitt 6, "Driftläge"):
@@ -49,9 +58,11 @@
   - [ ] Logga in i EU, anropa US-projektet med samma access token: PostgREST (`select` med RLS), Storage (ladda upp/läs fil) och Realtime (privat Broadcast-kanal med Realtime Authorization).
   - [ ] Kontrollera att `auth.uid()` i US ger användarens id.
   - [ ] Fungerar det inte: designa token-utbyte via en endpoint i Next.js/`apps/worker` och uppdatera avsnitt 6.
+- [ ] **Global katalog** (avsnitt 6): `user_directory` och `email_directory`, replikerade till alla regioner. Inbjudningarnas e-postuppslag och namn på personer i andra regioner går via katalogen.
 - [ ] **Luckor med flera regioner** (avsnitt 6):
-  - [ ] `project_path` strippas vid leverans till annan region (som `case_title`); klienten hämtar sökvägen från ärendets region.
+  - [ ] `case_title` och `path_titles` strippas vid leverans till annan region; klienten hämtar titel och sökväg från ärendets region.
   - [ ] Effektiv kapacitet per dag synkas från hemregionen till organisationernas regioner för planeringsvyn – bara minuter, aldrig orsak.
   - [ ] Sök över regioner: parallella sökanrop per region, sammanslagning i klienten.
-- [ ] Bygg regionrelän i `apps/worker` (Node, schemalagt jobb i pg-boss i stället för pg_cron + pg_net) med utkastet i `supabase/functions/region-relay` som underlag; ta sedan bort `supabase/functions/`. Verifiera att inkorgen uppdateras över regioner.
+  - [ ] Organisationens standardspråk (`my_locale`) ser bara organisationer i hemregionen – synka språket med medlemskapet.
+- [ ] Bygg regionrelän i `apps/worker` (Node, schemalagt jobb i pg-boss) med utkastet `docs/arkiv/region-relay.ts` och `docs/arkiv/0002_multi_region.sql` (utkorg, `apply_region_message`) som underlag. Verifiera att inkorgen uppdateras över regioner.
 - [ ] Driftsätt US-projektet enligt "Driftsättning per region" (avsnitt 6) och testa med två användare i olika regioner.

@@ -1,6 +1,8 @@
 > Del av specen. Översikt, stack och konventioner finns i [CLAUDE.md](../../CLAUDE.md). Hänvisningar som "avsnitt 3.H" pekar på filen med samma nummer i den här mappen.
 
-## 6. Dataregioner (EU + USA) – `0002_multi_region.sql`
+## 6. Dataregioner (EU + USA)
+
+> Förberett i `0001`/`0003` (regioner, `case_origin`). Utkorg, relä och katalog finns som utkast i `docs/arkiv/0002_multi_region.sql` och `docs/arkiv/region-relay.ts` och byggs när USA öppnas (avsnitt 4).
 
 > **Driftläge: bara EU tills vidare.** Datamodellen är förberedd för flera regioner (`regions`, `region_config`, `case_origin`, inga FK mot `auth.users`, ägarorganisationens region på ärendet), men bara `eu-north-1` drivs. Regionrelä, katalogsynk mellan regioner, US-projektet och luckorna nedan byggs först när en betalande kund kräver USA (se "När USA ska öppnas" i att göra-listan). Allt i det här avsnittet beskriver målbilden och ska inte byggas bort.
 
@@ -28,7 +30,7 @@ Samma princip som e-post: adressen säger var ärendet finns, **ingen central ka
 - *(Flyttas till `apps/worker` enligt avsnitt 2, princip 2 – logiken nedan är densamma, men körs i TypeScript i stället för i triggers.)*
 - Triggers anropar `deliver_to_user(user_id, kind, payload)`. Samma region → tillämpas direkt med `apply_region_message`. Annan region → rad i `region_outbox` (text strippas).
 - Katalogändringar går via `broadcast_region_message` till alla regioner.
-- Regionrelä i `apps/worker` (i dag ett utkast som Edge Function i `supabase/functions/region-relay` – ska flyttas): ett schemalagt pg-boss-jobb var 5:e sekund skickar utkorgen i id-ordning till andra regionens worker; mottagaren tillämpar batchen med `apply_region_batch` (idempotent per källa + id). Ingen service role-nyckel lämnar sitt projekt; regionerna autentiserar med `RELAY_SECRET`.
+- Regionrelä i `apps/worker` (utkast i `docs/arkiv/region-relay.ts`): ett schemalagt pg-boss-jobb var 5:e sekund skickar utkorgen i id-ordning till andra regionens worker; mottagaren tillämpar batchen med `apply_region_batch` (idempotent per källa + id). Ingen service role-nyckel lämnar sitt projekt; regionerna autentiserar med `RELAY_SECRET`.
 - Fel i en batch stoppar leveransen till den regionen (ordningen bevaras). Larma på `region_outbox.attempts > 3`.
 - Fördröjning mellan regioner: några sekunder. Klienten uppdaterar ändå sin egen inkorg optimistiskt.
 - Kapacitetsmätaren läser `user_task_load`, som täcker ärenden med mig som ansvarig i alla regioner.
