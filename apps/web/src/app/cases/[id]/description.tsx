@@ -78,7 +78,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
     editable: false,
     extensions: [
       StarterKit.configure({ heading: { levels: [2] } }),
-      TaskList,
+      ChecklistList,
       PriorityTaskItem.configure({ nested: true }),
       StoredImage,
       Placeholder.configure({ placeholder: t("description.placeholder") }),
@@ -249,7 +249,7 @@ const PRIORITY_STYLE: Record<number, string> = {
   3: "border-zinc-200 bg-zinc-100 text-zinc-600",
 };
 
-function TaskRow({ node, updateAttributes, editor }: NodeViewProps) {
+function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const { t } = useTranslation();
   const checked = Boolean(node.attrs.checked);
   const priority = (node.attrs.priority as number | null) ?? null;
@@ -261,7 +261,10 @@ function TaskRow({ node, updateAttributes, editor }: NodeViewProps) {
           type="checkbox"
           checked={checked}
           disabled={!editable}
-          onChange={(e) => updateAttributes({ checked: e.target.checked })}
+          onChange={(e) => {
+            updateAttributes({ checked: e.target.checked });
+            sortChecklist(editor, getPos());
+          }}
           aria-label={t("description.done")}
         />
       </span>
@@ -278,6 +281,7 @@ function TaskRow({ node, updateAttributes, editor }: NodeViewProps) {
             const v = Number(e.target.value.slice(-1));
             updateAttributes({ priority: v === 1 || v === 2 || v === 3 ? v : null });
           }}
+          onBlur={() => sortChecklist(editor, getPos())}
           onKeyDown={(e) => {
             // Enter or arrow right: on to the text.
             if (e.key === "Enter" || e.key === "ArrowRight") {
@@ -293,4 +297,56 @@ function TaskRow({ node, updateAttributes, editor }: NodeViewProps) {
       <NodeViewContent className="task-text" />
     </NodeViewWrapper>
   );
+}
+
+// ---------------------------------------------------------------------------
+// The checklist (decision 2026-12-21): a heading in the user's language above it (shown, not
+// stored – the document stays language-free), and the items sorted when a priority is left
+// or an item is ticked: open items by priority 1, 2, 3, then without priority; done items last.
+// The sort changes the saved order (stable within each group).
+// ---------------------------------------------------------------------------
+const ChecklistList = TaskList.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(ChecklistView);
+  },
+});
+
+function ChecklistView({ editor, getPos }: NodeViewProps) {
+  const { t } = useTranslation();
+  const pos = getPos();
+  // Only the outermost list gets the heading (nested checklists sit inside an item).
+  const nested = pos != null && pos > 0 && editor.state.doc.resolve(pos).parent.type.name === "taskItem";
+  return (
+    <NodeViewWrapper className="checklist">
+      {!nested && (
+        <div contentEditable={false} className="checklist-head">{t("description.checklistTitle")}</div>
+      )}
+      <NodeViewContent data-type="taskList" />
+    </NodeViewWrapper>
+  );
+}
+
+function sortKey(item: { attrs: Record<string, unknown> }) {
+  const p = item.attrs.priority;
+  return (item.attrs.checked ? 10 : 0) + (p === 1 || p === 2 || p === 3 ? p : 4);
+}
+
+/** Re-order the checklist that contains the item at `itemPos`. */
+function sortChecklist(editor: Editor, itemPos: number | undefined) {
+  if (itemPos == null) return;
+  // Wait for the attribute change to land in the document first.
+  queueMicrotask(() => {
+    const { state } = editor;
+    if (itemPos > state.doc.content.size) return;
+    const $pos = state.doc.resolve(itemPos);
+    const list = $pos.parent;
+    if (list.type.name !== "taskList" || $pos.depth === 0) return;
+    const items: { node: typeof list; i: number }[] = [];
+    list.forEach((node, _offset, i) => items.push({ node, i }));
+    const sorted = [...items].sort((a, b) => sortKey(a.node) - sortKey(b.node) || a.i - b.i);
+    if (sorted.every((x, i) => x.i === i)) return;
+    const from = $pos.before();
+    const tr = state.tr.replaceWith(from, from + list.nodeSize, list.type.create(list.attrs, sorted.map((x) => x.node)));
+    editor.view.dispatch(tr);
+  });
 }

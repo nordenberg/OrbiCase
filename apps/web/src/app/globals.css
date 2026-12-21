@@ -15,8 +15,12 @@
 .case-doc p.is-editor-empty:first-child::before {
   content: attr(data-placeholder); color: var(--color-zinc-400); float: left; height: 0; pointer-events: none;
 }
-.case-doc ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-.case-doc ul[data-type="taskList"] > li { list-style: none; }
+.case-doc [data-type="taskList"] { list-style: none; padding-left: 0; }
+.case-doc [data-type="taskList"] li { list-style: none; }
+.case-doc .checklist-head {
+  margin-bottom: 0.25rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--color-zinc-200);
+  font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--color-zinc-500); user-select: none;
+}
 /* Checklist row: done | priority | text */
 .case-doc .task-row { display: grid; grid-template-columns: 1.25rem 1.75rem 1fr; gap: 0.25rem 0.5rem; align-items: start; padding: 0.15rem 0; }
 .case-doc .task-cell { display: flex; align-items: center; height: 1.5rem; user-select: none; }

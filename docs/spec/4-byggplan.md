@@ -41,7 +41,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 
 - [x] **Fasta attribut i ärendevyn** (`0016`): ansvarig (måste ha åtkomst, eller kollega vald av ägare), deadline, tid kvar, prio, startdatum. Ansvarig fyller i idag + 2 arbetsdagar och 2 h om tomt; projekt får inga standardvärden.
 - [x] **Filer** (`0017`): uppladdning, fillista, nedladdning, ta bort.
-- [x] **Beskrivning** (Tiptap): rubrik, listor, checklista i tre kolumner – kryssruta | prio (skriv 1/2/3, blir färgad etikett; även Alt+1/2/3, Alt+0) | text, inklistrade skärmklipp → WebP → filer med källa `description`. Sparas 1 s efter sista ändringen; sista sparning vinner. Gäster läser bara. Kvar: "Sortera efter prio" (visning), bilder som tas bort ur texten ligger kvar i fillistan, realtid.
+- [x] **Beskrivning** (Tiptap): rubrik, listor, checklista i tre kolumner – kryssruta | prio (skriv 1/2/3, blir färgad etikett; även Alt+1/2/3, Alt+0) | text, inklistrade skärmklipp → WebP → filer med källa `description`. Sparas 1 s efter sista ändringen; sista sparning vinner. Gäster läser bara. Rubrik "Checklista" (på användarens språk) och omsortering efter prio med klara sist. Kvar: bilder som tas bort ur texten ligger kvar i fillistan, realtid.
 - [ ] Jobb som raderar filer med `marked_for_deletion_at` (och reservationer som aldrig blev klara) ur Storage – i workern eller som schemalagt jobb.
 - [ ] Röda dagar i `add_working_days` när `holidays` finns.
 

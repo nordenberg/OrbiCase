@@ -123,6 +123,7 @@ export const en: Messages = {
     bulletList: "Bulleted list",
     orderedList: "Numbered list",
     taskList: "Checklist",
+    checklistTitle: "Checklist",
     done: "Done",
     priority: "Priority",
     priorityTitle: "Type 1, 2 or 3 (1 = most important). Clear for none.",

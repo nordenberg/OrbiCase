@@ -122,6 +122,7 @@ export const sv = {
     bulletList: "Punktlista",
     orderedList: "Numrerad lista",
     taskList: "Checklista",
+    checklistTitle: "Checklista",
     done: "Klar",
     priority: "Prio",
     priorityTitle: "Skriv 1, 2 eller 3 (1 = viktigast). Töm för ingen prio.",
