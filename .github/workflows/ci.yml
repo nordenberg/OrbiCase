@@ -60,9 +60,20 @@ jobs:
           version: latest
       - name: Start a local Supabase (applies every migration)
         # Only Postgres, Auth and Storage are needed: their schemas are what the migrations build on.
-        run: supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+        # On failure the tail of the output becomes an annotation, readable without signing in to the logs.
+        run: |
+          set -o pipefail
+          if ! supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor 2>&1 | tee start.log; then
+            echo "::error title=supabase start::$(tail -n 40 start.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
       - name: Run all pgTAP tests
-        run: node scripts/db.mjs test
+        run: |
+          set -o pipefail
+          if ! node scripts/db.mjs test 2>&1 | tee test.log; then
+            echo "::error title=pgTAP::$(grep -v '^ok' test.log | tail -n 40 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
         env:
           SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - name: Stop Supabase
