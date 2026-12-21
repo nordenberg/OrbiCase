@@ -39,6 +39,11 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [ ] **Asynkront utskick i `apps/worker`** – kräver beslut om var workern körs (en Node-process som alltid är igång, t.ex. Fly.io, Railway eller en container i EU). Görs när lasttestet eller realtiden kräver det; då ändras bara `deliver_inbox` (lägger jobb i kön i stället för att tillämpa direkt). Ursprunglig beskrivning: (avsnitt 2 princip 2 och avsnitt 7): triggers behåller bara konsistens i samma transaktion + lägger jobb i kön (pg-boss). Andras inkorgsrader, lyft, `case_access`-omräkning, notiser och e-post flyttas från PL/pgSQL till `apps/worker`. **All leverans till en användares inkorg går genom en funktion (`deliver_to_user`)** – det är där regionsynken kopplas på senare: samma region → direkt, annan region → utkorg (text strippas). I dag skriver flera triggers direkt i `user_inbox_items` och hoppar över användare med konto i annan region (`inbox_on_participant`).
 - [ ] **Regel tills dess:** inga nya direkta uppslag mot `auth.users` för namn eller e-post utöver de som finns (`case_people`, `open_reports`). Personer från andra regioner har inget konto här och blir annars "Okänd".
 
+- [x] **Fasta attribut i ärendevyn** (`0016`): ansvarig (måste ha åtkomst, eller kollega vald av ägare), deadline, tid kvar, prio, startdatum. Ansvarig fyller i idag + 2 arbetsdagar och 2 h om tomt; projekt får inga standardvärden.
+- [x] **Filer** (`0017`): uppladdning, fillista, nedladdning, ta bort.
+- [ ] Jobb som raderar filer med `marked_for_deletion_at` (och reservationer som aldrig blev klara) ur Storage – i workern eller som schemalagt jobb.
+- [ ] Röda dagar i `add_working_days` när `holidays` finns.
+
 **Kvar av ärendemodellen**
 - [ ] Sammanställning per underträd på inkorgsraden (`subtree_total`/`_done`/`_waiting`/`_overdue`/`_next_due` finns som kolumner men räknas inte än). Räkna inkrementellt (+1/−1 per status) i workern i stället för att räkna om hela underträdet.
 - [ ] `project_settings` (fältinställningar) och `case_external_links` (GitHub).

@@ -590,3 +590,74 @@ export function useRemoveParticipant(caseId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Files (3.F, decision 2026-12-21): reserve → upload to Storage → finish (0017).
+// ---------------------------------------------------------------------------
+
+export const filesKey = (caseId: string, includeThread: boolean) => ["files", caseId, includeThread] as const;
+
+export function useCaseFiles(caseId: string, includeThread: boolean) {
+  return useQuery({
+    queryKey: filesKey(caseId, includeThread),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("case_files", { p_case: caseId, p_include_thread: includeThread });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** Upload one file to a case. */
+export async function uploadCaseFile(caseId: string, file: File, source: "case" | "description" = "case") {
+  const sb = getSupabase();
+  const { data, error } = await sb.rpc("begin_upload", {
+    p_case: caseId, p_name: file.name, p_mime: file.type || "application/octet-stream", p_size: file.size, p_source: source,
+  });
+  if (error) throw error;
+  const slot = data[0];
+  const up = await sb.storage.from("files").upload(slot.storage_path, file, {
+    contentType: file.type || "application/octet-stream", upsert: false,
+  });
+  if (up.error) throw up.error;
+  const done = await sb.rpc("finish_upload", { p_file: slot.file_id });
+  if (done.error) throw done.error;
+  return slot;
+}
+
+export function useUploadFiles(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (files: File[]) => {
+      for (const f of files) await uploadCaseFile(caseId, f);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["files", caseId] });
+      void qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+      void qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}
+
+export function useRemoveFile(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (fileId: string) => {
+      const { error } = await getSupabase().rpc("remove_attachment", { p_case: caseId, p_file: fileId });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["files", caseId] });
+      void qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+    },
+  });
+}
+
+/** Open a file through a short-lived signed link (downloaded, never shown inline on our domain). */
+export async function openCaseFile(path: string, name: string) {
+  const { data, error } = await getSupabase().storage.from("files").createSignedUrl(path, 60, { download: name });
+  if (error) throw error;
+  window.location.assign(data.signedUrl);
+}

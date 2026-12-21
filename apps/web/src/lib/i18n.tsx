@@ -65,6 +65,13 @@ export function useFormat() {
   const { t, i18n } = useTranslation();
   const tag = INTL_LOCALE[isLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE];
   return {
+    fileSize: (bytes: number) => {
+      const units = ["B", "kB", "MB", "GB"];
+      let v = bytes;
+      let i = 0;
+      while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
+      return `${new Intl.NumberFormat(tag, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)} ${units[i]}`;
+    },
     dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),
     dateTimeLong: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "medium", timeStyle: "short" }),
     relative: (iso: string) => {

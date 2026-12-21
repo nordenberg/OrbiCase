@@ -167,6 +167,9 @@ Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, inne
 - Läser `user_task_load` i hemregionen (matas från ärenden med ansvarig i stället för `case_tasks`).
 
 ### F. Filer & lagring
+- **Byggt i `0017` (beslut 2026-12-21):** privat bucket `files`, sökväg `{org_id}/files/{id}.{ext}`. Alla med åtkomst till ärendet får bifoga (även gäster), max **25 MB** per fil, organisationens kvot kontrolleras. Uppladdning: `begin_upload` reserverar sökvägen → klienten laddar upp → `finish_upload` kontrollerar att filen finns och visar den. Nedladdning via kortlivad signerad länk som alltid laddas ned (visas aldrig i webbläsaren). Ta bort: den som lade till eller ärendets ägare.
+- **En fillista per ärende** (ärendevyn, ovanför tråden). Källa per bilaga: `case` (tillagd på ärendet), `description` (inklistrad i beskrivningen) eller `thread` (bilaga till inlägg, följer privata inlägg). Standard: bara `case` + `description`; kryssrutan "Visa även filer från tråden" visar resten. Ny fil på ärendet syns i tråden och lyfter inkorgen.
+- Ej byggt: virussökning (risk med externa gäster), kvot per plan i stället för fast 25 MB.
 - `stored_files` = en fysisk fil; `case_attachments` = pekare. Sista pekaren borta → `marked_for_deletion_at` (trigger); ett schemalagt jobb raderar.
 - Bilagor i ärenden stängda > 90 dagar → kall lagring (`storage_tier = 'cold'`).
 - Vid `closed`: `archive_hash` (SHA-256); Enterprise exporterar ZIP (PDF/A + `data.json` + `/bilagor/`) till `archive_webhook_url`.

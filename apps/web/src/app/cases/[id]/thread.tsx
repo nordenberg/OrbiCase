@@ -320,6 +320,13 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
           <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
         </div>
       );
+    case "file_added":
+    case "file_removed":
+      return (
+        <p className="text-xs text-zinc-500">
+          {t(e.event_type === "file_added" ? "thread.fileAdded" : "thread.fileRemoved", { who, name: meta.name ?? "", when: at })}
+        </p>
+      );
     case "participant_added":
     case "participant_removed": {
       const name = meta.user_id === me ? t("common.youObject") : nameOf(t, people, meta.user_id ?? null, me);

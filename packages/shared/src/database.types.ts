@@ -65,6 +65,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"case_attachments": {
+                  Row: {
+                    "added_by": string | null,"case_id": string,"created_at": string,"event_id": string | null,"file_id": string,"id": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"case_id": string,"created_at"?: string,"event_id"?: string | null,"file_id": string,"id"?: string,"source"?: string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"case_id"?: string,"created_at"?: string,"event_id"?: string | null,"file_id"?: string,"id"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_attachments_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_attachments_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_attachments_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "stored_files"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"case_event_revisions": {
                   Row: {
                     "change": string,"content_json": Json | null,"content_text": string | null,"event_id": string,"id": string,"is_public": boolean,"replaced_at": string,"replaced_by": string | null,"version_written_at": string
@@ -295,6 +327,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"stored_files": {
+                  Row: {
+                    "created_at": string,"file_name": string,"id": string,"marked_for_deletion_at": string | null,"mime_type": string | null,"org_id": string,"size_bytes": number,"status": string,"storage_path": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"file_name": string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id": string,"size_bytes": number,"status"?: string,"storage_path": string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"file_name"?: string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"uploaded_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stored_files_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_identities": {
                   Row: {
                     "color_hex": string,"created_at": string,"email": string,"id": string,"identity_type": string,"is_verified": boolean,"label": string,"user_id": string
@@ -364,8 +416,16 @@ isOneToOne: false
 "apply_inbox":
 { Args: { "p_cases": (string)[],"p_kind": string,"p_payload": Json,"p_users": (string)[] }; Returns: undefined
                            },
+"begin_upload":
+{ Args: { "p_case": string,"p_mime": string,"p_name": string,"p_size": number,"p_source"?: string }; Returns: {
+              "file_id": string,"storage_path": string
+            }[]
+                           },
 "can_contribute":
 { Args: { "target_case_id": string }; Returns: boolean
+                           },
+"can_read_file":
+{ Args: { "p_path": string }; Returns: boolean
                            },
 "can_see_event":
 { Args: { "p_actor": string,"p_case_id": string,"p_visible": (string)[] }; Returns: boolean
@@ -373,9 +433,17 @@ isOneToOne: false
 "can_see_revision":
 { Args: { "p_event": string,"p_is_public": boolean }; Returns: boolean
                            },
+"can_write_file":
+{ Args: { "p_path": string }; Returns: boolean
+                           },
 "case_breadcrumb":
 { Args: { "p_case_id": string }; Returns: {
               "has_access": boolean,"id": string,"kind": string,"title": string
+            }[]
+                           },
+"case_files":
+{ Args: { "p_case": string,"p_include_thread"?: boolean }; Returns: {
+              "added_by": string,"created_at": string,"event_id": string,"file_id": string,"file_name": string,"mime_type": string,"size_bytes": number,"source": string,"storage_path": string
             }[]
                            },
 "case_people":
@@ -412,6 +480,9 @@ isOneToOne: false
                            },
 "find_user_by_email":
 { Args: { "p_email": string }; Returns: string
+                           },
+"finish_upload":
+{ Args: { "p_file": string }; Returns: undefined
                            },
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean
@@ -452,6 +523,9 @@ isOneToOne: false
                            },
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
+                           },
+"remove_attachment":
+{ Args: { "p_case": string,"p_file": string }; Returns: undefined
                            },
 "remove_participant":
 { Args: { "p_case": string,"p_user": string }; Returns: undefined
