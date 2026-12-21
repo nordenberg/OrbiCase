@@ -203,7 +203,7 @@ export function useEvents(caseId: string) {
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("case_events")
-        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at")
+        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at, edited_at, deleted_at, deleted_by")
         .eq("case_id", caseId)
         .order("created_at", { ascending: true })
         .limit(1000);
@@ -243,6 +243,7 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
       const optimistic: Ev = {
         id: v.id, parent_event_id: v.parentId ?? null, actor_id: myId ?? null, actor_email: null, event_type: "message",
         visible_to_user_ids: v.visibleTo, content_text: v.text, metadata: {}, created_at: new Date().toISOString(),
+        edited_at: null, deleted_at: null, deleted_by: null,
       };
       qc.setQueryData<Ev[]>(eventsKey(caseId), (old) => [...(old ?? []), optimistic]);
       return { previous };
@@ -302,5 +303,68 @@ export function useConvertTopic(caseId: string) {
     const { data, error } = await getSupabase().rpc("topic_to_subcase", { p_topic: v.topicId, p_title: v.title });
     if (error) throw error;
     return data;
+  });
+}
+
+/** Är jag administratör i organisationen (för ta bort andras inlägg, historik och radera permanent)? */
+export function useIsOrgAdmin(orgId: string | undefined) {
+  return useQuery({
+    queryKey: ["isOrgAdmin", orgId],
+    enabled: Boolean(orgId),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("is_org_member", { target_org_id: orgId!, min_role: "admin" });
+      if (error) throw error;
+      return Boolean(data);
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Tidigare versioner av ett inlägg som jag får se (RLS: författare, administratör, eller ändrat efter 15 min). */
+export function useRevisions(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["revisions", eventId],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("case_event_revisions")
+        .select("id, content_text, version_written_at, replaced_at, replaced_by, change")
+        .eq("event_id", eventId)
+        .order("replaced_at", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function useEventAction<V>(caseId: string, fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+      qc.invalidateQueries({ queryKey: ["revisions"] });
+    },
+  });
+}
+
+export function useEditEvent(caseId: string) {
+  return useEventAction(caseId, async (v: { eventId: string; text: string }) => {
+    const { error } = await getSupabase().rpc("edit_event", { p_event: v.eventId, p_text: v.text });
+    if (error) throw error;
+  });
+}
+
+export function useDeleteEvent(caseId: string) {
+  return useEventAction(caseId, async (v: { eventId: string }) => {
+    const { error } = await getSupabase().rpc("delete_event", { p_event: v.eventId });
+    if (error) throw error;
+  });
+}
+
+export function usePurgeEvent(caseId: string) {
+  return useEventAction(caseId, async (v: { eventId: string; reason: string }) => {
+    const { error } = await getSupabase().rpc("purge_event", { p_event: v.eventId, p_reason: v.reason });
+    if (error) throw error;
   });
 }

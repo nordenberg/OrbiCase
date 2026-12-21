@@ -8,7 +8,7 @@
 5. Skaparen av ett ärende läggs automatiskt till som `owner`-deltagare.
 6. Ny användare får automatiskt personlig organisation, preferenser och verifierad primär identitet.
 7. `user_inbox_items`: klienten får bara läsa och uppdatera `inbox_state`, `is_unread`, `snoozed_until` (kolumnrättigheter).
-8. `case_events` INSERT kräver `actor_id = auth.uid()`, `event_type = 'message'`, avsändaradress bland mina verifierade identiteter och att alla i `visible_to_user_ids` är deltagare. Händelser är oföränderliga (ingen UPDATE/DELETE).
+8. `case_events` INSERT kräver `actor_id = auth.uid()`, `event_type = 'message'`, avsändaradress bland mina verifierade identiteter och att alla i `visible_to_user_ids` är deltagare. Händelser ändras bara via `edit_event`/`delete_event`/`purge_event` (2026-12-21): varje tidigare version sparas i `case_event_revisions`, ingen direkt UPDATE/DELETE.
 9. `user_identities.email` är unik bara bland **verifierade** identiteter – annars kan vem som helst "boka" någons adress.
 10. `get_user_weekly_capacity`: filter flyttade så tomma veckor inte försvinner när identitetsfilter används; "idag" räknas i Europe/Stockholm.
 11. ~~`case_tasks`-behörighet~~ – utgår, deluppgifter ersätts av underärenden (avsnitt 3.C).

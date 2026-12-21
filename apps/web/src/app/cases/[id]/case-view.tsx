@@ -41,7 +41,7 @@ export function CaseView() {
               {c.kind === "project" ? "Projekt · " : ""}
               Skapat {new Date(c.created_at).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" })}
             </p>
-            <Thread caseId={c.id} kind={c.kind} />
+            <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
           </article>
 
           <aside className="space-y-6 rounded-lg border border-zinc-200 bg-white p-5">

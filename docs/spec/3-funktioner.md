@@ -56,6 +56,11 @@
   - **Gör till underärende:** skapar ett underärende under ärendet med ämnets text som första händelse (`topic_origin`), länkar åt båda hållen och markerar ämnet som löst. Tumregel: ämne = diskussion, underärende = något som behöver ansvarig, deadline eller status. Privata ämnen kan inte göras om.
   - Sammanställningen per ämne ligger i `case_topics` (antal svar, senaste aktivitet, löst, omgjort). Löst/öppnat/omgjort skrivs också som händelser i ämnet, så historiken syns; de lyfter inte inkorgen.
   - E-postbryggan (steg 3): svarsadressen pekar på ämnet, så den som svarar via e-post hamnar i rätt ämne.
+- **Redigera och ta bort inlägg** (beslut 2026-12-21):
+  - Författaren kan redigera och ta bort sina egna inlägg (ämnen och svar), utan tidsgräns. Organisationens administratör kan ta bort andras inlägg – i ärenden hen själv har åtkomst till.
+  - Alla som ser inlägget ser **(redigerad)** resp. **"Inlägget togs bort av X"** med tidpunkt. Redigering lyfter inte inkorgen.
+  - **Historik:** varje tidigare version sparas (`case_event_revisions`). Ändras inlägget inom **15 minuter** (fri rättningstid) ser bara författaren och administratören den tidigare versionen; efter det ser alla som ser inlägget historiken.
+  - **Radera permanent:** bara administratören, med angiven orsak – texten tas bort även ur historiken och ur kopior (`topic_origin`), och åtgärden skrivs i `audit_log`. Används för t.ex. felaktigt delade personuppgifter.
 - Höger 30 %: underärenden, status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, bilagor.
 - Sökväg (breadcrumb) överst: `Projekt X › Delprojekt Y › Ärendet`. Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk till innehåll.
 - Projekt (`kind = 'project'`) öppnas som standard i en list-/tavelvy över underärendena; tråd och dokument ligger på egna flikar. Samma data, annan presentation.

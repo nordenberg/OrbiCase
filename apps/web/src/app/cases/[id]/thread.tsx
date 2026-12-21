@@ -4,7 +4,8 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { buildThread, normalizeCaseTitle, statusLabel, topicTitleSuggestion } from "@orbicase/shared";
 import {
-  useConvertTopic, useEvents, useMe, usePeople, usePostMessage, useResolveTopic, useTopics,
+  useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useIsOrgAdmin, useMe, usePeople, usePostMessage,
+  usePurgeEvent, useResolveTopic, useRevisions, useTopics,
 } from "@/lib/queries";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -26,13 +27,14 @@ const when = (iso: string) => new Date(iso).toLocaleString("sv-SE", { dateStyle:
  * Tråden (3.B, beslut 2026-12-21): ämnen med svar i en nivå, senaste aktivitet överst.
  * Ämnen kan markeras som lösta och göras om till underärenden.
  */
-export function Thread({ caseId, kind }: { caseId: string; kind: string }) {
+export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; orgId: string }) {
   const me = useMe().data;
+  const isAdmin = useIsOrgAdmin(orgId).data ?? false;
   const events = useEvents(caseId);
   const topics = useTopics(caseId);
   const people = (usePeople(caseId).data ?? []) as Person[];
   const items = buildThread<Ev, TopicState>(events.data ?? [], topics.data ?? []);
-  const ctx = { caseId, kind, me, people };
+  const ctx = { caseId, kind, me, people, isAdmin };
 
   return (
     <section className="mt-8">
@@ -57,9 +59,10 @@ export function Thread({ caseId, kind }: { caseId: string; kind: string }) {
   );
 }
 
-type Ctx = { caseId: string; kind: string; me: string | null | undefined; people: Person[] };
+type Ctx = { caseId: string; kind: string; me: string | null | undefined; people: Person[]; isAdmin: boolean };
 
-function Topic({ topic, replies, state, caseId, kind, me, people }: Ctx & { topic: Ev; replies: Ev[]; state: TopicState | null }) {
+function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev[]; state: TopicState | null }) {
+  const { caseId, me, people } = ctx;
   const resolve = useResolveTopic(caseId);
   const [replying, setReplying] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -81,7 +84,7 @@ function Topic({ topic, replies, state, caseId, kind, me, people }: Ctx & { topi
           )}
         </Header>
         {priv && <p className="mb-1 text-xs text-amber-800">🔒 Privat till {priv.map((id) => nameOf(people, id, me)).join(", ")}</p>}
-        <p className="whitespace-pre-wrap text-sm">{topic.content_text}</p>
+        <Message e={topic} {...ctx} />
       </div>
 
       {collapsed ? (
@@ -95,10 +98,10 @@ function Topic({ topic, replies, state, caseId, kind, me, people }: Ctx & { topi
               r.event_type === "message" || r.event_type === "email_in" ? (
                 <li key={r.id}>
                   <Header who={nameOf(people, r.actor_id, me, r.actor_email)} at={r.created_at} />
-                  <p className="whitespace-pre-wrap text-sm">{r.content_text}</p>
+                  <Message e={r} {...ctx} />
                 </li>
               ) : (
-                <li key={r.id}><SystemLine e={r} caseId={caseId} kind={kind} me={me} people={people} /></li>
+                <li key={r.id}><SystemLine e={r} {...ctx} /></li>
               ),
             )}
           </ol>
@@ -113,7 +116,7 @@ function Topic({ topic, replies, state, caseId, kind, me, people }: Ctx & { topi
         >
           {resolved ? "Öppna igen" : "Markera som löst"}
         </button>
-        {!priv && !state?.converted_case_id && (
+        {!priv && !state?.converted_case_id && !topic.deleted_at && (
           <button onClick={() => setConverting((v) => !v)} className="hover:text-zinc-900">Gör till underärende</button>
         )}
         {resolve.isError && <span className="text-red-600">{resolve.error.message}</span>}
@@ -137,6 +140,119 @@ function Header({ who, at, children }: { who: string; at: string; children?: Rea
         {children}
       </span>
       <span>{when(at)}</span>
+    </div>
+  );
+}
+
+/**
+ * Ett inlägg (ämne eller svar) med redigera/ta bort (3.B, beslut 2026-12-21).
+ * Författaren redigerar och tar bort sina egna; administratören kan ta bort andras
+ * och radera permanent. "(redigerad)" visar tidigare versioner man får se.
+ */
+function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
+  const edit = useEditEvent(caseId);
+  const del = useDeleteEvent(caseId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
+  const mine = e.actor_id === me;
+  const deleted = Boolean(e.deleted_at);
+  const canDelete = !deleted && (mine || isAdmin) && (e.event_type === "message" || e.event_type === "email_in");
+
+  function save(ev?: FormEvent) {
+    ev?.preventDefault();
+    const t = draft.trim();
+    if (!t) return;
+    edit.mutate({ eventId: e.id, text: t }, { onSuccess: () => setEditing(false) });
+  }
+
+  function remove() {
+    const who = mine ? "ditt inlägg" : "inlägget";
+    if (window.confirm(`Ta bort ${who}? Det står att det togs bort, och texten sparas i historiken.`)) {
+      del.mutate({ eventId: e.id });
+    }
+  }
+
+  return (
+    <div>
+      {deleted ? (
+        <p className="text-sm italic text-zinc-400">Inlägget togs bort av {nameOf(people, e.deleted_by, me)}</p>
+      ) : editing ? (
+        <form onSubmit={save} className="space-y-1">
+          <textarea
+            autoFocus
+            value={draft}
+            onChange={(x) => setDraft(x.target.value)}
+            onKeyDown={(x: KeyboardEvent<HTMLTextAreaElement>) => {
+              if (x.key === "Enter" && (x.metaKey || x.ctrlKey)) save();
+              if (x.key === "Escape") setEditing(false);
+            }}
+            rows={3}
+            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
+          />
+          <div className="flex gap-2 text-xs">
+            <button type="submit" className="rounded-md bg-zinc-900 px-3 py-1 text-white">Spara</button>
+            <button type="button" onClick={() => setEditing(false)} className="text-zinc-500">Avbryt</button>
+          </div>
+        </form>
+      ) : (
+        <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
+      )}
+
+      <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-zinc-400">
+        {(e.edited_at || deleted) && (
+          <button onClick={() => setShowHistory((v) => !v)} className="hover:text-zinc-700">
+            {deleted ? "visa historik" : "(redigerad)"}
+          </button>
+        )}
+        {mine && !deleted && !editing && (
+          <button onClick={() => { setDraft(e.content_text ?? ""); setEditing(true); }} className="hover:text-zinc-700">
+            Redigera
+          </button>
+        )}
+        {canDelete && !editing && <button onClick={remove} className="hover:text-red-600">Ta bort</button>}
+        {(edit.isError || del.isError) && <span className="text-red-600">{(edit.error ?? del.error)?.message}</span>}
+      </div>
+
+      {showHistory && <History eventId={e.id} caseId={caseId} isAdmin={isAdmin} />}
+    </div>
+  );
+}
+
+function History({ eventId, caseId, isAdmin }: { eventId: string; caseId: string; isAdmin: boolean }) {
+  const revs = useRevisions(eventId, true);
+  const purge = usePurgeEvent(caseId);
+  const rows = revs.data ?? [];
+
+  function purgeNow() {
+    const reason = window.prompt(
+      "Radera permanent: texten tas bort för gott, även ur historiken och kopior. Det loggas att du gjorde det.\n\nAnge orsak (t.ex. personuppgifter):",
+    );
+    if (reason !== null) purge.mutate({ eventId, reason });
+  }
+
+  return (
+    <div className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs">
+      {revs.isSuccess && rows.length === 0 && (
+        <p className="text-zinc-500">
+          Tidigare versioner visas bara för den som skrev och administratören när ändringen gjordes inom 15 minuter,
+          eller så har texten raderats permanent.
+        </p>
+      )}
+      <ol className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <p className="text-zinc-500">
+              Version från {when(r.version_written_at)} · {r.change === "delete" ? "borttagen" : "ändrad"} {when(r.replaced_at)}
+            </p>
+            <p className="whitespace-pre-wrap text-zinc-700">{r.content_text}</p>
+          </li>
+        ))}
+      </ol>
+      {isAdmin && (
+        <button onClick={purgeNow} className="mt-2 text-red-600 hover:underline">Radera permanent</button>
+      )}
+      {purge.isError && <p className="mt-1 text-red-600">{purge.error.message}</p>}
     </div>
   );
 }

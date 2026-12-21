@@ -5,7 +5,27 @@ export type Database = {
   
   "public": {
           Tables: {
-            "case_access": {
+            "audit_log": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"id": number,"org_id": string,"target_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: never,"org_id": string,"target_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: never,"org_id"?: string,"target_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_log_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"case_access": {
                   Row: {
                     "case_id": string,"user_id": string
                   }
@@ -45,16 +65,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"case_events": {
+                },"case_event_revisions": {
                   Row: {
-                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"parent_event_id": string | null,"visible_to_user_ids": (string)[] | null
+                    "change": string,"content_json": Json | null,"content_text": string | null,"event_id": string,"id": string,"is_public": boolean,"replaced_at": string,"replaced_by": string | null,"version_written_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
+                    "change": string,"content_json"?: Json | null,"content_text"?: string | null,"event_id": string,"id"?: string,"is_public": boolean,"replaced_at"?: string,"replaced_by"?: string | null,"version_written_at": string
                   }
                   Update: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
+                    "change"?: string,"content_json"?: Json | null,"content_text"?: string | null,"event_id"?: string,"id"?: string,"is_public"?: boolean,"replaced_at"?: string,"replaced_by"?: string | null,"version_written_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_event_revisions_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"case_events": {
+                  Row: {
+                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"deleted_at": string | null,"deleted_by": string | null,"edited_at": string | null,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"parent_event_id": string | null,"visible_to_user_ids": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
+                  }
+                  Update: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
                   }
                   Relationships: [
                     {
@@ -289,6 +329,9 @@ isOneToOne: false
 "can_see_event":
 { Args: { "p_actor": string,"p_case_id": string,"p_visible": (string)[] }; Returns: boolean
                            },
+"can_see_revision":
+{ Args: { "p_event": string,"p_is_public": boolean }; Returns: boolean
+                           },
 "case_breadcrumb":
 { Args: { "p_case_id": string }; Returns: {
               "has_access": boolean,"id": string,"kind": string,"title": string
@@ -305,8 +348,17 @@ isOneToOne: false
 "current_region":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"delete_event":
+{ Args: { "p_event": string }; Returns: undefined
+                           },
+"edit_event":
+{ Args: { "p_event": string,"p_text": string }; Returns: undefined
+                           },
 "erase_user":
 { Args: { "p_user": string }; Returns: undefined
+                           },
+"event_case_admin":
+{ Args: { "p_event": string }; Returns: boolean
                            },
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean
@@ -320,8 +372,14 @@ isOneToOne: false
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"purge_event":
+{ Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
+                           },
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
+                           },
+"save_revision":
+{ Args: { "e": Omit<Database["public"]['Tables']["case_events"]['Row'], Database["public"]['Tables']["case_events"]['ComputedFields']>,"p_change": string }; Returns: undefined
                            },
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined

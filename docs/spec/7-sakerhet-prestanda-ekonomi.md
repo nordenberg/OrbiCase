@@ -8,7 +8,7 @@ Tre nyckelord styr alla avvägningar: **prestanda**, **säkerhet** och en **ekon
 - **Inloggning:** Magic Link + OAuth via Microsoft (Entra ID), Apple och Google från start. **Passkeys (WebAuthn)** blir standard när Supabase Auths stöd är kontrollerat och stabilt (kontrollerat 2026-12-21: stödet är fortfarande beta, så Magic Link + OAuth gäller tills vidare). Passkeys är plattformarnas gemensamma standard – vi är en del av deras ekosystem, inte en konkurrent.
 - **Ingen end-to-end-kryptering utlovas.** Det krockar med sökning, e-postbryggan, arkivet och AI. Vi erbjuder: kryptering i vila och under överföring, vald dataregion, revisionslogg, och senare kundhanterade nycklar (BYOK) för Enterprise/kommun.
 - **Revisionslogg:** vem som ändrat åtkomst, deltagare, ägare, `access_mode` och undantag – append-only, synlig för organisationens administratörer.
-- Säkerhetsgrunder som redan gäller: RLS på alla tabeller, `SECURITY DEFINER` med fast `search_path`, oföränderliga händelser, kolumnrättigheter.
+- Säkerhetsgrunder som redan gäller: RLS på alla tabeller, `SECURITY DEFINER` med fast `search_path`, versionerade händelser (redigering sparar tidigare versioner; permanent radering bara av administratör och loggas), kolumnrättigheter.
 
 ### Prestanda
 - **Mål:** inkorg < 10 ms (JOIN-fri), att skicka ett inlägg ska kännas omedelbart oavsett hur stort ärendet är.
