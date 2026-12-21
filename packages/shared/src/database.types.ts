@@ -562,6 +562,11 @@ isOneToOne: false
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
                            },
+"thread_page":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_case": string,"p_limit"?: number }; Returns: {
+              "actor_email": string,"actor_id": string,"content_json": Json,"content_text": string,"converted_case_id": string,"created_at": string,"deleted_at": string,"deleted_by": string,"edited_at": string,"event_type": string,"id": string,"item_at": string,"metadata": Json,"parent_event_id": string,"reply_count": number,"resolved_at": string,"resolved_by": string,"visible_to_user_ids": (string)[]
+            }[]
+                           },
 "topic_to_subcase":
 { Args: { "p_title": string,"p_topic": string }; Returns: string
                            },

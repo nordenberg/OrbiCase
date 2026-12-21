@@ -8,16 +8,16 @@ import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from
 import { Avatar, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useInvite, useIsOrgAdmin, useMe,
+  suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useInvite, useIsOrgAdmin, useMe,
   useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
-  useRevisions, useTopics,
+  useRevisions, useThread, type ThreadRow, type TopicState,
 } from "@/lib/queries";
 import { MessageFiles } from "./thread-attachments";
-import { RichText, ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
+import { ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
+import { RichView } from "@/components/rich-view";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
-type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
-type TopicState = NonNullable<ReturnType<typeof useTopics>["data"]>[number];
+type Ev = ThreadRow;
 
 /** Name to show. A deleted account: "deleted user" (the content is kept, the person is anonymized). */
 function nameOf(t: TFunction, people: Person[], id: string | null, myId: string | null | undefined, email?: string | null) {
@@ -37,18 +37,17 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
   const errorText = useErrorText();
   const me = useMe().data;
   const isAdmin = useIsOrgAdmin(orgId).data ?? false;
-  const events = useEvents(caseId);
-  const topics = useTopics(caseId);
+  const thread = useThread(caseId);
   const people = (usePeople(caseId).data ?? []) as Person[];
-  const items = buildThread<Ev, TopicState>(events.data ?? [], topics.data ?? []);
+  const items = buildThread<Ev, TopicState>(thread.events, thread.topics);
   const ctx = { caseId, kind, me, people, isAdmin };
 
   return (
     <Card title={t("thread.title")} bodyClassName="bg-zinc-100">
       <Composer caseId={caseId} people={people} myId={me} />
 
-      {events.isError && <p className="mt-4 text-sm text-red-600">{t("thread.loadFailed", { detail: errorText(events.error) })}</p>}
-      {events.isSuccess && items.length === 0 && (
+      {thread.isError && <p className="mt-4 text-sm text-red-600">{t("thread.loadFailed", { detail: errorText(thread.error) })}</p>}
+      {thread.isSuccess && items.length === 0 && (
         <p className="mt-4 text-sm text-zinc-500">{t("thread.empty")}</p>
       )}
 
@@ -61,6 +60,16 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
           ),
         )}
       </ol>
+
+      {thread.hasNextPage && (
+        <button
+          onClick={() => void thread.fetchNextPage()}
+          disabled={thread.isFetchingNextPage}
+          className="mt-4 w-full rounded-lg border border-zinc-300 bg-white py-2 text-sm text-zinc-600 shadow-sm hover:text-zinc-900 disabled:opacity-60"
+        >
+          {thread.isFetchingNextPage ? t("common.loading") : t("thread.showOlder")}
+        </button>
+      )}
     </Card>
   );
 }
@@ -190,7 +199,7 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
       ) : editing ? (
         <EditPost e={e} caseId={caseId} onDone={() => setEditing(false)} />
       ) : e.content_json ? (
-        <RichText doc={e.content_json} />
+        <RichView doc={e.content_json} />
       ) : (
         e.content_text && <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
       )}

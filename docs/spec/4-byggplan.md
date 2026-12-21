@@ -47,7 +47,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 
 **Härdning (analys 2026-12-21)** – snabbhet, säkerhet och proffsighet före fler funktioner
 - [x] **Inkorgen sorteras och bläddras i databasen** (`0021`): ett index per sorteringsordning (`idx_inbox_due`, `idx_inbox_activity`), 100 rader per sida; listvyn hämtar fler vid scroll, projektvyn hämtar alla sidor (grupperar per projekt). Mätt 2026-12-21 med 200 000 syntetiska rader: indexet används utan sorteringssteg, 3–8 ms per sida. Kvar: projektvyn bläddras per projekt när sammanställningen per underträd (`subtree_next_due`) räknas i workern; byt till nyckelbaserad bläddring (keyset) om sidorna blir djupa.
-- [ ] Tråden: visa inlägg som statisk text (editor bara vid redigering), bläddra bakåt i långa trådar i stället för att hämta 1 000 händelser.
+- [x] Tråden (`0023`, `0024`): `thread_page` hämtar 20 diskussioner/händelser åt gången med alla svar (RLS som förut), "Visa äldre diskussioner" för fler. Inlägg visas som färdiga element (`RichView`), editorn startar bara vid skrivande/redigering. Mätt 2026-12-21 med 5 000 diskussioner + 20 000 svar: 9–13 ms per sida i databasen (första versionen 400 ms – ett OR-villkor gav full genomläsning). Kvar: en diskussion med mycket många svar hämtar alla sina svar; fäll ihop äldre svar om det behövs.
 - [ ] Lasttest med syntetisk data (t.ex. 100 000 ärenden, 10 000 användare, 1 miljon inlägg) med mål i siffror; körs om vid större ändringar.
 - [ ] Säkerhetshuvuden (CSP, HSTS, frame-ancestors), begränsning av försök (inbjudningar, inloggningslänkar), bevakning av beroenden (Dependabot/npm audit), Sentry.
 - [ ] Fullständig behörighetsmatris i pgTAP: varje tabell/funktion × roll (ägare, deltagare, gäst, admin, utomstående) – vad man ser och inte ser.

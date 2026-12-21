@@ -151,16 +151,3 @@ export function ThreadEditor({ d, tone = "plain", children }: { d: DraftApi; ton
     </div>
   );
 }
-
-/** A sent post's document, read-only. */
-export function RichText({ doc }: { doc: Json }) {
-  const editor = useEditor({
-    immediatelyRender: false,
-    editable: false,
-    extensions: EXTENSIONS,
-    content: doc as object,
-    editorProps: { attributes: { class: "case-doc thread-doc" } },
-  });
-  useEffect(() => { if (editor && !editor.isDestroyed) editor.commands.setContent(doc as object); }, [editor, doc]);
-  return <EditorContent editor={editor} className="text-sm" />;
-}

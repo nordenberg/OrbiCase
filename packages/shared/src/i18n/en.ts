@@ -170,6 +170,7 @@ export const en: Messages = {
     title: "Thread",
     loadFailed: "Could not load the thread: {{detail}}",
     empty: "No discussions yet.",
+    showOlder: "Show older discussions",
     resolvedBadge: "✓ Resolved",
     subcaseBadge: "→ Subcase",
     privateTo: "🔒 Private to {{names}}",

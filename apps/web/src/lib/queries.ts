@@ -244,20 +244,57 @@ export function useMe() {
 export const eventsKey = (caseId: string) => ["events", caseId] as const;
 
 /** The thread: events I may see (RLS hides private posts to others). */
-export function useEvents(caseId: string) {
-  return useQuery({
+export const THREAD_PAGE = 20;
+/** A row from thread_page. The generated type says every column is set; replies have no item_at etc. */
+export type ThreadRow = {
+  id: string; parent_event_id: string | null; actor_id: string | null; actor_email: string | null;
+  event_type: string; visible_to_user_ids: string[] | null; content_text: string | null; content_json: Json | null;
+  metadata: Json; created_at: string; edited_at: string | null; deleted_at: string | null; deleted_by: string | null;
+  /** Set on the page's items (topics and other top-level events), null on replies. */
+  item_at: string | null; reply_count: number | null;
+  resolved_at: string | null; resolved_by: string | null; converted_case_id: string | null;
+};
+/** A topic's summary (reply count, resolved, turned into a subcase) – from the page's topic rows. */
+export type TopicState = {
+  topic_event_id: string; reply_count: number; last_activity_at: string;
+  resolved_at: string | null; resolved_by: string | null; converted_case_id: string | null;
+};
+type ThreadPages = InfiniteData<ThreadRow[], { at: string; id: string } | null>;
+
+/**
+ * The thread, one page at a time (thread_page): 20 topics or other events with latest activity,
+ * each with all its replies. Older ones are fetched on request. RLS decides what is seen.
+ */
+export function useThread(caseId: string) {
+  const q = useInfiniteQuery({
     queryKey: eventsKey(caseId),
-    queryFn: async () => {
-      const { data, error } = await getSupabase()
-        .from("case_events")
-        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, content_json, metadata, created_at, edited_at, deleted_at, deleted_by")
-        .eq("case_id", caseId)
-        .order("created_at", { ascending: true })
-        .limit(1000);
+    initialPageParam: null as { at: string; id: string } | null,
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await getSupabase().rpc("thread_page", {
+        p_case: caseId, p_limit: THREAD_PAGE,
+        ...(pageParam ? { p_before_at: pageParam.at, p_before_id: pageParam.id } : {}),
+      });
       if (error) throw error;
-      return data;
+      return data as ThreadRow[];
+    },
+    getNextPageParam: (last) => {
+      const roots = last.filter((r) => r.item_at).sort((x, y) => (y.item_at! + y.id).localeCompare(x.item_at! + x.id));
+      if (roots.length < THREAD_PAGE) return undefined;
+      const end = roots[roots.length - 1];
+      return { at: end.item_at!, id: end.id };
     },
   });
+  // A topic that moved between two page reads may come twice – keep the newest copy.
+  const byId = new Map<string, ThreadRow>();
+  for (const page of q.data?.pages ?? []) for (const r of page) if (!byId.has(r.id)) byId.set(r.id, r);
+  const events = [...byId.values()];
+  const topics: TopicState[] = events
+    .filter((r) => r.item_at && r.reply_count != null)
+    .map((r) => ({
+      topic_event_id: r.id, reply_count: r.reply_count ?? 0, last_activity_at: r.item_at!,
+      resolved_at: r.resolved_at, resolved_by: r.resolved_by, converted_case_id: r.converted_case_id,
+    }));
+  return { ...q, events, topics };
 }
 
 /** The people in the case with names. A deleted account → is_erased (shown as "deleted user"). */
@@ -275,7 +312,6 @@ export function usePeople(caseId: string) {
 /** Send a post. Shows at once in the thread (optimistic). */
 export function usePostMessage(caseId: string, myId: string | null | undefined) {
   const qc = useQueryClient();
-  type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
   return useMutation({
     mutationFn: async (v: { id: string; text: string; json?: Json | null; visibleTo: string[] | null; parentId?: string | null; files?: string[] }) => {
       // One step in the database: the post and its attachments (3.F).
@@ -288,14 +324,19 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
     },
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: eventsKey(caseId) });
-      const previous = qc.getQueryData<Ev[]>(eventsKey(caseId));
-      const optimistic: Ev = {
+      const previous = qc.getQueryData<ThreadPages>(eventsKey(caseId));
+      const now = new Date().toISOString();
+      const topic = !v.parentId;
+      const optimistic: ThreadRow = {
         id: v.id, parent_event_id: v.parentId ?? null, actor_id: myId ?? null, actor_email: null, event_type: "message",
         visible_to_user_ids: v.visibleTo, content_text: v.text || null, content_json: v.json ?? null,
-        metadata: v.files?.length ? { files: v.files.length } : {}, created_at: new Date().toISOString(),
+        metadata: v.files?.length ? { files: v.files.length } : {}, created_at: now,
         edited_at: null, deleted_at: null, deleted_by: null,
+        item_at: topic ? now : null, reply_count: topic ? 0 : null,
+        resolved_at: null, resolved_by: null, converted_case_id: null,
       };
-      qc.setQueryData<Ev[]>(eventsKey(caseId), (old) => [...(old ?? []), optimistic]);
+      qc.setQueryData<ThreadPages>(eventsKey(caseId), (old) =>
+        old && { ...old, pages: old.pages.map((p, i) => (i === 0 ? [...p, optimistic] : p)) });
       return { previous };
     },
     onError: (_e, _v, ctx) => {
@@ -303,26 +344,8 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: eventsKey(caseId) });
-      qc.invalidateQueries({ queryKey: topicsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["inbox"] });
       qc.invalidateQueries({ queryKey: ["files", caseId] });
-    },
-  });
-}
-
-export const topicsKey = (caseId: string) => ["topics", caseId] as const;
-
-/** The topics' summary: reply count, latest activity, resolved, converted to subcase. */
-export function useTopics(caseId: string) {
-  return useQuery({
-    queryKey: topicsKey(caseId),
-    queryFn: async () => {
-      const { data, error } = await getSupabase()
-        .from("case_topics")
-        .select("topic_event_id, reply_count, last_activity_at, resolved_at, resolved_by, converted_case_id")
-        .eq("case_id", caseId);
-      if (error) throw error;
-      return data;
     },
   });
 }
@@ -333,7 +356,6 @@ function useTopicAction<V>(caseId: string, fn: (v: V) => Promise<unknown>) {
     mutationFn: fn,
     onSettled: () => {
       qc.invalidateQueries({ queryKey: eventsKey(caseId) });
-      qc.invalidateQueries({ queryKey: topicsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["subcases"] });
       qc.invalidateQueries({ queryKey: ["inbox"] });
     },

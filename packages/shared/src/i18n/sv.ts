@@ -169,6 +169,7 @@ export const sv = {
     title: "Tråd",
     loadFailed: "Kunde inte hämta tråden: {{detail}}",
     empty: "Inga diskussioner än.",
+    showOlder: "Visa äldre diskussioner",
     resolvedBadge: "✓ Löst",
     subcaseBadge: "→ Underärende",
     privateTo: "🔒 Privat till {{names}}",
