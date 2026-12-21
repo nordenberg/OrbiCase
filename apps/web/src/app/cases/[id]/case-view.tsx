@@ -3,7 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CASE_STATUSES, normalizeCaseTitle, statusLabel, type CaseStatus } from "@orbicase/shared";
+import {
+  buildCaseTree, CASE_STATUSES, normalizeCaseTitle, statusLabel, type CaseStatus, type TreeNode,
+} from "@orbicase/shared";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateCase, useUpdateInboxItem,
 } from "@/lib/queries";
@@ -41,7 +43,7 @@ export function CaseView() {
           </p>
 
           {c.depth < 5 ? (
-            <Subcases parentId={c.id} />
+            <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
           ) : (
             <p className="mt-6 text-sm text-zinc-500">Max 6 nivåer – det går inte att skapa underärenden här.</p>
           )}
@@ -89,12 +91,18 @@ function StatusPicker({ id, status, kind }: { id: string; status: CaseStatus; ki
   );
 }
 
-function Subcases({ parentId }: { parentId: string }) {
+type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
+
+const isDone = (status: string) => status === "resolved" || status === "closed";
+
+/** Alla underärenden i alla nivåer som jag har åtkomst till, oavsett roll (3.A, beslut 2026-12-21). */
+function Subcases({ parentId, parentAncestors }: { parentId: string; parentAncestors: string[] }) {
   const subs = useSubcases(parentId);
-  const create = useCreateSubcase(parentId);
+  const create = useCreateSubcase(parentId, parentId, parentAncestors);
   const [title, setTitle] = useState("");
   const rows = subs.data ?? [];
-  const done = rows.filter((r) => r.status === "resolved" || r.status === "closed").length;
+  const tree = buildCaseTree(parentId, rows);
+  const done = rows.filter((r) => isDone(r.status)).length;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -110,20 +118,9 @@ function Subcases({ parentId }: { parentId: string }) {
         Underärenden {rows.length > 0 && <span className="font-normal text-zinc-500">· {done}/{rows.length} klara</span>}
       </h2>
 
-      {rows.length > 0 && (
-        <ul className="mb-2 divide-y divide-zinc-100 rounded-lg border border-zinc-200">
-          {rows.map((r) => {
-            const isDone = r.status === "resolved" || r.status === "closed";
-            return (
-              <li key={r.id}>
-                <Link href={`/cases/${r.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-zinc-50">
-                  <span className={`min-w-0 flex-1 truncate ${isDone ? "text-zinc-400 line-through" : ""}`}>{r.title}</span>
-                  {r.kind === "project" && <span className="text-xs text-zinc-500">Projekt</span>}
-                  <span className="text-xs text-zinc-500">{statusLabel(r.status, r.kind)}</span>
-                </Link>
-              </li>
-            );
-          })}
+      {tree.length > 0 && (
+        <ul className="mb-2 rounded-lg border border-zinc-200 py-1">
+          {tree.map((n) => <SubcaseNode key={n.item.id} node={n} level={0} />)}
         </ul>
       )}
 
@@ -138,5 +135,31 @@ function Subcases({ parentId }: { parentId: string }) {
       </form>
       {create.isError && <p className="mt-1 text-sm text-red-600">Kunde inte skapa: {create.error.message}</p>}
     </section>
+  );
+}
+
+function SubcaseNode({ node, level }: { node: TreeNode<Sub>; level: number }) {
+  const r = node.item;
+  return (
+    <li>
+      <Link
+        href={`/cases/${r.id}`}
+        className="flex items-center gap-3 py-1.5 pr-3 hover:bg-zinc-50"
+        style={{ paddingLeft: 12 + level * 20 }}
+      >
+        <span className="text-zinc-300">{level > 0 ? "└" : "•"}</span>
+        <span className={`min-w-0 flex-1 truncate ${isDone(r.status) ? "text-zinc-400 line-through" : ""}`}>{r.title}</span>
+        {node.children.length > 0 && (
+          <span className="text-xs text-zinc-400">
+            {node.children.filter((c) => isDone(c.item.status)).length}/{node.children.length}
+          </span>
+        )}
+        {r.kind === "project" && <span className="text-xs text-zinc-500">Projekt</span>}
+        <span className="text-xs text-zinc-500">{statusLabel(r.status, r.kind)}</span>
+      </Link>
+      {node.children.length > 0 && (
+        <ul>{node.children.map((c) => <SubcaseNode key={c.item.id} node={c} level={level + 1} />)}</ul>
+      )}
+    </li>
   );
 }

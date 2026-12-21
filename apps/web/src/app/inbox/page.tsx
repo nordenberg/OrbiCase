@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { normalizeCaseTitle, statusLabel, type InboxItem } from "@orbicase/shared";
+import {
+  flattenInboxGroups, groupInbox, normalizeCaseTitle, statusLabel, type InboxGroup, type InboxItem,
+} from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
 import { useCreateCase, useInbox, useUpdateInboxItem, type InboxView } from "@/lib/queries";
 
@@ -19,7 +21,9 @@ export default function InboxPage() {
   const [selectedRaw, setSelected] = useState(0);
   const [undo, setUndo] = useState<InboxItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const rows = inbox.data ?? [];
+  // Grupperat per huvudärende (3.A). rows = raderna i visningsordning, för J/K.
+  const groups = groupInbox(inbox.data ?? []);
+  const rows = flattenInboxGroups(groups);
   // Håll markeringen inom listan när rader försvinner.
   const selected = Math.min(selectedRaw, Math.max(rows.length - 1, 0));
 
@@ -127,18 +131,18 @@ export default function InboxPage() {
           </p>
         )}
 
-        {rows.length > 0 && (
-          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-            {rows.map((row, i) => (
-              <InboxRow
-                key={row.case_id}
-                row={row}
-                selected={i === selected}
-                onSelect={() => setSelected(i)}
-                onToggleDone={() => toggleDone(row)}
+        {groups.length > 0 && (
+          <div className="space-y-3">
+            {groups.map((g) => (
+              <GroupBlock
+                key={g.rootId}
+                group={g}
+                selectedId={rows[selected]?.case_id}
+                onSelect={(row) => setSelected(rows.indexOf(row))}
+                onToggleDone={toggleDone}
               />
             ))}
-          </ul>
+          </div>
         )}
 
         <p className="mt-4 text-xs text-zinc-400">
@@ -170,14 +174,52 @@ function Tab({ active, onClick, children }: { active: boolean; onClick: () => vo
   );
 }
 
+/** Ett huvudärende med mina underärenden indragna under. */
+function GroupBlock({
+  group, selectedId, onSelect, onToggleDone,
+}: {
+  group: InboxGroup;
+  selectedId: string | undefined;
+  onSelect: (row: InboxItem) => void;
+  onToggleDone: (row: InboxItem) => void;
+}) {
+  const row = (r: InboxItem, child: boolean) => (
+    <InboxRow
+      key={r.case_id}
+      row={r}
+      child={child}
+      selected={r.case_id === selectedId}
+      onSelect={() => onSelect(r)}
+      onToggleDone={() => onToggleDone(r)}
+    />
+  );
+  return (
+    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+      {group.rootRow ? (
+        row(group.rootRow, false)
+      ) : (
+        // Jag är bara med i underärenden: huvudärendets rubrik utan länk (som i sökvägen, 3.B).
+        <li className="px-4 py-2 text-sm text-zinc-500" title="Du är inte själv med i huvudärendet">
+          {group.rootTitle ?? "(huvudärende i annan region)"}
+        </li>
+      )}
+      {group.children.map((c) => row(c, true))}
+    </ul>
+  );
+}
+
 function InboxRow({
-  row, selected, onSelect, onToggleDone,
-}: { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void }) {
-  const path = row.project_path?.filter((t) => t !== row.case_title).join(" › ");
+  row, child, selected, onSelect, onToggleDone,
+}: { row: InboxItem; child: boolean; selected: boolean; onSelect: () => void; onToggleDone: () => void }) {
+  // Rubrikerna mellan huvudärendet och ärendet (huvudärendet syns redan överst i gruppen).
+  const path = child ? (row.path_titles ?? []).slice(1).join(" › ") : "";
   const isDone = row.inbox_state === "done";
   return (
     <li className={`group flex items-center ${selected ? "bg-zinc-100" : ""}`} onMouseEnter={onSelect}>
-      <Link href={`/cases/${row.case_id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
+      <Link
+        href={`/cases/${row.case_id}`}
+        className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 ${child ? "pl-10 text-sm" : "pl-4"}`}
+      >
         <span className={`h-2 w-2 shrink-0 rounded-full ${row.is_unread ? "bg-blue-600" : "bg-transparent"}`} />
         <span className="min-w-0 flex-1 truncate">
           {path && <span className="mr-2 text-xs text-zinc-500">{path} ›</span>}

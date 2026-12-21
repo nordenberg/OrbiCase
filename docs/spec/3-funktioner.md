@@ -25,14 +25,16 @@
 - Mina återstående minuter.
 - Fler mätvärden att följa (t.ex. ett eget fält som "inlämnad") bestäms senare; underlaget finns i datamodellen.
 
-**Två vyer – samma rader**
-- **Vanlig vy:** platt lista sorterad på `last_activity_at`. Ärenden i projekt visas som fristående rader med en projektetikett (`Webbplats › Design`).
-- **Projektvy:** grupperad per projekt, delprojekt inuti sitt projekt. Inom ett projekt sorteras raderna på senaste aktivitet; projekten sorteras på senaste aktivitet bland sina rader. Ärenden utan projekt i gruppen "Utan projekt".
-- Oläst-status och `E` är desamma i båda vyerna (det är samma rader).
-- Projektetiketter fungerar också som filterbrickor, som identiteterna.
-- Varje rad bär `nearest_project_id` och `project_path` (rubriker från roten till närmaste projekt) så att båda vyerna kan läsas JOIN-fritt. `project_path` är text: för ärenden i en annan region/ett annat system är den `NULL` och rubrikerna hämtas därifrån (som `case_title`, se avsnitt 6). Grupperingen bygger på `nearest_project_id` och fungerar ändå.
+**Gruppering per huvudärende** (beslut 2026-12-21 – ersätter "vanlig vy" och "projektvy")
+- Ett **huvudärende** (ärende på toppnivå) motsvarar ett projekt. Inkorgen grupperas per huvudärende.
+- Underärenden där jag är ägare eller har en aktiv roll (deltagare, gäst, ansvarig) visas **indragna under sitt huvudärende**, inte som fristående rader. Mellanliggande rubriker visas som sökväg (`Design › Logotyp`).
+- Är jag bara med i underärenden visas huvudärendets rubrik som gruppens rubrik, utan länk (som i sökvägen, 3.B).
+- Grupperna sorteras på senaste aktivitet bland sina rader; inom gruppen kommer huvudärendet först, sedan underärendena på senaste aktivitet. Lyft av ett underärende lyfter alltså gruppen.
+- Oläst-status och `E` gäller varje rad för sig. `E` flyttar raden till fliken **Klara** (med Ångra), därifrån den kan flyttas tillbaka.
+- Varje rad bär `root_case_id`, `root_title` och `path_titles` (rubriker från huvudärendet till föräldern) så att inkorgen läses JOIN-fritt. För ärenden i en annan region/ett annat system är rubrikerna `NULL` och hämtas därifrån (som `case_title`, se avsnitt 6); grupperingen bygger på `root_case_id` och fungerar ändå.
+- `nearest_project_id` och `project_path` finns kvar på raden för delprojekt och filterbrickor per projekt (senare).
 
-**Inne i ett ärende, projekt eller delprojekt** visar listan över underärenden *alla* underärenden jag har åtkomst till, även med ärvd åtkomst.
+**Inne i ett ärende, projekt eller delprojekt** visas *hela underträdet* (alla nivåer) som ett träd – alla underärenden jag har åtkomst till, oavsett roll och även med ärvd åtkomst. Saknar jag åtkomst till ett ärende i mitten hängs dess synliga underärenden på närmaste synliga ärende ovanför.
 
 **För-inkorg** – ett gemensamt begrepp för allt som kommer in från okända avsändare (ersätter "karantän"). Samma funktion för alla vägar in: e-post till min inadress från okända, svar i ett ärende från ej verifierad avsändare (hamnar hos ärendets ägare), och senare tilldelningar från andra system (avsnitt 6 och 8).
 - **Direkt till vanliga inkorgen:** min organisations domäner, avsändare jag redan arbetat med i ett ärende, adresser/domäner jag godkänt, domäner som organisationens administratör godkänt för alla.

@@ -44,7 +44,7 @@ export function useCreateCase() {
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
         subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: 0,
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
-        last_activity_at: new Date().toISOString(),
+        last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [],
       };
       qc.setQueryData<InboxItem[]>(inboxKey("inbox"), (old) => [optimistic, ...(old ?? [])]);
       return { previous };
@@ -107,16 +107,17 @@ export function useCase(id: string) {
 
 export const subcasesKey = (id: string) => ["subcases", id] as const;
 
-/** Underärenden jag har åtkomst till (även ärvd), i den ordning de skapades. */
+/** Hela underträdet jag har åtkomst till (alla nivåer, även ärvd åtkomst), i den ordning ärendena skapades. */
 export function useSubcases(parentId: string) {
   return useQuery({
     queryKey: subcasesKey(parentId),
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("cases")
-        .select("id, title, kind, status, assignee_id, due_date, access_mode, created_at")
-        .eq("parent_case_id", parentId)
-        .order("created_at", { ascending: true });
+        .select("id, parent_case_id, ancestor_ids, title, kind, status, assignee_id, due_date, access_mode, created_at")
+        .contains("ancestor_ids", [parentId])
+        .order("created_at", { ascending: true })
+        .limit(2000);
       if (error) throw error;
       return data;
     },
@@ -135,8 +136,8 @@ export function useBreadcrumb(id: string) {
   });
 }
 
-/** Underärende: rubrik + Enter. Syns direkt i listan. */
-export function useCreateSubcase(parentId: string) {
+/** Underärende: rubrik + Enter. Syns direkt i listan. rootId = ärendet vars träd visas. */
+export function useCreateSubcase(rootId: string, parentId: string, parentAncestors: string[]) {
   const qc = useQueryClient();
   type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
   return useMutation({
@@ -145,20 +146,20 @@ export function useCreateSubcase(parentId: string) {
       if (error) throw error;
     },
     onMutate: async ({ id, title }) => {
-      await qc.cancelQueries({ queryKey: subcasesKey(parentId) });
-      const previous = qc.getQueryData<Sub[]>(subcasesKey(parentId));
+      await qc.cancelQueries({ queryKey: subcasesKey(rootId) });
+      const previous = qc.getQueryData<Sub[]>(subcasesKey(rootId));
       const optimistic: Sub = {
-        id, title, kind: "case", status: "open", assignee_id: null, due_date: null,
-        access_mode: "inherit", created_at: new Date().toISOString(),
+        id, parent_case_id: parentId, ancestor_ids: [...parentAncestors, parentId], title, kind: "case",
+        status: "open", assignee_id: null, due_date: null, access_mode: "inherit", created_at: new Date().toISOString(),
       };
-      qc.setQueryData<Sub[]>(subcasesKey(parentId), (old) => [...(old ?? []), optimistic]);
+      qc.setQueryData<Sub[]>(subcasesKey(rootId), (old) => [...(old ?? []), optimistic]);
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(subcasesKey(parentId), ctx.previous);
+      if (ctx?.previous) qc.setQueryData(subcasesKey(rootId), ctx.previous);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: subcasesKey(parentId) });
+      qc.invalidateQueries({ queryKey: ["subcases"] });
       qc.invalidateQueries({ queryKey: ["inbox"] });
     },
   });
