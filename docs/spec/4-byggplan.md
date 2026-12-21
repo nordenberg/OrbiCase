@@ -17,7 +17,7 @@
 Öppet API + export dokumenteras löpande från steg 1.
 
 ### Att göra (i ordning)
-- [ ] **Kontrollera passkey-stödet i Supabase Auth** (WebAuthn som inloggningsmetod, inte bara MFA): finns det, är det stabilt (inte beta)? Ja → passkeys som standard. Nej → Magic Link + OAuth tills vidare; notera i avsnitt 7.
+- [x] **Kontrollera passkey-stödet i Supabase Auth** – kontrollerat 2026-12-21: passkeys finns men är märkta BETA i Supabase. Magic Link + OAuth tills vidare (avsnitt 7).
 - [ ] **Regioner som data i stället för hårdkodat** (innan migrationerna körs på riktigt): skapa tabell `regions` (`code` t.ex. `eu-north-1`, `short_code` t.ex. `eu` för svarsadressen `reply+{short_code}.{case_id}@`, `relay_url`, `is_active`). Låt `all_regions()` läsa från den och ersätt alla `CHECK (... in ('eu-north-1', 'us-east-1'))` med FK mot `regions(code)`. Tabellen ska ha samma innehåll i alla regionprojekt. Uppdatera avsnitt 6 så att en ny region = en rad + driftsättning (nytt projekt, signeringsnyckel, `REGION_PEERS`, worker).
 - [ ] **`case_origin` i stället för `case_region`** (avsnitt 6, samma tillfälle som `regions`): byt kolumnen på `user_inbox_items` och `user_task_load` mot systemets adress, nyckel `(case_origin, case_id)`, kanonisk URL per ärende, och dokumentera formatet mellan regionerna som öppet format.
 - [ ] **Arbeta om migrationerna till ärendemodellen i avsnitt 3** (innan de körs på riktigt – skriv om `0001`/`0002` direkt, ingen data finns):

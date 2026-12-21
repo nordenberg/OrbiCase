@@ -1,0 +1,18 @@
+{
+  "name": "orbicase",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "db:check": "node scripts/db.mjs check",
+    "db:push": "node scripts/db.mjs push",
+    "db:test": "node scripts/db.mjs test",
+    "db:types": "node scripts/db.mjs types"
+  },
+  "devDependencies": {
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1",
+    "supabase": "^3.7.0"
+  }
+}

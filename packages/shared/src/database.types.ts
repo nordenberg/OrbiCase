@@ -1,0 +1,373 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "case_access": {
+                  Row: {
+                    "case_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"user_id": string
+                  }
+                  Update: {
+                    "case_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_access_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"case_access_exclusions": {
+                  Row: {
+                    "case_id": string,"created_at": string,"created_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"created_at"?: string,"created_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "case_id"?: string,"created_at"?: string,"created_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_access_exclusions_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"case_participants": {
+                  Row: {
+                    "added_at": string,"added_by": string | null,"case_id": string,"notify_email": string | null,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_at"?: string,"added_by"?: string | null,"case_id": string,"notify_email"?: string | null,"role"?: string,"user_id": string
+                  }
+                  Update: {
+                    "added_at"?: string,"added_by"?: string | null,"case_id"?: string,"notify_email"?: string | null,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_participants_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"cases": {
+                  Row: {
+                    "access_mode": string,"ancestor_ids": (string)[],"assignee_id": string | null,"child_access_default": string,"closed_at": string | null,"created_at": string,"created_by": string,"custom_fields": NonNullable<Json>,"depth": number,"description_json": Json | null,"due_date": string | null,"id": string,"kind": string,"owner_org_id": string,"parent_case_id": string | null,"priority": number | null,"remaining_minutes": number | null,"root_case_id": string,"start_date": string | null,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_mode": string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id": string,"start_date"?: string | null,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "access_mode"?: string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id"?: string,"start_date"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cases_owner_org_id_fkey"
+      columns: ["owner_org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cases_parent_case_id_fkey"
+      columns: ["parent_case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organization_members": {
+                  Row: {
+                    "org_id": string,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "org_id": string,"role"?: string,"user_id": string
+                  }
+                  Update: {
+                    "org_id"?: string,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organization_members_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"name": string,"org_type": string,"plan_tier": string,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organizations_data_region_fkey"
+      columns: ["data_region"]
+isOneToOne: false
+      referencedRelation: "regions"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"region_config": {
+                  Row: {
+                    "id": boolean,"region": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: boolean,"region": string
+                  }
+                  Update: {
+                    "id"?: boolean,"region"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "region_config_region_fkey"
+      columns: ["region"]
+isOneToOne: false
+      referencedRelation: "regions"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"regions": {
+                  Row: {
+                    "code": string,"is_active": boolean,"relay_url": string | null,"short_code": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"is_active"?: boolean,"relay_url"?: string | null,"short_code": string
+                  }
+                  Update: {
+                    "code"?: string,"is_active"?: boolean,"relay_url"?: string | null,"short_code"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"user_identities": {
+                  Row: {
+                    "color_hex": string,"created_at": string,"email": string,"id": string,"identity_type": string,"is_verified": boolean,"label": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "color_hex"?: string,"created_at"?: string,"email": string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label": string,"user_id": string
+                  }
+                  Update: {
+                    "color_hex"?: string,"created_at"?: string,"email"?: string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"user_inbox_items": {
+                  Row: {
+                    "assignee_id": string | null,"case_id": string,"case_kind": string,"case_origin": string,"case_status": string,"case_title": string | null,"due_date": string | null,"identity_id": string | null,"identity_type": string,"inbox_state": string,"is_unread": boolean,"last_activity_at": string,"last_message_preview": string | null,"my_remaining_minutes": number,"my_role": string,"nearest_project_id": string | null,"org_name": string | null,"owner_org_id": string,"parent_case_id": string | null,"priority": number | null,"project_path": (string)[] | null,"snoozed_until": string | null,"subtree_done": number,"subtree_next_due": string | null,"subtree_overdue": number,"subtree_total": number,"subtree_waiting": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignee_id"?: string | null,"case_id": string,"case_kind"?: string,"case_origin"?: string,"case_status": string,"case_title"?: string | null,"due_date"?: string | null,"identity_id"?: string | null,"identity_type"?: string,"inbox_state"?: string,"is_unread"?: boolean,"last_activity_at"?: string,"last_message_preview"?: string | null,"my_remaining_minutes"?: number,"my_role": string,"nearest_project_id"?: string | null,"org_name"?: string | null,"owner_org_id": string,"parent_case_id"?: string | null,"priority"?: number | null,"project_path"?: (string)[] | null,"snoozed_until"?: string | null,"subtree_done"?: number,"subtree_next_due"?: string | null,"subtree_overdue"?: number,"subtree_total"?: number,"subtree_waiting"?: number,"user_id": string
+                  }
+                  Update: {
+                    "assignee_id"?: string | null,"case_id"?: string,"case_kind"?: string,"case_origin"?: string,"case_status"?: string,"case_title"?: string | null,"due_date"?: string | null,"identity_id"?: string | null,"identity_type"?: string,"inbox_state"?: string,"is_unread"?: boolean,"last_activity_at"?: string,"last_message_preview"?: string | null,"my_remaining_minutes"?: number,"my_role"?: string,"nearest_project_id"?: string | null,"org_name"?: string | null,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"project_path"?: (string)[] | null,"snoozed_until"?: string | null,"subtree_done"?: number,"subtree_next_due"?: string | null,"subtree_overdue"?: number,"subtree_total"?: number,"subtree_waiting"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_inbox_items_identity_id_fkey"
+      columns: ["identity_id"]
+isOneToOne: false
+      referencedRelation: "user_identities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_preferences": {
+                  Row: {
+                    "display_name": string | null,"focus_factor": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "display_name"?: string | null,"focus_factor"?: number,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "display_name"?: string | null,"focus_factor"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "all_regions":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"can_contribute":
+{ Args: { "target_case_id": string }; Returns: boolean
+                           },
+"current_origin":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"current_region":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"has_case_access":
+{ Args: { "target_case_id": string }; Returns: boolean
+                           },
+"is_case_owner":
+{ Args: { "target_case_id": string }; Returns: boolean
+                           },
+"is_org_member":
+{ Args: { "min_role"?: string,"target_org_id": string }; Returns: boolean
+                           },
+"my_personal_org_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"refresh_case_access":
+{ Args: { "p_case_id": string }; Returns: undefined
+                           },
+"sync_inbox_rows":
+{ Args: { "p_case_ids": (string)[] }; Returns: undefined
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            
+          }
+        }
+} as const

@@ -5,7 +5,7 @@ Tre nyckelord styr alla avvägningar: **prestanda**, **säkerhet** och en **ekon
 
 ### Säkerhet
 - **Inkommande e-post verifieras.** Ett mejl till `reply+…` blir en händelse i ärendet bara om (1) SPF/DKIM/DMARC godkänns och (2) avsändaren matchar en deltagare (`notify_email` eller verifierad identitet). Annars hamnar det i ärendeägarens för-inkorg (3.A) som "Ej verifierad avsändare", där ägaren kan godkänna eller markera som skräp. Svarsadressen är inte en hemlighet.
-- **Inloggning:** Magic Link + OAuth via Microsoft (Entra ID), Apple och Google från start. **Passkeys (WebAuthn)** blir standard när Supabase Auths stöd är kontrollerat och stabilt (se att göra-listan). Passkeys är plattformarnas gemensamma standard – vi är en del av deras ekosystem, inte en konkurrent.
+- **Inloggning:** Magic Link + OAuth via Microsoft (Entra ID), Apple och Google från start. **Passkeys (WebAuthn)** blir standard när Supabase Auths stöd är kontrollerat och stabilt (kontrollerat 2026-12-21: stödet är fortfarande beta, så Magic Link + OAuth gäller tills vidare). Passkeys är plattformarnas gemensamma standard – vi är en del av deras ekosystem, inte en konkurrent.
 - **Ingen end-to-end-kryptering utlovas.** Det krockar med sökning, e-postbryggan, arkivet och AI. Vi erbjuder: kryptering i vila och under överföring, vald dataregion, revisionslogg, och senare kundhanterade nycklar (BYOK) för Enterprise/kommun.
 - **Revisionslogg:** vem som ändrat åtkomst, deltagare, ägare, `access_mode` och undantag – append-only, synlig för organisationens administratörer.
 - Säkerhetsgrunder som redan gäller: RLS på alla tabeller, `SECURITY DEFINER` med fast `search_path`, oföränderliga händelser, kolumnrättigheter.

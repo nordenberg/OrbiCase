@@ -4,10 +4,10 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 
 > **Databasens sanning finns i `supabase/migrations/`.** SQL i specen är inte källan; ändra alltid via en ny migration. Avvikelser från ursprungsspecen listas i avsnitt 5.
 >
-> ⚠️ **Ärendemodellen i avsnitt 3 (träd, projekt som ärenden, åtkomst, checklista, fasta attribut) är beslutad men ännu inte införd i migrationerna.** `0001`/`0002` har fortfarande `projects`, `case_tasks`, `batch_id` och `github_*`-kolumner. Se att göra-listan i avsnitt 4. Där specen och migrationerna skiljer sig gäller specen.
+> ⚠️ **Ärendemodellen i avsnitt 3 är delvis införd.** `0001_core`–`0003_inbox` innehåller regioner, organisationer, ärendeträdet, åtkomst (`case_access`, lägen, urklickning) och inkorgen, med pgTAP-tester i `supabase/tests/`. Kvar: händelser, filer, resursplanering, för-inkorg, revisionslogg, Realtime-behörighet och flytten av fan-out till `apps/worker` (se att göra-listan i avsnitt 4). De ursprungliga migrationerna ligger i `docs/arkiv/` som underlag och körs aldrig. Där specen och migrationerna skiljer sig gäller specen.
 
 ## Läge just nu
-- **Nästa arbete:** att göra-listan i [avsnitt 4](docs/spec/4-byggplan.md#att-göra-i-ordning) – arbeta om migrationerna, sedan steg 1 i byggplanen.
+- **Nästa arbete:** första skivan (inloggning med e-postlänk, inkorg, skapa ärende, ärendesida) är byggd – nästa skiva är ärendevyn (steg 2). Utveckling: `pnpm dev`, `pnpm db:check` (provkör migrationer + tester utan att spara), `pnpm db:push`, `pnpm db:test`, `pnpm db:types`. Ingen Docker: utvecklingsdatabasen är Supabase-projektet i `.env`.
 - **Drift:** bara EU (`eu-north-1`). Datamodellen är förberedd för fler regioner, men relä, katalogsynk och US-projektet byggs först när en betalande kund kräver USA (avsnitt 6).
 - **Uppskjutet till efter första pilotfeedbacken:** tidpooler (avsnitt 3.H.4).
 - **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3), radering kontra arkiv (före `case_events` designas klart). Se avsnitt 5.
