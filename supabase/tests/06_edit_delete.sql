@@ -46,11 +46,11 @@ select ok((select not is_unread from user_inbox_items where case_id = '00000000-
 select pg_temp.login('00000000-0000-0000-0000-0000000002c1');
 select throws_ok($$ select edit_event('00000000-0000-0000-0000-0000000ed001', 'Gratis!') $$,
     'P0001', 'event_edit_forbidden', 'Others cannot edit');
-select is((select count(*)::int from case_event_revisions), 0, 'Change within 15 min: history hidden from others');
+select is((select count(*)::int from case_event_revisions where event_id = '00000000-0000-0000-0000-0000000ed001'), 0, 'Change within 15 min: history hidden from others');
 select pg_temp.login('00000000-0000-0000-0000-0000000002b1');
-select is((select count(*)::int from case_event_revisions), 1, 'The author sees the history');
+select is((select count(*)::int from case_event_revisions where event_id = '00000000-0000-0000-0000-0000000ed001'), 1, 'The author sees the history');
 select pg_temp.login('00000000-0000-0000-0000-0000000002a1');
-select is((select count(*)::int from case_event_revisions), 1, 'The admin sees the history');
+select is((select count(*)::int from case_event_revisions where event_id = '00000000-0000-0000-0000-0000000ed001'), 1, 'The admin sees the history');
 select pg_temp.logout();
 
 -- Edit after the grace period
@@ -58,7 +58,7 @@ update case_events set created_at = now() - interval '1 hour' where id = '000000
 select pg_temp.login('00000000-0000-0000-0000-0000000002b1');
 select edit_event('00000000-0000-0000-0000-0000000ed001', 'Priset är 45 000 kr');
 select pg_temp.login('00000000-0000-0000-0000-0000000002c1');
-select is((select content_text from case_event_revisions where is_public), 'Priset är 40 000 kr',
+select is((select content_text from case_event_revisions where is_public and event_id = '00000000-0000-0000-0000-0000000ed001'), 'Priset är 40 000 kr',
           'Change after 15 min: the earlier version is visible to everyone');
 
 -- Delete
@@ -69,7 +69,7 @@ select lives_ok($$ select delete_event('00000000-0000-0000-0000-0000000ed001') $
 select pg_temp.logout();
 select ok((select deleted_at is not null and content_text is null from case_events where id = '00000000-0000-0000-0000-0000000ed001'),
           'The post is deleted');
-select is((select content_text from case_event_revisions where change = 'delete'), 'Priset är 45 000 kr',
+select is((select content_text from case_event_revisions where change = 'delete' and event_id = '00000000-0000-0000-0000-0000000ed001'), 'Priset är 45 000 kr',
           'The text remains in the history');
 
 -- The admin deletes someone else's post

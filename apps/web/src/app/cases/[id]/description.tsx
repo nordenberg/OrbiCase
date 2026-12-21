@@ -11,7 +11,7 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
-import imageCompression from "browser-image-compression";
+import { toWebp } from "@/lib/images";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
 import { Card } from "@/components/ui";
@@ -77,11 +77,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
     for (const file of files) {
       setUploading((n) => n + 1);
       try {
-        const webp = await imageCompression(file, {
-          maxSizeMB: 1, maxWidthOrHeight: 2400, fileType: "image/webp", useWebWorker: true,
-        });
-        const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
-        const slot = await uploadCaseFile(caseId, new File([webp], name, { type: "image/webp" }), "description");
+        const slot = await uploadCaseFile(caseId, await toWebp(file), "description");
         editor.chain().focus().setImage({ src: slot.storage_path, alt: t("description.imageAlt") }).run();
       } catch (err) {
         setUploadError(err);

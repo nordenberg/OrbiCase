@@ -239,10 +239,11 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
   const qc = useQueryClient();
   type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
   return useMutation({
-    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null; parentId?: string | null }) => {
-      const { error } = await getSupabase().from("case_events").insert({
-        id: v.id, case_id: caseId, content_text: v.text, visible_to_user_ids: v.visibleTo,
-        parent_event_id: v.parentId ?? null,
+    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null; parentId?: string | null; files?: string[] }) => {
+      // One step in the database: the post and its attachments (3.F).
+      const { error } = await getSupabase().rpc("post_message", {
+        p_id: v.id, p_case: caseId, p_text: v.text, p_visible: v.visibleTo as string[],
+        p_parent: v.parentId ?? undefined, p_files: v.files ?? [],
       });
       if (error) throw error;
     },
@@ -251,7 +252,8 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
       const previous = qc.getQueryData<Ev[]>(eventsKey(caseId));
       const optimistic: Ev = {
         id: v.id, parent_event_id: v.parentId ?? null, actor_id: myId ?? null, actor_email: null, event_type: "message",
-        visible_to_user_ids: v.visibleTo, content_text: v.text, metadata: {}, created_at: new Date().toISOString(),
+        visible_to_user_ids: v.visibleTo, content_text: v.text || null,
+        metadata: v.files?.length ? { files: v.files.length } : {}, created_at: new Date().toISOString(),
         edited_at: null, deleted_at: null, deleted_by: null,
       };
       qc.setQueryData<Ev[]>(eventsKey(caseId), (old) => [...(old ?? []), optimistic]);
@@ -264,6 +266,7 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
       qc.invalidateQueries({ queryKey: eventsKey(caseId) });
       qc.invalidateQueries({ queryKey: topicsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["inbox"] });
+      qc.invalidateQueries({ queryKey: ["files", caseId] });
     },
   });
 }
@@ -613,7 +616,7 @@ export function useCaseFiles(caseId: string, includeThread: boolean) {
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 /** Upload one file to a case. */
-export async function uploadCaseFile(caseId: string, file: File, source: "case" | "description" = "case") {
+export async function uploadCaseFile(caseId: string, file: File, source: "case" | "description" | "thread" = "case") {
   const sb = getSupabase();
   const { data, error } = await sb.rpc("begin_upload", {
     p_case: caseId, p_name: file.name, p_mime: file.type || "application/octet-stream", p_size: file.size, p_source: source,

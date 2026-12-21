@@ -12,6 +12,7 @@ import {
   useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
   useRevisions, useTopics,
 } from "@/lib/queries";
+import { AttachButton, MessageFiles, PendingFiles, useAttachments } from "./thread-attachments";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
 type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -213,8 +214,9 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
           </div>
         </form>
       ) : (
-        <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
+        e.content_text && <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
       )}
+      {!deleted && <MessageFiles caseId={caseId} eventId={e.id} />}
 
       <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-zinc-400">
         {(e.edited_at || deleted) && (
@@ -382,30 +384,37 @@ function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onD
 function ReplyBox({ caseId, topicId, myId, onSent }: { caseId: string; topicId: string; myId: string | null | undefined; onSent: () => void }) {
   const { t } = useTranslation();
   const post = usePostMessage(caseId, myId);
+  const files = useAttachments(caseId);
   const [text, setText] = useState("");
+  const canSend = (text.trim() !== "" || files.ids.length > 0) && !files.busy;
   function send(e?: FormEvent) {
     e?.preventDefault();
-    const t = text.trim();
-    if (!t) return;
+    if (!canSend) return;
     // The visibility is inherited from the topic in the database.
-    post.mutate({ id: crypto.randomUUID(), text: t, visibleTo: null, parentId: topicId });
+    post.mutate({ id: crypto.randomUUID(), text: text.trim(), visibleTo: null, parentId: topicId, files: files.ids });
     setText("");
+    files.reset();
     onSent();
   }
   return (
-    <form onSubmit={send} className="flex items-end gap-2">
+    <form onSubmit={send} className="space-y-2" {...files.dropProps}>
+      <div className="flex items-end gap-2">
       <textarea
         autoFocus
         value={text}
+        onPaste={files.onPaste}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
         rows={2}
         placeholder={t("thread.replyPlaceholder")}
         className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
       />
-      <button type="submit" disabled={!text.trim()} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
-        {t("thread.reply")}
+      <AttachButton a={files} />
+      <button type="submit" disabled={!canSend} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
+        {files.busy ? t("thread.waitForUpload") : t("thread.reply")}
       </button>
+      </div>
+      <PendingFiles a={files} />
     </form>
   );
 }
@@ -415,6 +424,7 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
   const { t } = useTranslation();
   const errorText = useErrorText();
   const post = usePostMessage(caseId, myId);
+  const files = useAttachments(caseId);
   const [text, setText] = useState("");
   const [privateMode, setPrivateMode] = useState(false);
   const [recipients, setRecipients] = useState<string[]>([]);
@@ -422,17 +432,18 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
 
   function send(e?: FormEvent) {
     e?.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    if (privateMode && recipients.length === 0) return;
-    post.mutate({ id: crypto.randomUUID(), text: t, visibleTo: privateMode ? recipients : null });
+    if (!canSend) return;
+    post.mutate({ id: crypto.randomUUID(), text: text.trim(), visibleTo: privateMode ? recipients : null, files: files.ids });
     setText("");
+    files.reset();
   }
+  const canSend = (text.trim() !== "" || files.ids.length > 0) && !files.busy && !(privateMode && recipients.length === 0);
 
   return (
-    <form onSubmit={send} className="space-y-2">
+    <form onSubmit={send} className="space-y-2" {...files.dropProps}>
       <textarea
         value={text}
+        onPaste={files.onPaste}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
         rows={3}
@@ -441,8 +452,10 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
           privateMode ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"
         }`}
       />
+      <PendingFiles a={files} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <AttachButton a={files} />
           <label className="flex items-center gap-1 text-zinc-600">
             <input type="checkbox" checked={privateMode} onChange={(e) => setPrivateMode(e.target.checked)} />
             {t("thread.private")}
@@ -466,10 +479,10 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
         </div>
         <button
           type="submit"
-          disabled={!text.trim() || (privateMode && recipients.length === 0)}
+          disabled={!canSend}
           className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
         >
-          {t("thread.send")}
+          {files.busy ? t("thread.waitForUpload") : t("thread.send")}
         </button>
       </div>
       {post.isError && <p className="text-sm text-red-600">{t("thread.sendFailed", { detail: errorText(post.error) })}</p>}

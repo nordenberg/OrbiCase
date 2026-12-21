@@ -329,14 +329,14 @@ isOneToOne: false
                   ]
                 },"stored_files": {
                   Row: {
-                    "created_at": string,"file_name": string,"id": string,"marked_for_deletion_at": string | null,"mime_type": string | null,"org_id": string,"size_bytes": number,"status": string,"storage_path": string,"uploaded_by": string | null
+                    "created_at": string,"file_name": string,"id": string,"marked_for_deletion_at": string | null,"mime_type": string | null,"org_id": string,"reserved_for_case": string | null,"size_bytes": number,"status": string,"storage_path": string,"uploaded_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"file_name": string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id": string,"size_bytes": number,"status"?: string,"storage_path": string,"uploaded_by"?: string | null
+                    "created_at"?: string,"file_name": string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id": string,"reserved_for_case"?: string | null,"size_bytes": number,"status"?: string,"storage_path": string,"uploaded_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"file_name"?: string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"uploaded_by"?: string | null
+                    "created_at"?: string,"file_name"?: string,"id"?: string,"marked_for_deletion_at"?: string | null,"mime_type"?: string | null,"org_id"?: string,"reserved_for_case"?: string | null,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -344,6 +344,12 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "stored_files_reserved_for_case_fkey"
+      columns: ["reserved_for_case"]
+isOneToOne: false
+      referencedRelation: "cases"
       referencedColumns: ["id"]
     }
                   ]
@@ -517,6 +523,9 @@ isOneToOne: false
                            },
 "participants_of":
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
+                           },
+"post_message":
+{ Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
