@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { compareDue, normalizeCaseTitle } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
+  useBreadcrumb, useCase, useCreateSubcase, useMe, useSubcaseAssignees, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
 import { Card, DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { Attributes } from "./attributes";
@@ -106,7 +106,7 @@ function bySchedule(a: Sub, b: Sub) {
   return compareDue(a.due_date, b.created_at, b.due_date, a.created_at);
 }
 
-const GRID = "grid grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4rem_6.5rem] items-center gap-x-3";
+const GRID = "grid grid-cols-[1.25rem_minmax(0,1fr)_7rem_4.5rem_4rem_6.5rem] items-center gap-x-3";
 
 /**
  * Subcases (decision 2026-12-21): a flat table of the direct subcases with deadline and time left.
@@ -121,6 +121,15 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
   const [title, setTitle] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const rows = subs.data ?? [];
+  const assignees = useSubcaseAssignees(parentId).data;
+  const me = useMe().data;
+  const who = (r: Sub) => {
+    if (!r.assignee_id) return "";
+    if (r.assignee_id === me) return t("common.you");
+    const a = assignees?.get(r.id);
+    if (!a) return "";
+    return a.is_erased ? t("common.deletedUser") : (a.display_name ?? t("common.unknown"));
+  };
   const titleOf = new Map(rows.map((r) => [r.id, r.title]));
   const direct = rows.filter((r) => r.parent_case_id === parentId).sort(bySchedule);
   const below = (id: string) => rows.filter((r) => r.ancestor_ids.includes(id));
@@ -149,6 +158,7 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
           <div className={`${GRID} border-b border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-500`}>
             <span />
             <span>{t("case.colCase")}</span>
+            <span>{t("case.assignee")}</span>
             <span className="text-right">{t("case.dueDate")}</span>
             <span className="text-right">{t("case.remainingShort")}</span>
             <span className="text-right">{t("case.status")}</span>
@@ -159,13 +169,13 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
               const isOpen = open.has(r.id);
               return (
                 <li key={r.id}>
-                  <SubRow r={r} count={sub.length} doneCount={sub.filter((x) => isDone(x.status)).length} isOpen={isOpen} onToggle={() => toggle(r.id)} />
+                  <SubRow r={r} who={who(r)} count={sub.length} doneCount={sub.filter((x) => isDone(x.status)).length} isOpen={isOpen} onToggle={() => toggle(r.id)} />
                   {isOpen && sub.length > 0 && (
                     <ul className="divide-y divide-zinc-100 border-t border-zinc-100 bg-zinc-50">
                       {[...sub].sort(bySchedule).map((x) => {
                         // The levels between the expanded subcase and this one, as a label.
                         const between = x.ancestor_ids.slice(x.ancestor_ids.indexOf(r.id) + 1).map((id) => titleOf.get(id)).filter(Boolean);
-                        return <li key={x.id}><SubRow r={x} label={between.join(" › ")} nested /></li>;
+                        return <li key={x.id}><SubRow r={x} who={who(x)} label={between.join(" › ")} nested /></li>;
                       })}
                     </ul>
                   )}
@@ -191,8 +201,8 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
   );
 }
 
-function SubRow({ r, count = 0, doneCount = 0, isOpen = false, onToggle, label, nested = false }: {
-  r: Sub; count?: number; doneCount?: number; isOpen?: boolean; onToggle?: () => void; label?: string; nested?: boolean;
+function SubRow({ r, who, count = 0, doneCount = 0, isOpen = false, onToggle, label, nested = false }: {
+  r: Sub; who: string; count?: number; doneCount?: number; isOpen?: boolean; onToggle?: () => void; label?: string; nested?: boolean;
 }) {
   const { t } = useTranslation();
   const finished = isDone(r.status);
@@ -219,6 +229,7 @@ function SubRow({ r, count = 0, doneCount = 0, isOpen = false, onToggle, label, 
         {count > 0 && <span className="shrink-0 text-xs text-zinc-400">{doneCount}/{count}</span>}
         {r.kind === "project" && <span className="shrink-0 text-xs text-zinc-500">{t("common.project")}</span>}
       </Link>
+      <span className="truncate text-xs text-zinc-600" title={who}>{who}</span>
       <DueDate date={finished ? null : r.due_date} className="text-right text-xs" />
       <span className="text-right text-xs text-zinc-600">{!finished && hours ? t("case.hoursValue", { hours }) : ""}</span>
       <span className="text-right"><StatusBadge status={r.status} kind={r.kind} /></span>

@@ -145,6 +145,18 @@ export function useSubcases(parentId: string) {
   });
 }
 
+/** Names of the subcases' assignees (only subcases I have access to). */
+export function useSubcaseAssignees(parentId: string) {
+  return useQuery({
+    queryKey: [...subcasesKey(parentId), "assignees"],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("subcase_assignees", { p_case: parentId });
+      if (error) throw error;
+      return new Map(data.map((r) => [r.case_id, r]));
+    },
+  });
+}
+
 /** The path above the case. Cases without access are shown by title only. */
 export function useBreadcrumb(id: string) {
   return useQuery({

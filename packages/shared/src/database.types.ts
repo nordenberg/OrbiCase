@@ -551,6 +551,11 @@ isOneToOne: false
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined
                            },
+"subcase_assignees":
+{ Args: { "p_case": string }; Returns: {
+              "case_id": string,"display_name": string,"is_erased": boolean,"user_id": string
+            }[]
+                           },
 "suggest_invite_role":
 { Args: { "p_case": string,"p_email": string }; Returns: string
                            },
