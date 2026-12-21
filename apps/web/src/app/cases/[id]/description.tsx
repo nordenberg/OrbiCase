@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState,
+  EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState,
   type Editor, type NodeViewProps,
 } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -182,7 +182,9 @@ function Toolbar({ editor }: { editor: Editor }) {
 }
 
 // ---------------------------------------------------------------------------
-// Checklist item with priority 1 | 2 | 3 | null (3.E). Alt+1/2/3 sets, Alt+0 removes.
+// Checklist item with priority 1 | 2 | 3 | null (3.E), shown as three columns:
+// the checkbox, the priority (type 1, 2 or 3 – it turns into a coloured label) and the text.
+// Alt+1/2/3 and Alt+0 work from the text as well.
 // ---------------------------------------------------------------------------
 const PriorityTaskItem = TaskItem.extend({
   addAttributes() {
@@ -209,27 +211,9 @@ const PriorityTaskItem = TaskItem.extend({
       "Alt-0": set(null),
     };
   },
-  // The built-in node view only refreshes "checked" – keep the priority label in step too.
+  // Three columns: done | priority | text (decision 2026-12-21).
   addNodeView() {
-    const parent = this.parent?.();
-    if (!parent) return null;
-    return (props) => {
-      const view = parent(props);
-      const apply = (p: unknown) => {
-        if (p) (view.dom as HTMLElement).setAttribute("data-priority", String(p));
-        else (view.dom as HTMLElement).removeAttribute("data-priority");
-      };
-      apply(props.node.attrs.priority);
-      const inner = view.update?.bind(view);
-      return {
-        ...view,
-        update: (node, ...rest) => {
-          const ok = inner ? inner(node, ...rest) : false;
-          if (ok) apply(node.attrs.priority);
-          return ok;
-        },
-      };
-    };
+    return ReactNodeViewRenderer(TaskRow, { as: "li" });
   },
 });
 
@@ -255,6 +239,58 @@ function StoredImageView({ node, selected }: NodeViewProps) {
       ) : (
         <span className="block h-32 w-full animate-pulse rounded-md bg-zinc-100" />
       )}
+    </NodeViewWrapper>
+  );
+}
+
+const PRIORITY_STYLE: Record<number, string> = {
+  1: "border-red-200 bg-red-100 text-red-700",
+  2: "border-amber-200 bg-amber-100 text-amber-800",
+  3: "border-zinc-200 bg-zinc-100 text-zinc-600",
+};
+
+function TaskRow({ node, updateAttributes, editor }: NodeViewProps) {
+  const { t } = useTranslation();
+  const checked = Boolean(node.attrs.checked);
+  const priority = (node.attrs.priority as number | null) ?? null;
+  const editable = editor.isEditable;
+  return (
+    <NodeViewWrapper className={`task-row ${checked ? "is-checked" : ""}`}>
+      <span contentEditable={false} className="task-cell">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={!editable}
+          onChange={(e) => updateAttributes({ checked: e.target.checked })}
+          aria-label={t("description.done")}
+        />
+      </span>
+      <span contentEditable={false} className="task-cell">
+        <input
+          value={priority ?? ""}
+          readOnly={!editable}
+          inputMode="numeric"
+          maxLength={1}
+          placeholder="–"
+          aria-label={t("description.priority")}
+          title={t("description.priorityTitle")}
+          onChange={(e) => {
+            const v = Number(e.target.value.slice(-1));
+            updateAttributes({ priority: v === 1 || v === 2 || v === 3 ? v : null });
+          }}
+          onKeyDown={(e) => {
+            // Enter or arrow right: on to the text.
+            if (e.key === "Enter" || e.key === "ArrowRight") {
+              e.preventDefault();
+              editor.commands.focus();
+            }
+          }}
+          className={`h-5 w-6 rounded-full border text-center text-xs font-semibold outline-none placeholder:text-zinc-300 focus:ring-2 focus:ring-blue-300 ${
+            priority ? PRIORITY_STYLE[priority] : "border-dashed border-zinc-200 bg-transparent"
+          }`}
+        />
+      </span>
+      <NodeViewContent className="task-text" />
     </NodeViewWrapper>
   );
 }

@@ -16,15 +16,10 @@
   content: attr(data-placeholder); color: var(--color-zinc-400); float: left; height: 0; pointer-events: none;
 }
 .case-doc ul[data-type="taskList"] { list-style: none; padding-left: 0; }
-.case-doc li[data-type="taskItem"] { display: flex; gap: 0.5rem; align-items: flex-start; }
-.case-doc li[data-type="taskItem"] > label { margin-top: 0.2rem; user-select: none; }
-.case-doc li[data-type="taskItem"] > div { flex: 1; }
-.case-doc li[data-type="taskItem"][data-checked="true"] > div { color: var(--color-zinc-400); text-decoration: line-through; }
-/* Priority per checklist item: a small coloured label (1 = most important) */
-.case-doc li[data-priority] > div::before {
-  display: inline-block; margin-right: 0.4rem; padding: 0 0.35rem; border-radius: 9999px;
-  font-size: 0.7rem; font-weight: 600; line-height: 1.1rem; vertical-align: 0.1rem;
-}
-.case-doc li[data-priority="1"] > div::before { content: "1"; background: var(--color-red-100); color: var(--color-red-700); }
-.case-doc li[data-priority="2"] > div::before { content: "2"; background: var(--color-amber-100); color: var(--color-amber-800); }
-.case-doc li[data-priority="3"] > div::before { content: "3"; background: var(--color-zinc-100); color: var(--color-zinc-600); }
+.case-doc ul[data-type="taskList"] > li { list-style: none; }
+/* Checklist row: done | priority | text */
+.case-doc .task-row { display: grid; grid-template-columns: 1.25rem 1.75rem 1fr; gap: 0.25rem 0.5rem; align-items: start; padding: 0.15rem 0; }
+.case-doc .task-cell { display: flex; align-items: center; height: 1.5rem; user-select: none; }
+.case-doc .task-text { min-width: 0; line-height: 1.5rem; }
+.case-doc .task-text > p { margin: 0; }
+.case-doc .task-row.is-checked > .task-text > p { color: var(--color-zinc-400); text-decoration: line-through; }

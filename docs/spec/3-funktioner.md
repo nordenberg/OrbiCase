@@ -156,7 +156,7 @@ Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, inne
 ### E. Checklista & veckokapacitet
 **Checklista** – innehåll i ett ärende, inte underärenden.
 - Ligger i `cases.description_json` som Tiptap `TaskList`/`TaskItem` med kryssrutor.
-- Prio per punkt: attribut `priority: 1 | 2 | 3 | null` på `TaskItem` (1 = viktigast, standard ingen). Visas som liten färgad etikett. Sätts med klick eller `Alt+1/2/3`, `Alt+0` tar bort.
+- Prio per punkt: attribut `priority: 1 | 2 | 3 | null` på `TaskItem` (1 = viktigast, standard ingen). Checklistan visas i **tre kolumner** (beslut 2026-12-21): kryssruta | prio | text. I prio-kolumnen skriver man siffran och den blir en färgad etikett; `Alt+1/2/3` och `Alt+0` fungerar också från texten.
 - Ordning = den ordning man skrev. "Sortera efter prio" ändrar bara visningen, inte vad som sparas.
 - Påverkar inte inkorg eller kapacitet. Behöver en punkt ansvarig, deadline eller tid ska den vara ett underärende.
 - Begränsning i v1: samtidig redigering = sista sparning vinner. Senare: Yjs eller punkter som egna rader (även om vi vill kunna söka på prio över ärenden).

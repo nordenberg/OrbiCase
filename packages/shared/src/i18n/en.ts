@@ -123,7 +123,10 @@ export const en: Messages = {
     bulletList: "Bulleted list",
     orderedList: "Numbered list",
     taskList: "Checklist",
-    priorityHint: "Priority on a checklist item: Alt+1, 2, 3 – Alt+0 removes it.",
+    done: "Done",
+    priority: "Priority",
+    priorityTitle: "Type 1, 2 or 3 (1 = most important). Clear for none.",
+    priorityHint: "Checklist: type 1, 2 or 3 in the priority column (or Alt+1/2/3 in the text, Alt+0 removes it).",
     imageAlt: "Screenshot",
   },
   files: {

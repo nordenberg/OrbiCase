@@ -122,7 +122,10 @@ export const sv = {
     bulletList: "Punktlista",
     orderedList: "Numrerad lista",
     taskList: "Checklista",
-    priorityHint: "Prio på en checklistpunkt: Alt+1, 2, 3 – Alt+0 tar bort.",
+    done: "Klar",
+    priority: "Prio",
+    priorityTitle: "Skriv 1, 2 eller 3 (1 = viktigast). Töm för ingen prio.",
+    priorityHint: "Checklista: skriv 1, 2 eller 3 i prio-kolumnen (eller Alt+1/2/3 i texten, Alt+0 tar bort).",
     imageAlt: "Skärmklipp",
   },
   files: {
