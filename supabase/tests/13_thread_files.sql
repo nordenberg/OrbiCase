@@ -1,6 +1,6 @@
 -- Files in the thread (decision 2026-12-21).
 
-select plan(18);
+select plan(20);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -42,6 +42,14 @@ create temp table f1 as select pg_temp.upload('00000000-0000-0000-0000-0000000c0
 grant select on f1 to authenticated;
 select is((select count(*)::int from case_files('00000000-0000-0000-0000-0000000c0901', true)), 0,
     'Before sending, the file is not in the case');
+select is((select count(*)::int from storage.objects o join f1 on true
+           where o.bucket_id = 'files' and o.name like '%' || f1.id || '%'), 1,
+    'The writer sees their own pasted image before sending');
+select pg_temp.login('00000000-0000-0000-0000-0000000009c1');
+select is((select count(*)::int from storage.objects o join f1 on true
+           where o.bucket_id = 'files' and o.name like '%' || f1.id || '%'), 0,
+    'Others do not see it before it is sent');
+select pg_temp.login('00000000-0000-0000-0000-0000000009b1');
 
 select throws_ok($$ select post_message('00000000-0000-0000-0000-0000000ef901', '00000000-0000-0000-0000-0000000c0901', '  ', null) $$,
     'P0001', 'event_empty', 'An empty post without files is refused');
