@@ -48,6 +48,8 @@ returns void language sql security definer set search_path = public as $$
       and u.case_id = c.id;
 $$;
 
-select public.sync_inbox_rows(array(select distinct case_id from public.user_inbox_items));
+-- Only when there is something to backfill: a fresh database (CI, a new region) has no region_config yet.
+select public.sync_inbox_rows(array(select distinct case_id from public.user_inbox_items))
+where exists (select 1 from public.user_inbox_items);
 
 revoke execute on function public.sync_inbox_rows(uuid[]) from public, anon, authenticated;
