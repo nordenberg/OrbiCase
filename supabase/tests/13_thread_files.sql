@@ -1,6 +1,6 @@
 -- Files in the thread (decision 2026-12-21).
 
-select plan(13);
+select plan(18);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -88,5 +88,23 @@ select lives_ok($$ select delete_event('00000000-0000-0000-0000-0000000ef901') $
 select pg_temp.logout();
 select isnt((select marked_for_deletion_at from stored_files where id = (select id from f1)), null,
     'Its file is marked for deletion');
+
+-- Rich text: the document is kept, editing adds an inline image (0019)
+select pg_temp.login('00000000-0000-0000-0000-0000000009b1');
+select lives_ok($$ select post_message('00000000-0000-0000-0000-0000000ef905', '00000000-0000-0000-0000-0000000c0901', 'Se här',
+                                       null, null, '{}', '{"type":"doc","content":[]}'::jsonb) $$,
+    'A rich-text post is sent');
+select isnt((select content_json from case_events where id = '00000000-0000-0000-0000-0000000ef905'), null,
+    'The document is stored');
+create temp table f4 as select pg_temp.upload('00000000-0000-0000-0000-0000000c0901', 'inline.webp') as id;
+grant select on f4 to authenticated;
+select lives_ok($$ select edit_event('00000000-0000-0000-0000-0000000ef905', 'Se här (bild)',
+                                     '{"type":"doc","content":[{"type":"paragraph"}]}'::jsonb, array[(select id from f4)]) $$,
+    'Editing adds an image');
+select is((select count(*)::int from case_files('00000000-0000-0000-0000-0000000c0901', true) where event_id = '00000000-0000-0000-0000-0000000ef905'), 1,
+    'The image belongs to the post');
+select pg_temp.login('00000000-0000-0000-0000-0000000009c1');
+select throws_ok($$ select edit_event('00000000-0000-0000-0000-0000000ef905', 'kapat') $$,
+    'P0001', 'event_edit_forbidden', 'Others cannot edit it');
 
 select * from finish();

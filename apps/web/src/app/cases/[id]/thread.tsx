@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -12,7 +12,8 @@ import {
   useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
   useRevisions, useTopics,
 } from "@/lib/queries";
-import { AttachButton, MessageFiles, PendingFiles, useAttachments } from "./thread-attachments";
+import { MessageFiles } from "./thread-attachments";
+import { RichText, ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
 type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -161,23 +162,14 @@ function Header({ who, at, children }: { who: string; at: string; children?: Rea
 function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
-  const edit = useEditEvent(caseId);
   const del = useDeleteEvent(caseId);
   const report = useReportEvent(caseId);
   const reported = useMyReports(caseId, me).data?.has(e.id) ?? false;
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const mine = e.actor_id === me;
   const deleted = Boolean(e.deleted_at);
   const canDelete = !deleted && (mine || isAdmin) && (e.event_type === "message" || e.event_type === "email_in");
-
-  function save(ev?: FormEvent) {
-    ev?.preventDefault();
-    const t = draft.trim();
-    if (!t) return;
-    edit.mutate({ eventId: e.id, text: t }, { onSuccess: () => setEditing(false) });
-  }
 
   function remove() {
     if (window.confirm(mine ? t("thread.confirmDeleteOwn") : t("thread.confirmDeleteOther"))) {
@@ -196,27 +188,13 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
       {deleted ? (
         <p className="text-sm italic text-zinc-400">{t("thread.deletedBy", { name: nameOf(t, people, e.deleted_by, me) })}</p>
       ) : editing ? (
-        <form onSubmit={save} className="space-y-1">
-          <textarea
-            autoFocus
-            value={draft}
-            onChange={(x) => setDraft(x.target.value)}
-            onKeyDown={(x: KeyboardEvent<HTMLTextAreaElement>) => {
-              if (x.key === "Enter" && (x.metaKey || x.ctrlKey)) save();
-              if (x.key === "Escape") setEditing(false);
-            }}
-            rows={3}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
-          />
-          <div className="flex gap-2 text-xs">
-            <button type="submit" className="rounded-md bg-zinc-900 px-3 py-1 text-white">{t("common.save")}</button>
-            <button type="button" onClick={() => setEditing(false)} className="text-zinc-500">{t("common.cancel")}</button>
-          </div>
-        </form>
+        <EditPost e={e} caseId={caseId} onDone={() => setEditing(false)} />
+      ) : e.content_json ? (
+        <RichText doc={e.content_json} />
       ) : (
         e.content_text && <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
       )}
-      {!deleted && <MessageFiles caseId={caseId} eventId={e.id} />}
+      {!deleted && <MessageFiles caseId={caseId} eventId={e.id} doc={e.content_json} />}
 
       <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-zinc-400">
         {(e.edited_at || deleted) && (
@@ -225,7 +203,7 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
           </button>
         )}
         {mine && !deleted && !editing && (
-          <button onClick={() => { setDraft(e.content_text ?? ""); setEditing(true); }} className="hover:text-zinc-700">
+          <button onClick={() => setEditing(true)} className="hover:text-zinc-700">
             {t("thread.edit")}
           </button>
         )}
@@ -233,13 +211,41 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
         {canReport && (reported
           ? <span className="text-amber-600">{t("thread.reported")}</span>
           : <button onClick={reportIt} className="hover:text-amber-600">{t("thread.report")}</button>)}
-        {(edit.isError || del.isError || report.isError) && (
-          <span className="text-red-600">{errorText(edit.error ?? del.error ?? report.error)}</span>
+        {(del.isError || report.isError) && (
+          <span className="text-red-600">{errorText(del.error ?? report.error)}</span>
         )}
       </div>
 
       {showHistory && <History eventId={e.id} caseId={caseId} isAdmin={isAdmin} />}
     </div>
+  );
+}
+
+/** Edit my post in the same editor; new images are linked to the post. */
+function EditPost({ e, caseId, onDone }: { e: Ev; caseId: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const edit = useEditEvent(caseId);
+  const d = useThreadDraft(caseId, {
+    placeholder: "", autofocus: true, initial: e.content_json ?? textToDoc(e.content_text ?? ""),
+    onSubmit: () => save(), onEscape: onDone,
+  });
+  function save(ev?: FormEvent) {
+    ev?.preventDefault();
+    if (d.busy) return;
+    const v = d.collect();
+    edit.mutate({ eventId: e.id, text: v.text, json: v.json, files: v.files }, { onSuccess: onDone });
+  }
+  return (
+    <form onSubmit={save}>
+      <ThreadEditor d={d}>
+        <span className="flex items-center gap-2">
+          {edit.isError && <span className="text-red-600">{errorText(edit.error)}</span>}
+          <button type="button" onClick={onDone} className="text-zinc-500">{t("common.cancel")}</button>
+          <button type="submit" disabled={d.busy} className="rounded-md bg-zinc-900 px-3 py-1 text-white disabled:opacity-40">{t("common.save")}</button>
+        </span>
+      </ThreadEditor>
+    </form>
   );
 }
 
@@ -383,38 +389,27 @@ function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onD
 
 function ReplyBox({ caseId, topicId, myId, onSent }: { caseId: string; topicId: string; myId: string | null | undefined; onSent: () => void }) {
   const { t } = useTranslation();
+  const errorText = useErrorText();
   const post = usePostMessage(caseId, myId);
-  const files = useAttachments(caseId);
-  const [text, setText] = useState("");
-  const canSend = (text.trim() !== "" || files.ids.length > 0) && !files.busy;
+  const d = useThreadDraft(caseId, { placeholder: t("thread.replyPlaceholder"), autofocus: true, onSubmit: () => send(), onEscape: onSent });
+  const canSend = d.hasContent && !d.busy;
   function send(e?: FormEvent) {
     e?.preventDefault();
     if (!canSend) return;
+    const v = d.collect();
     // The visibility is inherited from the topic in the database.
-    post.mutate({ id: crypto.randomUUID(), text: text.trim(), visibleTo: null, parentId: topicId, files: files.ids });
-    setText("");
-    files.reset();
+    post.mutate({ id: crypto.randomUUID(), ...v, visibleTo: null, parentId: topicId });
+    d.reset();
     onSent();
   }
   return (
-    <form onSubmit={send} className="space-y-2" {...files.dropProps}>
-      <div className="flex items-end gap-2">
-      <textarea
-        autoFocus
-        value={text}
-        onPaste={files.onPaste}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
-        rows={2}
-        placeholder={t("thread.replyPlaceholder")}
-        className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900"
-      />
-      <AttachButton a={files} />
-      <button type="submit" disabled={!canSend} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
-        {files.busy ? t("thread.waitForUpload") : t("thread.reply")}
-      </button>
-      </div>
-      <PendingFiles a={files} />
+    <form onSubmit={send}>
+      <ThreadEditor d={d}>
+        <button type="submit" disabled={!canSend} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
+          {d.busy ? t("thread.waitForUpload") : t("thread.reply")}
+        </button>
+      </ThreadEditor>
+      {post.isError && <p className="mt-1 text-sm text-red-600">{t("thread.sendFailed", { detail: errorText(post.error) })}</p>}
     </form>
   );
 }
@@ -424,73 +419,59 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
   const { t } = useTranslation();
   const errorText = useErrorText();
   const post = usePostMessage(caseId, myId);
-  const files = useAttachments(caseId);
-  const [text, setText] = useState("");
+  const d = useThreadDraft(caseId, { placeholder: t("thread.newTopicPlaceholder"), onSubmit: () => send() });
   const [privateMode, setPrivateMode] = useState(false);
   const [recipients, setRecipients] = useState<string[]>([]);
   const others = people.filter((p) => p.user_id !== myId && p.role && !p.is_erased);
+  const canSend = d.hasContent && !d.busy && !(privateMode && recipients.length === 0);
 
   function send(e?: FormEvent) {
     e?.preventDefault();
     if (!canSend) return;
-    post.mutate({ id: crypto.randomUUID(), text: text.trim(), visibleTo: privateMode ? recipients : null, files: files.ids });
-    setText("");
-    files.reset();
+    post.mutate({ id: crypto.randomUUID(), ...d.collect(), visibleTo: privateMode ? recipients : null });
+    d.reset();
   }
-  const canSend = (text.trim() !== "" || files.ids.length > 0) && !files.busy && !(privateMode && recipients.length === 0);
 
   return (
-    <form onSubmit={send} className="space-y-2" {...files.dropProps}>
-      <textarea
-        value={text}
-        onPaste={files.onPaste}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
-        rows={3}
-        placeholder={t("thread.newTopicPlaceholder")}
-        className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-zinc-900 ${
-          privateMode ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"
-        }`}
-      />
-      <PendingFiles a={files} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <AttachButton a={files} />
-          <label className="flex items-center gap-1 text-zinc-600">
-            <input type="checkbox" checked={privateMode} onChange={(e) => setPrivateMode(e.target.checked)} />
-            {t("thread.private")}
-          </label>
-          {privateMode && others.length === 0 && (
-            <span className="text-zinc-400">{t("thread.noOthers")}</span>
-          )}
-          {privateMode &&
-            others.map((p) => (
-              <label key={p.user_id} className="flex items-center gap-1 rounded-full border border-amber-300 px-2 py-0.5">
-                <input
-                  type="checkbox"
-                  checked={recipients.includes(p.user_id)}
-                  onChange={(e) =>
-                    setRecipients((r) => (e.target.checked ? [...r, p.user_id] : r.filter((x) => x !== p.user_id)))
-                  }
-                />
-                {p.display_name ?? t("common.unknown")}
-              </label>
-            ))}
+    <form onSubmit={send} className="space-y-2">
+      <ThreadEditor d={d} tone={privateMode ? "private" : "plain"}>
+        <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 text-zinc-600">
+              <input type="checkbox" checked={privateMode} onChange={(e) => setPrivateMode(e.target.checked)} />
+              {t("thread.private")}
+            </label>
+            {privateMode && others.length === 0 && (
+              <span className="text-zinc-400">{t("thread.noOthers")}</span>
+            )}
+            {privateMode &&
+              others.map((p) => (
+                <label key={p.user_id} className="flex items-center gap-1 rounded-full border border-amber-300 px-2 py-0.5">
+                  <input
+                    type="checkbox"
+                    checked={recipients.includes(p.user_id)}
+                    onChange={(e) =>
+                      setRecipients((r) => (e.target.checked ? [...r, p.user_id] : r.filter((x) => x !== p.user_id)))
+                    }
+                  />
+                  {p.display_name ?? t("common.unknown")}
+                </label>
+              ))}
+          </div>
+          <button
+            type="submit"
+            disabled={!canSend}
+            className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+          >
+            {d.busy ? t("thread.waitForUpload") : t("thread.send")}
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={!canSend}
-          className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
-        >
-          {files.busy ? t("thread.waitForUpload") : t("thread.send")}
-        </button>
-      </div>
+      </ThreadEditor>
       {post.isError && <p className="text-sm text-red-600">{t("thread.sendFailed", { detail: errorText(post.error) })}</p>}
     </form>
   );
 }
 
-/** The participant list in the right column. */
 export function People({ caseId }: { caseId: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();

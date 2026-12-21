@@ -6,6 +6,9 @@
 
 /* Description editor (Tiptap, 3.B/3.E) */
 .case-doc { outline: none; min-height: 3rem; }
+.thread-doc { min-height: 0; }
+.thread-doc[contenteditable="true"] { min-height: 2.5rem; }
+.thread-doc img { max-height: 24rem; }
 .case-doc > * + * { margin-top: 0.5em; }
 .case-doc h2 { font-size: 1.125rem; font-weight: 600; }
 .case-doc ul:not([data-type="taskList"]) { list-style: disc; padding-left: 1.25rem; }

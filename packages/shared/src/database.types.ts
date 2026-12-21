@@ -422,6 +422,9 @@ isOneToOne: false
 "apply_inbox":
 { Args: { "p_cases": (string)[],"p_kind": string,"p_payload": Json,"p_users": (string)[] }; Returns: undefined
                            },
+"attach_uploads":
+{ Args: { "p_case": string,"p_event": string,"p_files": (string)[] }; Returns: undefined
+                           },
 "begin_upload":
 { Args: { "p_case": string,"p_mime": string,"p_name": string,"p_size": number,"p_source"?: string }; Returns: {
               "file_id": string,"storage_path": string
@@ -476,7 +479,7 @@ isOneToOne: false
 { Args: { "p_event": string }; Returns: undefined
                            },
 "edit_event":
-{ Args: { "p_event": string,"p_text": string }; Returns: undefined
+{ Args: { "p_event": string,"p_files"?: (string)[],"p_json"?: Json,"p_text": string }; Returns: undefined
                            },
 "erase_user":
 { Args: { "p_user": string }; Returns: undefined
@@ -525,7 +528,7 @@ isOneToOne: false
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
                            },
 "post_message":
-{ Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
+{ Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_json"?: Json,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
@@ -556,6 +559,9 @@ isOneToOne: false
                            },
 "topic_to_subcase":
 { Args: { "p_title": string,"p_topic": string }; Returns: string
+                           },
+"usable_uploads":
+{ Args: { "p_case": string,"p_files": (string)[] }; Returns: boolean
                            },
 "valid_email":
 { Args: { "p_email": string }; Returns: boolean

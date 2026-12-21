@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { isCompressibleImage, toWebp } from "@/lib/images";
+import { imagePaths } from "@/components/stored-image";
 import { MAX_FILE_BYTES, openCaseFile, uploadCaseFile, useCaseFiles, useImageUrl } from "@/lib/queries";
 
 type Pending = { key: string; name: string; fileId?: string; path?: string; error?: unknown };
@@ -41,28 +42,13 @@ export function useAttachments(caseId: string) {
     reset: () => setItems([]),
     ids: items.filter((x) => x.fileId).map((x) => x.fileId!),
     busy: items.some((x) => !x.fileId && !x.error),
-    /** Paste: screenshots and copied files become attachments; plain text is pasted as usual. */
-    onPaste(e: ClipboardEvent) {
-      const files = Array.from(e.clipboardData.files);
-      if (files.length === 0) return;
-      e.preventDefault();
-      void add(files);
-    },
-    dropProps: {
-      onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); },
-      onDrop: (e: DragEvent) => {
-        if (e.dataTransfer.files.length === 0) return;
-        e.preventDefault();
-        void add(Array.from(e.dataTransfer.files));
-      },
-    },
   };
 }
 
 type Attachments = ReturnType<typeof useAttachments>;
 
 /** The 📎 button. */
-export function AttachButton({ a }: { a: Attachments }) {
+export function AttachButton({ onFiles }: { onFiles: (files: File[]) => void }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -81,7 +67,7 @@ export function AttachButton({ a }: { a: Attachments }) {
         multiple
         hidden
         onChange={(e) => {
-          void a.add(Array.from(e.target.files ?? []));
+          onFiles(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
@@ -115,11 +101,13 @@ export function PendingFiles({ a }: { a: Attachments }) {
 }
 
 /** The files attached to a sent post: images as thumbnails, other files as download links. */
-export function MessageFiles({ caseId, eventId }: { caseId: string; eventId: string }) {
+export function MessageFiles({ caseId, eventId, doc }: { caseId: string; eventId: string; doc?: unknown }) {
   const format = useFormat();
   const errorText = useErrorText();
   const [openError, setOpenError] = useState<unknown>(null);
-  const files = (useCaseFiles(caseId, true).data ?? []).filter((f) => f.event_id === eventId);
+  // Images already shown in the text are not repeated here.
+  const inText = imagePaths(doc);
+  const files = (useCaseFiles(caseId, true).data ?? []).filter((f) => f.event_id === eventId && !inText.has(f.storage_path));
   if (files.length === 0) return null;
   const images = files.filter((f) => f.mime_type.startsWith("image/") && f.mime_type !== "image/svg+xml");
   const others = files.filter((f) => !images.includes(f));

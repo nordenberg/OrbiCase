@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Database, InboxItem } from "@orbicase/shared";
+import type { Database, InboxItem, Json } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
 export type InboxTab = "inbox" | "done";
@@ -212,7 +212,7 @@ export function useEvents(caseId: string) {
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("case_events")
-        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at, edited_at, deleted_at, deleted_by")
+        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, content_json, metadata, created_at, edited_at, deleted_at, deleted_by")
         .eq("case_id", caseId)
         .order("created_at", { ascending: true })
         .limit(1000);
@@ -239,11 +239,12 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
   const qc = useQueryClient();
   type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
   return useMutation({
-    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null; parentId?: string | null; files?: string[] }) => {
+    mutationFn: async (v: { id: string; text: string; json?: Json | null; visibleTo: string[] | null; parentId?: string | null; files?: string[] }) => {
       // One step in the database: the post and its attachments (3.F).
       const { error } = await getSupabase().rpc("post_message", {
         p_id: v.id, p_case: caseId, p_text: v.text, p_visible: v.visibleTo as string[],
         p_parent: v.parentId ?? undefined, p_files: v.files ?? [],
+        p_json: (v.json ?? undefined) as Json,
       });
       if (error) throw error;
     },
@@ -252,7 +253,7 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
       const previous = qc.getQueryData<Ev[]>(eventsKey(caseId));
       const optimistic: Ev = {
         id: v.id, parent_event_id: v.parentId ?? null, actor_id: myId ?? null, actor_email: null, event_type: "message",
-        visible_to_user_ids: v.visibleTo, content_text: v.text || null,
+        visible_to_user_ids: v.visibleTo, content_text: v.text || null, content_json: v.json ?? null,
         metadata: v.files?.length ? { files: v.files.length } : {}, created_at: new Date().toISOString(),
         edited_at: null, deleted_at: null, deleted_by: null,
       };
@@ -356,13 +357,16 @@ function useEventAction<V>(caseId: string, fn: (v: V) => Promise<unknown>) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: eventsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["revisions"] });
+      qc.invalidateQueries({ queryKey: ["files", caseId] });
     },
   });
 }
 
 export function useEditEvent(caseId: string) {
-  return useEventAction(caseId, async (v: { eventId: string; text: string }) => {
-    const { error } = await getSupabase().rpc("edit_event", { p_event: v.eventId, p_text: v.text });
+  return useEventAction(caseId, async (v: { eventId: string; text: string; json?: Json | null; files?: string[] }) => {
+    const { error } = await getSupabase().rpc("edit_event", {
+      p_event: v.eventId, p_text: v.text, p_json: (v.json ?? undefined) as Json, p_files: v.files ?? [],
+    });
     if (error) throw error;
   });
 }

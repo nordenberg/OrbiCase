@@ -9,14 +9,14 @@ import {
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
-import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { toWebp } from "@/lib/images";
+import { StoredImage } from "@/components/stored-image";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
 import { Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { uploadCaseFile, useCanContribute, useImageUrl, useMe, usePeople, useUpdateCase } from "@/lib/queries";
+import { uploadCaseFile, useCanContribute, useMe, usePeople, useUpdateCase } from "@/lib/queries";
 
 /** Names for user ids inside the document (checklist "ticked by"), and my own id. */
 type Who = { me: string | null; nameOf: (id: string) => string };
@@ -258,32 +258,6 @@ const PriorityTaskItem = TaskItem.extend({
     return ReactNodeViewRenderer(TaskRow, { as: "li" });
   },
 });
-
-// ---------------------------------------------------------------------------
-// Image whose src is a storage path: shown through a short-lived signed link.
-// ---------------------------------------------------------------------------
-const StoredImage = Image.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(StoredImageView);
-  },
-});
-
-function StoredImageView({ node, selected }: NodeViewProps) {
-  const src = String(node.attrs.src ?? "");
-  const external = /^https?:\/\//.test(src);
-  const signed = useImageUrl(external ? null : src).data;
-  const url = external ? src : signed;
-  return (
-    <NodeViewWrapper as="span" className="block">
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={String(node.attrs.alt ?? "")} className={selected ? "ProseMirror-selectednode" : ""} />
-      ) : (
-        <span className="block h-32 w-full animate-pulse rounded-md bg-zinc-100" />
-      )}
-    </NodeViewWrapper>
-  );
-}
 
 const PRIORITY_STYLE: Record<number, string> = {
   1: "border-red-200 bg-red-100 text-red-700",
