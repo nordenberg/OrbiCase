@@ -1,0 +1,70 @@
+# Automatic checks on every push and pull request (hardening 2026-12-21).
+# Nothing here touches the real Supabase project or needs its secrets:
+#  - web: install, type check, lint and a full build of apps/web
+#  - db:  a throw-away local Supabase in the runner – every migration from scratch, then all pgTAP tests
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web – types, lint, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Placeholders: the build must not depend on the real project.
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Type check (shared)
+        run: pnpm --filter @orbicase/shared exec tsc --noEmit
+      - name: Type check (web)
+        run: pnpm --filter web exec tsc --noEmit
+      - name: Lint
+        run: pnpm --filter web exec eslint src --max-warnings 0
+      - name: Build
+        run: pnpm --filter web build
+
+  db:
+    name: Database – migrations from scratch + pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start a local Supabase (applies every migration)
+        # Only Postgres, Auth and Storage are needed: their schemas are what the migrations build on.
+        run: supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+      - name: Run all pgTAP tests
+        run: node scripts/db.mjs test
+        env:
+          SUPABASE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup

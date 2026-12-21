@@ -29,8 +29,11 @@ function supabase(args, opts = {}) {
   return r.stdout;
 }
 
+// A local database (CI: supabase start) has no TLS; the hosted project always does.
+const LOCAL = /@(localhost|127\.0\.0\.1)[:/]/.test(DB_URL);
+
 async function withClient(fn) {
-  const client = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } });
+  const client = new pg.Client({ connectionString: DB_URL, ssl: LOCAL ? false : { rejectUnauthorized: false } });
   await client.connect();
   try { return await fn(client); } finally { await client.end(); }
 }
@@ -85,7 +88,12 @@ async function runTests(c) {
 async function test() {
   const failed = await withClient(async (c) => {
     await c.query("begin");
-    try { return await runTests(c); } finally { await c.query("rollback"); }
+    try {
+      // A fresh database (CI) has no region yet; inside the rolled-back transaction it is harmless.
+      await c.query(
+        "insert into public.region_config (region) values ($1) on conflict (id) do nothing", [REGION]);
+      return await runTests(c);
+    } finally { await c.query("rollback"); }
   });
   process.exit(failed ? 1 : 0);
 }
