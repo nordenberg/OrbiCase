@@ -124,3 +124,65 @@ export function buildCaseTree<T extends TreeCase>(rootId: string, items: T[]): T
   }
   return top;
 }
+
+// ----------------------------------------------------------------------------
+// Tråden: ämnen med svar (3.B, beslut 2026-12-21). En nivå; senaste aktivitet överst.
+// ----------------------------------------------------------------------------
+export type ThreadEvent = {
+  id: string;
+  parent_event_id: string | null;
+  event_type: string;
+  created_at: string;
+};
+export type ThreadTopicState = {
+  topic_event_id: string;
+  reply_count: number;
+  last_activity_at: string;
+  resolved_at: string | null;
+  converted_case_id: string | null;
+};
+export type ThreadItem<E extends ThreadEvent, T extends ThreadTopicState> =
+  | { kind: "topic"; event: E; replies: E[]; state: T | null; activityAt: string }
+  | { kind: "event"; event: E; activityAt: string };
+
+const TOPIC_TYPES = ["message", "email_in"];
+
+/**
+ * Ordnar händelserna: ämnen (med svar och ämneshändelser äldst först under sig)
+ * och övriga händelser på toppnivå (t.ex. statusändringar). Senaste aktivitet överst.
+ */
+export function buildThread<E extends ThreadEvent, T extends ThreadTopicState>(
+  events: E[],
+  topics: T[],
+): ThreadItem<E, T>[] {
+  const state = new Map(topics.map((t) => [t.topic_event_id, t]));
+  const replies = new Map<string, E[]>();
+  for (const e of events) {
+    if (e.parent_event_id) {
+      const list = replies.get(e.parent_event_id) ?? [];
+      list.push(e);
+      replies.set(e.parent_event_id, list);
+    }
+  }
+  const items: ThreadItem<E, T>[] = [];
+  for (const e of events) {
+    if (e.parent_event_id) continue;
+    if (TOPIC_TYPES.includes(e.event_type)) {
+      const r = (replies.get(e.id) ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
+      const s = state.get(e.id) ?? null;
+      // Bara inlägg och svar styr ordningen – inte löst/öppnat/omgjort.
+      const last = r.filter((x) => TOPIC_TYPES.includes(x.event_type)).at(-1)?.created_at ?? e.created_at;
+      const activityAt = s && s.last_activity_at > last ? s.last_activity_at : last;
+      items.push({ kind: "topic", event: e, replies: r, state: s, activityAt });
+    } else {
+      items.push({ kind: "event", event: e, activityAt: e.created_at });
+    }
+  }
+  return items.sort((a, b) => b.activityAt.localeCompare(a.activityAt));
+}
+
+/** Förslag på rubrik när ett ämne görs om till underärende: första raden, max 120 tecken. */
+export function topicTitleSuggestion(text: string | null): string {
+  const first = (text ?? "").split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+  return first.length > 120 ? `${first.slice(0, 117)}…` : first;
+}

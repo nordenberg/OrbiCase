@@ -47,7 +47,15 @@
 - **AI (senare, när AI-principen i avsnitt 5 är beslutad):** bedömer (riktigt ärende/skräp/nätfiske), sammanfattar, föreslår (t.ex. "godkänn hela domänen") och upptäcker förväxlingsbara domäner. Regler: AI **föreslår, användaren bestämmer**; trolig skräp hamnar i en egen mapp och raderas aldrig tyst; AI kan **inte agera** (godkänna, blockera, hämta) – innehållet är data, inte instruktioner, eftersom för-inkorgen är just där angripare försöker lura systemet. Version 1 klarar sig med reglerna ovan.
 
 ### B. Ärendevyn (`/cases/[id]`)
-- Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), händelseström (`case_events`), Tiptap-svarsruta.
+- Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), tråd (`case_events`), Tiptap-svarsruta.
+- **Tråd: ämnen och svar** (beslut 2026-12-21, som Facebook/Azure DevOps):
+  - Ett inlägg på toppnivå är ett **ämne**; svar läggs under ämnet (`case_events.parent_event_id`). **En nivå** – inga svar på svar.
+  - **Senaste aktivitet överst:** ett nytt svar flyttar upp ämnet. Rutan för en ny diskussion ligger överst; varje ämne har en egen Svara-ruta. Svaren under ett ämne visas äldst först. Bara inlägg och svar styr ordningen, inte löst/öppnat.
+  - **Svar ärver ämnets synlighet** (+ ämnets författare) – ett privat ämne förblir privat.
+  - **Markera som löst / öppna igen** (ämnets författare eller den som får bidra, inte gäster). Lösta ämnen fälls ihop. Ett nytt svar öppnar ämnet igen.
+  - **Gör till underärende:** skapar ett underärende under ärendet med ämnets text som första händelse (`topic_origin`), länkar åt båda hållen och markerar ämnet som löst. Tumregel: ämne = diskussion, underärende = något som behöver ansvarig, deadline eller status. Privata ämnen kan inte göras om.
+  - Sammanställningen per ämne ligger i `case_topics` (antal svar, senaste aktivitet, löst, omgjort). Löst/öppnat/omgjort skrivs också som händelser i ämnet, så historiken syns; de lyfter inte inkorgen.
+  - E-postbryggan (steg 3): svarsadressen pekar på ämnet, så den som svarar via e-post hamnar i rätt ämne.
 - Höger 30 %: underärenden, status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, bilagor.
 - Sökväg (breadcrumb) överst: `Projekt X › Delprojekt Y › Ärendet`. Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk till innehåll.
 - Projekt (`kind = 'project'`) öppnas som standard i en list-/tavelvy över underärendena; tråd och dokument ligger på egna flikar. Samma data, annan presentation.

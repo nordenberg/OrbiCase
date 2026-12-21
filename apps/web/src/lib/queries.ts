@@ -203,7 +203,7 @@ export function useEvents(caseId: string) {
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("case_events")
-        .select("id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at")
+        .select("id, parent_event_id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at")
         .eq("case_id", caseId)
         .order("created_at", { ascending: true })
         .limit(1000);
@@ -230,9 +230,10 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
   const qc = useQueryClient();
   type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
   return useMutation({
-    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null }) => {
+    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null; parentId?: string | null }) => {
       const { error } = await getSupabase().from("case_events").insert({
         id: v.id, case_id: caseId, content_text: v.text, visible_to_user_ids: v.visibleTo,
+        parent_event_id: v.parentId ?? null,
       });
       if (error) throw error;
     },
@@ -240,7 +241,7 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
       await qc.cancelQueries({ queryKey: eventsKey(caseId) });
       const previous = qc.getQueryData<Ev[]>(eventsKey(caseId));
       const optimistic: Ev = {
-        id: v.id, actor_id: myId ?? null, actor_email: null, event_type: "message",
+        id: v.id, parent_event_id: v.parentId ?? null, actor_id: myId ?? null, actor_email: null, event_type: "message",
         visible_to_user_ids: v.visibleTo, content_text: v.text, metadata: {}, created_at: new Date().toISOString(),
       };
       qc.setQueryData<Ev[]>(eventsKey(caseId), (old) => [...(old ?? []), optimistic]);
@@ -251,7 +252,55 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+      qc.invalidateQueries({ queryKey: topicsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["inbox"] });
     },
+  });
+}
+
+export const topicsKey = (caseId: string) => ["topics", caseId] as const;
+
+/** Ämnenas sammanställning: antal svar, senaste aktivitet, löst, omgjort till underärende. */
+export function useTopics(caseId: string) {
+  return useQuery({
+    queryKey: topicsKey(caseId),
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("case_topics")
+        .select("topic_event_id, reply_count, last_activity_at, resolved_at, resolved_by, converted_case_id")
+        .eq("case_id", caseId);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function useTopicAction<V>(caseId: string, fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+      qc.invalidateQueries({ queryKey: topicsKey(caseId) });
+      qc.invalidateQueries({ queryKey: ["subcases"] });
+      qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}
+
+/** Markera ett ämne som löst eller öppna det igen. */
+export function useResolveTopic(caseId: string) {
+  return useTopicAction(caseId, async (v: { topicId: string; resolved: boolean }) => {
+    const { error } = await getSupabase().rpc("set_topic_resolved", { p_topic: v.topicId, p_resolved: v.resolved });
+    if (error) throw error;
+  });
+}
+
+/** Gör ett ämne till underärende. Returnerar det nya ärendets id. */
+export function useConvertTopic(caseId: string) {
+  return useTopicAction(caseId, async (v: { topicId: string; title: string }) => {
+    const { data, error } = await getSupabase().rpc("topic_to_subcase", { p_topic: v.topicId, p_title: v.title });
+    if (error) throw error;
+    return data;
   });
 }

@@ -47,14 +47,14 @@ isOneToOne: false
                   ]
                 },"case_events": {
                   Row: {
-                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"visible_to_user_ids": (string)[] | null
+                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"parent_event_id": string | null,"visible_to_user_ids": (string)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"visible_to_user_ids"?: (string)[] | null
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
                   }
                   Update: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"visible_to_user_ids"?: (string)[] | null
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
                   }
                   Relationships: [
                     {
@@ -62,6 +62,12 @@ isOneToOne: false
       columns: ["case_id"]
 isOneToOne: false
       referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_events_parent_event_id_fkey"
+      columns: ["parent_event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
       referencedColumns: ["id"]
     }
                   ]
@@ -82,6 +88,38 @@ isOneToOne: false
       columns: ["case_id"]
 isOneToOne: false
       referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"case_topics": {
+                  Row: {
+                    "author_id": string | null,"case_id": string,"converted_case_id": string | null,"last_activity_at": string,"reply_count": number,"resolved_at": string | null,"resolved_by": string | null,"topic_event_id": string,"visible_to_user_ids": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"case_id": string,"converted_case_id"?: string | null,"last_activity_at": string,"reply_count"?: number,"resolved_at"?: string | null,"resolved_by"?: string | null,"topic_event_id": string,"visible_to_user_ids"?: (string)[] | null
+                  }
+                  Update: {
+                    "author_id"?: string | null,"case_id"?: string,"converted_case_id"?: string | null,"last_activity_at"?: string,"reply_count"?: number,"resolved_at"?: string | null,"resolved_by"?: string | null,"topic_event_id"?: string,"visible_to_user_ids"?: (string)[] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_topics_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_topics_converted_case_id_fkey"
+      columns: ["converted_case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_topics_topic_event_id_fkey"
+      columns: ["topic_event_id"]
+isOneToOne: true
+      referencedRelation: "case_events"
       referencedColumns: ["id"]
     }
                   ]
@@ -248,6 +286,9 @@ isOneToOne: false
 "can_contribute":
 { Args: { "target_case_id": string }; Returns: boolean
                            },
+"can_see_event":
+{ Args: { "p_actor": string,"p_case_id": string,"p_visible": (string)[] }; Returns: boolean
+                           },
 "case_breadcrumb":
 { Args: { "p_case_id": string }; Returns: {
               "has_access": boolean,"id": string,"kind": string,"title": string
@@ -282,8 +323,14 @@ isOneToOne: false
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
                            },
+"set_topic_resolved":
+{ Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined
+                           },
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[] }; Returns: undefined
+                           },
+"topic_to_subcase":
+{ Args: { "p_title": string,"p_topic": string }; Returns: string
                            }
           }
           Enums: {
