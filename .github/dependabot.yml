@@ -11,6 +11,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # Choose the boring (CLAUDE.md, section 2): TypeScript 7 (the rewritten compiler) waits until
+      # Next.js and typescript-eslint support it and it has been in use a while. Decision 2026-12-21.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
