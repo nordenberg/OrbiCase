@@ -3,6 +3,7 @@ import type { Messages } from "./index";
 // English UI texts. Type-checked against sv.ts: a missing key fails the build.
 export const en: Messages = {
   common: {
+    reload: "Reload",
     loading: "Loading…",
     save: "Save",
     cancel: "Cancel",
@@ -241,6 +242,8 @@ export const en: Messages = {
   },
   errors: {
     generic: "Something went wrong: {{detail}}",
+    crashed: "Something went wrong.",
+    crashedHelp: "The error has been reported. Reload the page and try again.",
     forbidden: "You are not allowed to do that.",
     invalid: "The data is not valid.",
     parent_case_not_found: "The parent case does not exist.",

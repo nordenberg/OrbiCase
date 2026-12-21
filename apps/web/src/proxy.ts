@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sentryOrigin } from "@/lib/sentry-options";
 
 // Pages reachable without signing in.
 const PUBLIC_PATHS = ["/login", "/auth/", "/api/csp-report"];
@@ -14,13 +15,14 @@ function contentSecurityPolicy(nonce: string) {
   const dev = process.env.NODE_ENV !== "production";
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const realtime = supabase.replace(/^http/, "ws");
+  const sentry = sentryOrigin() ?? "";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data: ${supabase}`,
     "font-src 'self'",
-    `connect-src 'self' ${supabase} ${realtime}${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
+    `connect-src 'self' ${supabase} ${realtime} ${sentry}${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

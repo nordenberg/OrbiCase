@@ -2,6 +2,7 @@
 // (en.ts is type-checked against this file). Use {{name}} for values and <b>/<link> for markup.
 export const sv = {
   common: {
+    reload: "Ladda om",
     loading: "Hämtar…",
     save: "Spara",
     cancel: "Avbryt",
@@ -241,6 +242,8 @@ export const sv = {
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {
     generic: "Något gick fel: {{detail}}",
+    crashed: "Något gick fel.",
+    crashedHelp: "Felet är rapporterat. Ladda om sidan och försök igen.",
     forbidden: "Du har inte behörighet att göra det.",
     invalid: "Uppgifterna är inte giltiga.",
     parent_case_not_found: "Det överordnade ärendet finns inte.",
