@@ -5,7 +5,10 @@ import type { Database, InboxItem, InboxSort, Json } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
 export type InboxTab = "inbox" | "done";
-export const inboxKey = (view: InboxTab, sort?: InboxSort) => (sort ? ["inbox", view, sort] : ["inbox", view]) as readonly unknown[];
+export const inboxKey = (view: InboxTab, sort?: InboxSort, scope?: InboxScope) =>
+  (sort ? ["inbox", view, sort, scope] : ["inbox", view]) as readonly unknown[];
+/** mine = cases I am responsible for: I am the assignee, or nobody is and I own it (a new case). */
+export type InboxScope = "mine" | "all";
 export const caseKey = (id: string) => ["case", id] as const;
 
 export const INBOX_PAGE = 100;
@@ -16,12 +19,14 @@ type InboxPages = InfiniteData<InboxItem[], number>;
  * Sorted and paged by the database (indexes idx_inbox_due / idx_inbox_activity), 100 rows a page,
  * so nothing is left out however many cases one has. The order matches inboxList() in shared.
  */
-export function useInbox(view: InboxTab, sort: InboxSort) {
+export function useInbox(view: InboxTab, sort: InboxSort, scope: InboxScope, me: string | null | undefined) {
   const q = useInfiniteQuery({
-    queryKey: inboxKey(view, sort),
+    queryKey: inboxKey(view, sort, scope),
+    enabled: scope === "all" || Boolean(me),
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       let query = getSupabase().from("user_inbox_items").select("*").eq("inbox_state", view);
+      if (scope === "mine") query = query.or(`assignee_id.eq.${me},and(assignee_id.is.null,my_role.eq.owner)`);
       query = sort === "due"
         ? query.order("due_date", { ascending: true, nullsFirst: false }).order("last_activity_at", { ascending: false })
         : query.order("last_activity_at", { ascending: false });

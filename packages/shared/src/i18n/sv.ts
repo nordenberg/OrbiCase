@@ -54,6 +54,9 @@ export const sv = {
     dueToday: "Deadline i dag",
     sortBy: "Sortera på {{column}}",
     showMore: "Visa fler",
+    showAll: "Visa alla",
+    showAllHint: "Visar i annat fall bara ärenden du är ansvarig för (och dina egna utan ansvarig)",
+    emptyMine: "Inga ärenden som du är ansvarig för. Kryssa i \"Visa alla\" för att se alla ärenden du är med i.",
     loadingAll: "Hämtar alla ärenden … ({{count}} hittills)",
     newCase: "Nytt ärende – skriv en rubrik och tryck Enter",
     doneIntro:

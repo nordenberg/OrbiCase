@@ -55,6 +55,9 @@ export const en: Messages = {
     dueToday: "Due today",
     sortBy: "Sort by {{column}}",
     showMore: "Show more",
+    showAll: "Show all",
+    showAllHint: "Otherwise only cases you are responsible for (and your own without an assignee)",
+    emptyMine: "No cases you are responsible for. Tick \"Show all\" to see every case you are part of.",
     loadingAll: "Loading all cases … ({{count}} so far)",
     newCase: "New case – type a title and press Enter",
     doneIntro:

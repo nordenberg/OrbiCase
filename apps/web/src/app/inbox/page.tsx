@@ -11,7 +11,7 @@ import {
 import { AppHeader } from "@/components/app-header";
 import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/lib/queries";
+import { useCreateCase, useInbox, useMe, useUpdateInboxItem, type InboxScope, type InboxTab } from "@/lib/queries";
 
 const UNDO_MS = 6000;
 
@@ -32,6 +32,7 @@ function storedChoice<T extends string>(key: string, values: readonly T[], fallb
 }
 const viewChoice = storedChoice<InboxView>("orbicase.inboxView", ["list", "project"], "list");
 const sortChoice = storedChoice<InboxSort>("orbicase.inboxSort", ["due", "activity"], "due");
+const scopeChoice = storedChoice<InboxScope>("orbicase.inboxScope", ["mine", "all"], "mine");
 const writeView = viewChoice.write;
 
 export default function InboxPage() {
@@ -41,7 +42,9 @@ export default function InboxPage() {
   const [tab, setTab] = useState<InboxTab>("inbox");
   const view = viewChoice.use();
   const sort = sortChoice.use();
-  const inbox = useInbox(tab, sort);
+  const scope = scopeChoice.use();
+  const me = useMe().data;
+  const inbox = useInbox(tab, sort, scope, me);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
@@ -146,9 +149,15 @@ export default function InboxPage() {
             <Pill active={tab === "inbox"} onClick={() => switchTab("inbox")}>{t("inbox.tabInbox")}</Pill>
             <Pill active={tab === "done"} onClick={() => switchTab("done")}>{t("inbox.tabDone")}</Pill>
           </nav>
+          <div className="flex items-center gap-4">
+          <label className="flex items-center gap-1.5 text-sm text-zinc-700" title={t("inbox.showAllHint")}>
+            <input type="checkbox" checked={scope === "all"} onChange={(e) => { scopeChoice.write(e.target.checked ? "all" : "mine"); setSelected(0); }} />
+            {t("inbox.showAll")}
+          </label>
           <div className="flex gap-1 rounded-lg bg-zinc-300 p-0.5 text-xs" role="group" aria-label={t("inbox.view")}>
             <Seg active={view === "list"} onClick={() => { writeView("list"); setSelected(0); }}>{t("inbox.viewList")}</Seg>
             <Seg active={view === "project"} onClick={() => { writeView("project"); setSelected(0); }}>{t("inbox.viewProject")}</Seg>
+          </div>
           </div>
         </div>
 
@@ -175,7 +184,7 @@ export default function InboxPage() {
         {inbox.isError && <p className="text-sm text-red-600">{t("inbox.loadFailed", { detail: errorText(inbox.error) })}</p>}
         {inbox.isSuccess && rows.length === 0 && (
           <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
-            {tab === "inbox" ? t("inbox.emptyInbox") : t("inbox.emptyDone")}
+            {tab === "done" ? t("inbox.emptyDone") : scope === "mine" ? t("inbox.emptyMine") : t("inbox.emptyInbox")}
           </p>
         )}
 
@@ -273,6 +282,9 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
         </span>
         <StatusBadge status={row.case_status} kind={row.case_kind} />
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
+        <span className="w-14 shrink-0 text-right text-xs text-zinc-600">
+          {row.assignee_id === row.user_id && row.my_remaining_minutes > 0 ? t("case.hoursValue", { hours: format.hours(row.my_remaining_minutes) }) : ""}
+        </span>
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{format.relative(row.last_activity_at)}</span>
       </Link>
       <button
@@ -306,7 +318,7 @@ function MoreRows({ loading, onVisible }: { loading: boolean; onVisible: () => v
   );
 }
 
-// Columns on the right: deadline | latest activity | (done button). Fixed widths so they line up.
+// Columns on the right: deadline | my time left | latest activity | (done button). Fixed widths so they line up.
 function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort) => void }) {
   const { t } = useTranslation();
   const head = (key: InboxSort, label: string, width: string) => (
@@ -324,6 +336,7 @@ function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort)
     <li className="flex items-center bg-zinc-50 py-1.5 text-xs font-medium text-zinc-500">
       <span className="flex flex-1 items-center justify-end gap-3 pr-4">
         {head("due", t("inbox.deadline"), "w-20")}
+        <span className="w-14 shrink-0 text-right">{t("case.remainingShort")}</span>
         {head("activity", t("inbox.lastActivity"), "w-16")}
       </span>
       <span className="mr-3 w-20 shrink-0" />
