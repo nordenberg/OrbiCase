@@ -77,6 +77,7 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - TypeScript strict; generera DB-typer med `supabase gen types typescript` till `packages/shared`.
 - Delad logik (validering, domänregler, typer) ligger i `packages/shared`, aldrig duplicerad i webb/app/worker.
 - Nya tabeller: RLS på från start, policies med `(select auth.uid())`, och ett pgTAP-test per policy.
+- **Behörighetsvakten `17_privileges.sql`** larmar när en ny tabell blir skrivbar för klienter eller en ny SECURITY DEFINER-funktion blir anropbar: lägg till den i listan i samma ändring, med egna tester – och en rad i `18_access_matrix.sql` om den påverkar vem som ser vad. Nya funktioner är inte körbara av någon som standard; ge `authenticated` rätt uttryckligen.
 - Triggers bara för konsistens i samma transaktion + köa jobb. Fan-out hör hemma i `apps/worker`.
 - **Skriv aldrig direkt i `user_inbox_items`** för andra användare: gå via `deliver_inbox()` (testet `10_deliver_inbox.sql` larmar annars).
 - Realtid: Broadcast på privata kanaler, aldrig `postgres_changes` för användardata.
