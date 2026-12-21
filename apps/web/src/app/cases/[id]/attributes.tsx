@@ -1,0 +1,136 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, type CaseStatus } from "@orbicase/shared";
+import { useErrorText } from "@/lib/i18n";
+import { useCase, useMe, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
+
+type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
+type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
+
+/**
+ * The fixed attributes (3.C): status, assignee, deadline, remaining time, priority, and start
+ * date under "more". Each field saves on its own; the database checks permissions and fills
+ * deadline and time when the case gets an assignee (0016).
+ */
+export function Attributes({ c }: { c: CaseRow }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const me = useMe().data;
+  const update = useUpdateCase(c.id);
+  const people = ((usePeople(c.id).data ?? []) as Person[]).filter((p) => p.role && !p.is_erased);
+  const [more, setMore] = useState(Boolean(c.start_date));
+  const save = (patch: CasePatch) => update.mutate(patch);
+  const isProject = c.kind === "project";
+
+  return (
+    <section className="space-y-3 text-sm">
+      <Field label={t("case.status")}>
+        <select
+          value={c.status}
+          onChange={(e) => save({ status: e.target.value as CaseStatus })}
+          className={INPUT}
+        >
+          {CASE_STATUSES.map((s) => (
+            <option key={s} value={s}>{t(statusKey(s, c.kind))}</option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label={t("case.assignee")}>
+        <select
+          value={c.assignee_id ?? ""}
+          onChange={(e) => save({ assignee_id: e.target.value || null })}
+          className={INPUT}
+        >
+          <option value="">{t("case.noAssignee")}</option>
+          {people.map((p) => (
+            <option key={p.user_id} value={p.user_id}>
+              {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label={t("case.dueDate")}>
+        <input
+          type="date"
+          value={c.due_date ?? ""}
+          onChange={(e) => save({ due_date: e.target.value || null })}
+          className={INPUT}
+        />
+      </Field>
+
+      {!isProject && (
+        <Field label={t("case.remainingHours")}>
+          <HoursInput key={c.remaining_minutes ?? "none"} minutes={c.remaining_minutes} onSave={(m) => save({ remaining_minutes: m })} />
+        </Field>
+      )}
+
+      <Field label={t("case.priority")}>
+        <select
+          value={c.priority ?? ""}
+          onChange={(e) => save({ priority: e.target.value ? Number(e.target.value) : null })}
+          className={INPUT}
+        >
+          <option value="">{t("case.priorityNone")}</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>{t(`case.priorityLevel.p${p}`)}</option>
+          ))}
+        </select>
+      </Field>
+
+      {more ? (
+        <Field label={t("case.startDate")}>
+          <input
+            type="date"
+            value={c.start_date ?? ""}
+            max={c.due_date ?? undefined}
+            onChange={(e) => save({ start_date: e.target.value || null })}
+            className={INPUT}
+          />
+        </Field>
+      ) : (
+        <button onClick={() => setMore(true)} className="text-xs text-zinc-500 hover:text-zinc-900">
+          {t("case.more")}
+        </button>
+      )}
+
+      {!c.assignee_id && !isProject && <p className="text-xs text-zinc-400">{t("case.defaultsHint")}</p>}
+      {update.isError && <p className="text-xs text-red-600">{errorText(update.error)}</p>}
+    </section>
+  );
+}
+
+const INPUT = "w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="grid grid-cols-[6.5rem_1fr] items-center gap-2">
+      <span className="text-xs text-zinc-500">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Hours with half hours; saved when leaving the field or pressing Enter. */
+function HoursInput({ minutes, onSave }: { minutes: number | null; onSave: (m: number | null) => void }) {
+  const [value, setValue] = useState(minutesToHours(minutes));
+  const parsed = hoursToMinutes(value);
+  function commit() {
+    if (parsed === undefined) return setValue(minutesToHours(minutes));
+    if (parsed !== minutes) onSave(parsed);
+  }
+  return (
+    <input
+      inputMode="decimal"
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      aria-invalid={parsed === undefined}
+      className={`${INPUT} ${parsed === undefined ? "border-red-400" : ""}`}
+    />
+  );
+}

@@ -183,3 +183,24 @@ export function topicTitleSuggestion(text: string | null): string {
   const first = (text ?? "").split("\n").map((l) => l.trim()).find((l) => l.length > 0) ?? "";
   return first.length > 120 ? `${first.slice(0, 117)}…` : first;
 }
+
+// ---------------------------------------------------------------------------
+// Remaining time (decision 2026-12-21): stored in minutes, shown and entered in hours
+// (half hours allowed). Defaults when a case gets an assignee are set by the database
+// (0016: today + 2 working days, 2 hours).
+// ---------------------------------------------------------------------------
+export const PRIORITIES = [1, 2, 3] as const;
+
+/** "1,5" or "1.5" hours → 90 minutes; empty → null; invalid → undefined. */
+export function hoursToMinutes(input: string): number | null | undefined {
+  const s = input.trim().replace(",", ".");
+  if (s === "") return null;
+  const h = Number(s);
+  if (!Number.isFinite(h) || h < 0 || h > 10000) return undefined;
+  return Math.round(h * 2) * 30;
+}
+
+export function minutesToHours(minutes: number | null | undefined): string {
+  if (minutes == null) return "";
+  return String(Math.round((minutes / 60) * 10) / 10);
+}

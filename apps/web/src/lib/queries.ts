@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InboxItem } from "@orbicase/shared";
+import type { Database, InboxItem } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
 export type InboxTab = "inbox" | "done";
@@ -166,10 +166,16 @@ export function useCreateSubcase(rootId: string, parentId: string, parentAncesto
 }
 
 /** Change fields on the case (e.g. status). */
+/** Fields the case view edits (the database checks permissions and fills defaults, 0016). */
+export type CasePatch = Partial<Pick<
+  Database["public"]["Tables"]["cases"]["Update"],
+  "status" | "title" | "assignee_id" | "due_date" | "start_date" | "remaining_minutes" | "priority" | "description_json"
+>> & { status?: "open" | "waiting" | "resolved" | "closed" };
+
 export function useUpdateCase(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: { status?: "open" | "waiting" | "resolved" | "closed"; title?: string }) => {
+    mutationFn: async (patch: CasePatch) => {
       const { error } = await getSupabase().from("cases").update(patch).eq("id", id);
       if (error) throw error;
     },
@@ -178,6 +184,7 @@ export function useUpdateCase(id: string) {
       qc.invalidateQueries({ queryKey: eventsKey(id) });
       qc.invalidateQueries({ queryKey: ["subcases"] });
       qc.invalidateQueries({ queryKey: ["inbox"] });
+      qc.invalidateQueries({ queryKey: ["people", id] });
     },
   });
 }

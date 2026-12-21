@@ -349,7 +349,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "admin_of_reported_event":
+            "add_working_days":
+{ Args: { "p_days": number,"p_from": string }; Returns: string
+                           },
+"admin_of_reported_event":
 { Args: { "p_event": string }; Returns: boolean
                            },
 "all_have_case_access":
@@ -421,6 +424,9 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "min_role"?: string,"target_org_id": string }; Returns: boolean
+                           },
+"local_today":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "my_locale":
 { Args: Record<PropertyKey, never>; Returns: {

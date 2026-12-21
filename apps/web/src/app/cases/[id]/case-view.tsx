@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  buildCaseTree, CASE_STATUSES, normalizeCaseTitle, statusKey, type CaseStatus, type TreeNode,
+  buildCaseTree, normalizeCaseTitle, statusKey, type TreeNode,
 } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateCase, useUpdateInboxItem,
+  useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
+import { Attributes } from "./attributes";
 import { People, Thread } from "./thread";
 
 export function CaseView() {
@@ -50,10 +51,7 @@ export function CaseView() {
           </article>
 
           <aside className="space-y-6 rounded-lg border border-zinc-200 bg-white p-5">
-            <section>
-              <h2 className="mb-2 text-sm font-semibold text-zinc-700">{t("case.status")}</h2>
-              <StatusPicker id={c.id} status={c.status as CaseStatus} kind={c.kind} />
-            </section>
+            <Attributes c={c} />
             <People caseId={c.id} />
             {c.depth < 5 ? (
               <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
@@ -84,27 +82,6 @@ function Breadcrumb({ id }: { id: string }) {
         </span>
       ))}
     </nav>
-  );
-}
-
-function StatusPicker({ id, status, kind }: { id: string; status: CaseStatus; kind: string }) {
-  const { t } = useTranslation();
-  const errorText = useErrorText();
-  const update = useUpdateCase(id);
-  return (
-    <div>
-      <select
-        value={status}
-        onChange={(e) => update.mutate({ status: e.target.value as CaseStatus })}
-        className="rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs"
-        aria-label={t("case.status")}
-      >
-        {CASE_STATUSES.map((s) => (
-          <option key={s} value={s}>{t(statusKey(s, kind))}</option>
-        ))}
-      </select>
-      {update.isError && <p className="mt-1 text-xs text-red-600">{errorText(update.error)}</p>}
-    </div>
   );
 }
 
