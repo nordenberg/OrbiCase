@@ -277,6 +277,7 @@ export const en: Messages = {
     upload_not_pending: "The file is already uploaded.",
     upload_missing: "The upload did not finish. Try again.",
     file_remove_forbidden: "Only the person who added the file or the case's owners can remove it.",
+    rate_limited: "Too many attempts. Wait a while and try again.",
     invite_forbidden: "Only the case's owners can invite and remove participants.",
     invalid_email: "That does not look like an email address.",
     invalid_role: "Invalid role.",

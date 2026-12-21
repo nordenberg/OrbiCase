@@ -293,6 +293,20 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"rate_limit_hits": {
+                  Row: {
+                    "action": string,"at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "action"?: string,"at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"region_config": {
                   Row: {
                     "id": boolean,"region": string
@@ -496,6 +510,9 @@ isOneToOne: false
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean
                            },
+"hit_rate_limit":
+{ Args: { "p_action": string,"p_max": number,"p_window": string }; Returns: undefined
+                           },
 "invite_to_case":
 { Args: { "p_case": string,"p_email": string,"p_role": string }; Returns: string
                            },
@@ -515,6 +532,9 @@ isOneToOne: false
                            },
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"note_invite_attempt":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "open_report_count":
 { Args: Record<PropertyKey, never>; Returns: number

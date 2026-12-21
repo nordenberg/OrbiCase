@@ -1,0 +1,17 @@
+# Dependency monitoring (hardening 2026-12-21): weekly update proposals for the npm packages of the
+# whole pnpm workspace; security alerts come from GitHub as soon as a known hole is published.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

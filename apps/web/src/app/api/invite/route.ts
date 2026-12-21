@@ -13,6 +13,9 @@ export async function POST(request: NextRequest) {
   if (!body?.caseId || !body.email || !body.role) return fail("invalid", 400);
 
   const supabase = await getServerSupabase();
+  // Every attempt counts, also those that fail (guessing addresses, dormant accounts): 30 per hour.
+  const limit = await supabase.rpc("note_invite_attempt");
+  if (limit.error) return fail(limit.error.message, limit.error.message === "rate_limited" ? 429 : 400);
   const invite = () =>
     supabase.rpc("invite_to_case", { p_case: body.caseId!, p_email: body.email!, p_role: body.role! });
 

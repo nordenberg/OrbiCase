@@ -10,7 +10,9 @@ export function isCompressibleImage(file: File) {
 /** A screenshot or photo → WebP, at most about 1 MB and 2400 px. */
 export async function toWebp(file: File) {
   const webp = await imageCompression(file, {
-    maxSizeMB: 1, maxWidthOrHeight: 2400, fileType: "image/webp", useWebWorker: true,
+    // No web worker: the library would load its worker script from a public CDN, and we run no
+    // third-party scripts (content security policy). A screenshot is compressed in a moment anyway.
+    maxSizeMB: 1, maxWidthOrHeight: 2400, fileType: "image/webp", useWebWorker: false,
   });
   const name = `${file.name.replace(/\.[^.]+$/, "") || "image"}.webp`;
   return new File([webp], name, { type: "image/webp" });

@@ -277,6 +277,7 @@ export const sv = {
     upload_not_pending: "Filen är redan uppladdad.",
     upload_missing: "Uppladdningen blev inte klar. Försök igen.",
     file_remove_forbidden: "Bara den som lade till filen eller ärendets ägare kan ta bort den.",
+    rate_limited: "För många försök. Vänta en stund och försök igen.",
     invite_forbidden: "Bara ärendets ägare kan bjuda in och ta bort deltagare.",
     invalid_email: "Det ser inte ut som en e-postadress.",
     invalid_role: "Ogiltig roll.",
