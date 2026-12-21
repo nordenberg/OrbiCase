@@ -368,3 +368,95 @@ export function usePurgeEvent(caseId: string) {
     if (error) throw error;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Anmäl inlägg (3.B). Administratören ser bara anmälda inlägg, aldrig ärendet.
+// ---------------------------------------------------------------------------
+
+/** Inlägg i ärendet som jag har en öppen anmälan på. */
+export function useMyReports(caseId: string, me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myReports", caseId],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("event_reports")
+        .select("event_id")
+        .eq("case_id", caseId)
+        .eq("reported_by", me!)
+        .eq("status", "open");
+      if (error) throw error;
+      return new Set(data.map((r) => r.event_id));
+    },
+  });
+}
+
+export function useReportEvent(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { eventId: string; reason: string }) => {
+      const { error } = await getSupabase().rpc("report_event", { p_event: v.eventId, p_reason: v.reason });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["myReports", caseId] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
+    },
+  });
+}
+
+/** Antal anmälda inlägg som väntar på mig som administratör (0 om jag inte är administratör). */
+export function useOpenReportCount() {
+  return useQuery({
+    queryKey: ["reports", "count"],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("open_report_count");
+      if (error) throw error;
+      return data ?? 0;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export type OpenReport = {
+  event_id: string;
+  org_name: string;
+  author_name: string;
+  content_text: string | null;
+  written_at: string;
+  edited_at: string | null;
+  reports: { reason: string; at: string; by: string }[];
+  first_reported_at: string;
+};
+
+export function useOpenReports() {
+  return useQuery({
+    queryKey: ["reports", "list"],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("open_reports");
+      if (error) throw error;
+      return (data ?? []) as unknown as OpenReport[];
+    },
+  });
+}
+
+/** Administratören hanterar en anmälan: ta bort inlägget, radera permanent eller avvisa. */
+export function useHandleReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { eventId: string; action: "remove" | "purge" | "dismiss"; reason?: string }) => {
+      const sb = getSupabase();
+      const { error } =
+        v.action === "remove"
+          ? await sb.rpc("delete_event", { p_event: v.eventId })
+          : v.action === "purge"
+            ? await sb.rpc("purge_event", { p_event: v.eventId, p_reason: v.reason ?? "" })
+            : await sb.rpc("dismiss_reports", { p_event: v.eventId });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["reports"] });
+      qc.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+}

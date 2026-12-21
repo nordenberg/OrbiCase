@@ -88,7 +88,9 @@ select lives_ok($$ select purge_event('00000000-0000-0000-0000-0000000ed002', 'P
 select pg_temp.logout();
 select is((select count(*)::int from case_event_revisions where event_id = '00000000-0000-0000-0000-0000000ed002'), 0,
           'Ingenting kvar i historiken');
-select is((select action from audit_log where target_id = '00000000-0000-0000-0000-0000000ed002'), 'event_purged',
-          'Den permanenta raderingen är loggad');
+select results_eq(
+    $$ select action from audit_log where target_id = '00000000-0000-0000-0000-0000000ed002' order by id $$,
+    $$ values ('event_removed'::text), ('event_purged') $$,
+    'Borttagningen och den permanenta raderingen är loggade');
 
 select * from finish();

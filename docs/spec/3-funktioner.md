@@ -61,6 +61,7 @@
   - Alla som ser inlägget ser **(redigerad)** resp. **"Inlägget togs bort av X"** med tidpunkt. Redigering lyfter inte inkorgen.
   - **Historik:** varje tidigare version sparas (`case_event_revisions`). Ändras inlägget inom **15 minuter** (fri rättningstid) ser bara författaren och administratören den tidigare versionen; efter det ser alla som ser inlägget historiken.
   - **Radera permanent:** bara administratören, med angiven orsak – texten tas bort även ur historiken och ur kopior (`topic_origin`), och åtgärden skrivs i `audit_log`. Används för t.ex. felaktigt delade personuppgifter.
+- **Anmäl inlägg** (beslut 2026-12-21): den som ser ett inlägg (utom sitt eget) kan anmäla det med en orsak (`event_reports`). Administratören i ärendets ägarorganisation får då se **just det inlägget, inte ärendet**, under *Anmälningar* (syns i sidhuvudet när något väntar), och kan ta bort det, radera det permanent eller avvisa anmälan. Allt loggas i `audit_log`. När anmälan är hanterad har administratören ingen åtkomst längre. Den som anmäler ser att inlägget är anmält; andra deltagare ser inte vem som anmält.
 - Höger 30 %: underärenden, status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, bilagor.
 - Sökväg (breadcrumb) överst: `Projekt X › Delprojekt Y › Ärendet`. Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk till innehåll.
 - Projekt (`kind = 'project'`) öppnas som standard i en list-/tavelvy över underärendena; tråd och dokument ligger på egna flikar. Samma data, annan presentation.
@@ -143,6 +144,12 @@ Regeln gäller på varje nivå: den som klickas ur ett delprojekt försvinner fr
 - **UI i klartext:** `Synlig för: alla i "Handla till helgen" utom Kalle`.
 - **Färdigräknad åtkomst:** tabellen `case_access (user_id, case_id)` uppdateras av triggers när deltagare, ägare, `access_mode`, undantag eller trädet ändras. RLS (`is_case_participant` ersätts av `has_case_access`) blir en indexuppslagning. (Inkorgsrader styrs däremot av direkt inblandning, inte av `case_access` – se 3.A.)
 - Med åtkomst till ett underärende men inte till det överordnade ser man bara det överordnade ärendets rubrik i sökvägen, inget innehåll.
+
+**Administratörer läser inte allt** (beslut 2026-12-21). Ärenden kan vara lika känsliga som e-post, så en organisationsadministratör ser bara ärenden där hen själv har åtkomst enligt reglerna ovan. Organisationen kommer åt ett ärende på tre sätt, utan fri läsrätt:
+1. **Anmäl inlägg** (3.B) – en deltagare släpper in administratören till just ett inlägg.
+2. **Flytta ägarskap** – när någon slutar eller är borta länge kan administratören flytta ägarskapet för ärenden i organisationen till någon annan utan att läsa innehållet. Byggs tillsammans med inbjudningar och deltagarhantering.
+3. **Nödåtkomst** (senare, när en kund kräver det) – administratören anger orsak, får tidsbegränsad åtkomst till ett ärende, allt loggas och ärendets ägare och deltagare får veta det. För större kunder: två administratörer måste godkänna.
+Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, innehållet ligger kvar (`erase_user`).
 
 **Enskilda privata inlägg** (`case_events.visible_to_user_ids`) finns kvar: `NULL` = alla med åtkomst, annars bara författaren + listade (🔒). Strukturen (underärenden med `owners`) löser det mesta; detta är för enstaka viskningar.
 

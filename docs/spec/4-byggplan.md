@@ -39,6 +39,8 @@
 - [ ] Kör `0001` och `0002` i EU-projektet (`eu-north-1`), lägg in rad i `region_config` och `regions`, testa triggers och RLS med flera användare (inbjudan, inlägg, privat inlägg, underärende med `inherit`/`org`/`owners`, urklickning, kapacitet). Regiontabellerna och `region_outbox` finns, men utkorgen används inte så länge det bara finns en region.
 - [ ] Lasttest (avsnitt 7): ärende med 500 deltagare och projektträd med 6 nivåer/2 000 ärenden – inlägg ska kännas omedelbart, inkorg < 10 ms.
 - [ ] Steg 1 i byggplanen.
+- [ ] **Flytta ägarskap** (3.D): administratören flyttar ägarskapet för organisationens ärenden från en person till en annan utan att se innehållet. Byggs med inbjudningar/deltagarhantering. Loggas i `audit_log`.
+- [ ] **Nödåtkomst** (3.D) – först när en kund kräver det: orsak, tidsgräns, logg, avisering till ägare och deltagare, ev. två administratörer.
 
 **När USA ska öppnas** (först när en betalande kund kräver det – avsnitt 6, "Driftläge"):
 - [ ] **Regionstest:** skapa ett andra Supabase-projekt (`us-east-1`) och verifiera att en token från EU godtas där – se avsnitt 6, "Inloggning över regioner".

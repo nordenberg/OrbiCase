@@ -189,6 +189,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_reports": {
+                  Row: {
+                    "case_id": string,"created_at": string,"event_id": string,"handled_at": string | null,"handled_by": string | null,"id": string,"org_id": string,"reason": string,"reported_by": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"created_at"?: string,"event_id": string,"handled_at"?: string | null,"handled_by"?: string | null,"id"?: string,"org_id": string,"reason": string,"reported_by"?: string,"status"?: string
+                  }
+                  Update: {
+                    "case_id"?: string,"created_at"?: string,"event_id"?: string,"handled_at"?: string | null,"handled_by"?: string | null,"id"?: string,"org_id"?: string,"reason"?: string,"reported_by"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_reports_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_reports_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_reports_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organization_members": {
                   Row: {
                     "org_id": string,"role": string,"user_id": string
@@ -317,7 +349,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "all_have_case_access":
+            "admin_of_reported_event":
+{ Args: { "p_event": string }; Returns: boolean
+                           },
+"all_have_case_access":
 { Args: { "ids": (string)[],"target_case_id": string }; Returns: boolean
                            },
 "all_regions":
@@ -342,6 +377,9 @@ isOneToOne: false
               "display_name": string,"is_erased": boolean,"role": string,"user_id": string
             }[]
                            },
+"close_reports":
+{ Args: { "p_event": string,"p_status": string }; Returns: undefined
+                           },
 "current_origin":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -349,6 +387,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "delete_event":
+{ Args: { "p_event": string }; Returns: undefined
+                           },
+"dismiss_reports":
 { Args: { "p_event": string }; Returns: undefined
                            },
 "edit_event":
@@ -372,11 +413,22 @@ isOneToOne: false
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"open_report_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"open_reports":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "author_name": string,"content_text": string,"edited_at": string,"event_id": string,"first_reported_at": string,"org_name": string,"reports": Json,"written_at": string
+            }[]
+                           },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
                            },
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
+                           },
+"report_event":
+{ Args: { "p_event": string,"p_reason": string }; Returns: undefined
                            },
 "save_revision":
 { Args: { "e": Omit<Database["public"]['Tables']["case_events"]['Row'], Database["public"]['Tables']["case_events"]['ComputedFields']>,"p_change": string }; Returns: undefined

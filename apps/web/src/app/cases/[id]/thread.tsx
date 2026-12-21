@@ -5,7 +5,7 @@ import Link from "next/link";
 import { buildThread, normalizeCaseTitle, statusLabel, topicTitleSuggestion } from "@orbicase/shared";
 import {
   useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useIsOrgAdmin, useMe, usePeople, usePostMessage,
-  usePurgeEvent, useResolveTopic, useRevisions, useTopics,
+  useMyReports, usePurgeEvent, useReportEvent, useResolveTopic, useRevisions, useTopics,
 } from "@/lib/queries";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -152,6 +152,8 @@ function Header({ who, at, children }: { who: string; at: string; children?: Rea
 function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
   const edit = useEditEvent(caseId);
   const del = useDeleteEvent(caseId);
+  const report = useReportEvent(caseId);
+  const reported = useMyReports(caseId, me).data?.has(e.id) ?? false;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
@@ -172,6 +174,14 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
       del.mutate({ eventId: e.id });
     }
   }
+
+  function reportIt() {
+    const reason = window.prompt(
+      "Anmäl inlägget till organisationens administratör. Administratören får se just det här inlägget (inte resten av ärendet) och kan ta bort det.\n\nVarför anmäler du det?",
+    );
+    if (reason && reason.trim()) report.mutate({ eventId: e.id, reason: reason.trim() });
+  }
+  const canReport = !mine && !deleted && Boolean(me) && (e.event_type === "message" || e.event_type === "email_in");
 
   return (
     <div>
@@ -211,7 +221,12 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
           </button>
         )}
         {canDelete && !editing && <button onClick={remove} className="hover:text-red-600">Ta bort</button>}
-        {(edit.isError || del.isError) && <span className="text-red-600">{(edit.error ?? del.error)?.message}</span>}
+        {canReport && (reported
+          ? <span className="text-amber-600">Anmält till administratören</span>
+          : <button onClick={reportIt} className="hover:text-amber-600">Anmäl</button>)}
+        {(edit.isError || del.isError || report.isError) && (
+          <span className="text-red-600">{(edit.error ?? del.error ?? report.error)?.message}</span>
+        )}
       </div>
 
       {showHistory && <History eventId={e.id} caseId={caseId} isAdmin={isAdmin} />}
