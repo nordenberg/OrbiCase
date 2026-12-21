@@ -176,8 +176,10 @@ export function useUpdateCase(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (patch: CasePatch) => {
-      const { error } = await getSupabase().from("cases").update(patch).eq("id", id);
+      // RLS turns a forbidden update into "0 rows" – report it instead of pretending it saved.
+      const { data, error } = await getSupabase().from("cases").update(patch).eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw Object.assign(new Error("forbidden"), { code: "42501" });
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: caseKey(id) });
@@ -660,4 +662,31 @@ export async function openCaseFile(path: string, name: string) {
   const { data, error } = await getSupabase().storage.from("files").createSignedUrl(path, 60, { download: name });
   if (error) throw error;
   window.location.assign(data.signedUrl);
+}
+
+/** May I edit the case (owner, participant or member of its organization – not guests)? */
+export function useCanContribute(caseId: string) {
+  return useQuery({
+    queryKey: ["canContribute", caseId],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("can_contribute", { target_case_id: caseId });
+      if (error) throw error;
+      return Boolean(data);
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** A short-lived link to show an image from the description inline. */
+export function useImageUrl(path: string | null) {
+  return useQuery({
+    queryKey: ["imageUrl", path],
+    enabled: Boolean(path),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().storage.from("files").createSignedUrl(path!, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+    staleTime: 50 * 60_000,
+  });
 }

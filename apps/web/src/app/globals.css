@@ -3,3 +3,28 @@
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Description editor (Tiptap, 3.B/3.E) */
+.case-doc { outline: none; min-height: 3rem; }
+.case-doc > * + * { margin-top: 0.5em; }
+.case-doc h2 { font-size: 1.125rem; font-weight: 600; }
+.case-doc ul:not([data-type="taskList"]) { list-style: disc; padding-left: 1.25rem; }
+.case-doc ol { list-style: decimal; padding-left: 1.25rem; }
+.case-doc img { max-width: 100%; border-radius: 0.375rem; border: 1px solid var(--color-zinc-200); }
+.case-doc img.ProseMirror-selectednode { outline: 2px solid var(--color-blue-500); }
+.case-doc p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); color: var(--color-zinc-400); float: left; height: 0; pointer-events: none;
+}
+.case-doc ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.case-doc li[data-type="taskItem"] { display: flex; gap: 0.5rem; align-items: flex-start; }
+.case-doc li[data-type="taskItem"] > label { margin-top: 0.2rem; user-select: none; }
+.case-doc li[data-type="taskItem"] > div { flex: 1; }
+.case-doc li[data-type="taskItem"][data-checked="true"] > div { color: var(--color-zinc-400); text-decoration: line-through; }
+/* Priority per checklist item: a small coloured label (1 = most important) */
+.case-doc li[data-priority] > div::before {
+  display: inline-block; margin-right: 0.4rem; padding: 0 0.35rem; border-radius: 9999px;
+  font-size: 0.7rem; font-weight: 600; line-height: 1.1rem; vertical-align: 0.1rem;
+}
+.case-doc li[data-priority="1"] > div::before { content: "1"; background: var(--color-red-100); color: var(--color-red-700); }
+.case-doc li[data-priority="2"] > div::before { content: "2"; background: var(--color-amber-100); color: var(--color-amber-800); }
+.case-doc li[data-priority="3"] > div::before { content: "3"; background: var(--color-zinc-100); color: var(--color-zinc-600); }

@@ -12,6 +12,7 @@ import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
 import { Attributes } from "./attributes";
+import { Description } from "./description";
 import { Files } from "./files";
 import { People, Thread } from "./thread";
 
@@ -48,6 +49,7 @@ export function CaseView() {
               {c.kind === "project" ? `${t("common.project")} · ` : ""}
               {t("case.created", { date: format.dateTimeLong(c.created_at) })}
             </p>
+            <Description key={c.id} caseId={c.id} initial={c.description_json} />
             <Files caseId={c.id} />
             <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
           </article>
