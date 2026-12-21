@@ -1,13 +1,13 @@
 -- ============================================================================
--- 0011_event_reports.sql – anmäl inlägg (beslut 2026-12-21)
--- Spec: docs/spec/3-funktioner.md avsnitt B, "Anmäl inlägg", och avsnitt D.
+-- 0011_event_reports.sql – report a post (decision 2026-12-21)
+-- Spec: docs/spec/3-funktioner.md sections B and D.
 --
---   * Administratören läser inte ärenden hen inte är med i. I stället kan en
---     deltagare som ser ett inlägg anmäla det; då får administratören i
---     ärendets ägarorganisation se just det inlägget (inte ärendet) och kan
---     ta bort det, radera det permanent eller avvisa anmälan.
---   * Den som anmäler ser sin egen anmälan; administratören ser alla i sin
---     organisation. Allt administratören gör med ett anmält inlägg loggas.
+--   * Admins do not read cases they are not part of. Instead a participant
+--     who sees a post can report it; the admin of the case's owner
+--     organization then sees that post only (not the case) and can
+--     delete it, purge it or dismiss the report.
+--   * The reporter sees their own report; admins see all in their
+--     organization. Everything an admin does with a reported post is logged.
 -- ============================================================================
 
 create table public.event_reports (
@@ -26,7 +26,7 @@ create unique index uq_event_reports_open on public.event_reports (event_id, rep
 create index idx_event_reports_org_open on public.event_reports (org_id, created_at) where status = 'open';
 create index idx_event_reports_case on public.event_reports (case_id);
 
--- Finns en öppen anmälan av inlägget, och är den inloggade administratör för den?
+-- Is there an open report on the post, and is the signed-in user an admin for it?
 create or replace function public.admin_of_reported_event(p_event uuid)
 returns boolean language sql stable security definer set search_path = public as $$
     select exists (
@@ -35,7 +35,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- ----------------------------------------------------------------------------
--- Anmäl
+-- Report
 -- ----------------------------------------------------------------------------
 create or replace function public.report_event(p_event uuid, p_reason text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -46,16 +46,16 @@ declare
 begin
     select * into e from case_events where id = p_event;
     if not found or not can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) then
-        raise exception 'Inlägget finns inte';
+        raise exception 'event_not_found';
     end if;
     if e.event_type not in ('message', 'email_in') or e.deleted_at is not null then
-        raise exception 'Inlägget kan inte anmälas';
+        raise exception 'event_not_reportable';
     end if;
     if e.actor_id = (select auth.uid()) then
-        raise exception 'Ditt eget inlägg kan du ta bort själv';
+        raise exception 'report_own_event';
     end if;
     if v_reason = '' then
-        raise exception 'Skriv varför du anmäler inlägget';
+        raise exception 'report_reason_required';
     end if;
     select owner_org_id into v_org from cases where id = e.case_id;
     insert into event_reports (event_id, case_id, org_id, reported_by, reason)
@@ -64,7 +64,8 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Administratörens lista: bara det anmälda inlägget, aldrig ärendet.
+-- The admin's list: only the reported post, never the case.
+-- Names are NULL for deleted accounts; the UI shows "deleted user".
 -- ----------------------------------------------------------------------------
 create or replace function public.open_reports()
 returns table (
@@ -73,11 +74,11 @@ returns table (
     reports jsonb, first_reported_at timestamptz)
 language sql stable security definer set search_path = public as $$
     select e.id, o.name,
-           coalesce(pa.display_name, split_part(ua.email, '@', 1), e.actor_email, 'Borttagen användare'),
+           coalesce(pa.display_name, split_part(ua.email, '@', 1), e.actor_email),
            e.content_text, e.created_at, e.edited_at,
            jsonb_agg(jsonb_build_object(
                'reason', r.reason, 'at', r.created_at,
-               'by', coalesce(pr.display_name, split_part(ur.email, '@', 1), 'Borttagen användare'))
+               'by', coalesce(pr.display_name, split_part(ur.email, '@', 1)))
                order by r.created_at),
            min(r.created_at)
     from event_reports r
@@ -104,14 +105,14 @@ returns void language sql security definer set search_path = public as $$
     where event_id = p_event and status = 'open';
 $$;
 
--- Avvisa: inlägget står kvar.
+-- Dismiss: the post stays.
 create or replace function public.dismiss_reports(p_event uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
     v_org uuid;
 begin
     if not admin_of_reported_event(p_event) then
-        raise exception 'Det finns ingen öppen anmälan du kan hantera';
+        raise exception 'no_open_report';
     end if;
     select org_id into v_org from event_reports where event_id = p_event and status = 'open' limit 1;
     perform close_reports(p_event, 'dismissed');
@@ -120,7 +121,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Ta bort / radera permanent: nu även för administratör via en öppen anmälan.
+-- Delete / purge: now also for an admin through an open report.
 -- ----------------------------------------------------------------------------
 create or replace function public.delete_event(p_event uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -132,14 +133,14 @@ declare
 begin
     select * into e from case_events where id = p_event for update;
     if not found or not (can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) or v_via_report) then
-        raise exception 'Inlägget finns inte';
+        raise exception 'event_not_found';
     end if;
     v_mine := e.actor_id = (select auth.uid());
     if not v_mine and not event_case_admin(p_event) then
-        raise exception 'Bara den som skrev inlägget eller en administratör kan ta bort det';
+        raise exception 'event_delete_forbidden';
     end if;
     if e.event_type not in ('message', 'email_in') then
-        raise exception 'Inlägget kan inte tas bort';
+        raise exception 'event_not_deletable';
     end if;
     if e.deleted_at is null then
         perform save_revision(e, 'delete');
@@ -166,7 +167,7 @@ begin
     select * into e from case_events where id = p_event for update;
     if not found or not event_case_admin(p_event)
        or not (can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) or v_via_report) then
-        raise exception 'Bara en administratör kan radera permanent';
+        raise exception 'purge_forbidden';
     end if;
     select owner_org_id into v_org from cases where id = e.case_id;
 
@@ -188,7 +189,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Behörighet
+-- Permissions
 -- ----------------------------------------------------------------------------
 alter table public.event_reports enable row level security;
 

@@ -1,19 +1,19 @@
 -- ============================================================================
--- 0010_edit_delete_events.sql – redigera och ta bort inlägg (beslut 2026-12-21)
--- Spec: docs/spec/3-funktioner.md avsnitt B, "Redigera och ta bort inlägg".
+-- 0010_edit_delete_events.sql – edit and delete posts (decision 2026-12-21)
+-- Spec: docs/spec/3-funktioner.md section B.
 --
---   * Författaren kan redigera och ta bort sina inlägg, utan tidsgräns.
---     Administratören i ägarorganisationen kan ta bort andras – i ärenden hen
---     själv har åtkomst till (administratören ser inte alla ärenden).
---   * Tidigare versioner sparas i case_event_revisions (append-only).
---     Historiken syns alltid för författaren och administratören. Ändringar
---     gjorda mer än 15 minuter efter att inlägget skrevs syns för alla som ser
---     inlägget (fri period för stavfel).
---   * "Radera permanent" (bara administratör) tar bort texten för gott, även ur
---     historiken och ur kopior i underärenden, och loggas i audit_log.
---   * Ändringar lyfter inte inkorgen.
---   * Klienten får fortfarande inte UPDATE/DELETE på case_events; allt går via
---     funktionerna nedan.
+--   * The author can edit and delete their posts, with no time limit.
+--     An admin of the owner organization can delete others' posts – in cases they
+--     themselves have access to (admins do not see all cases).
+--   * Earlier versions are kept in case_event_revisions (append-only).
+--     The history is always visible to the author and the admin. Changes made
+--     more than 15 minutes after the post was written are visible to everyone
+--     who sees the post (grace period for typos).
+--   * "Purge" (admin only) removes the text for good, also from the history
+--     and from copies in subcases, and is logged in audit_log.
+--   * Changes do not lift the inbox.
+--   * The client still has no UPDATE/DELETE on case_events; everything goes
+--     through the functions below.
 -- ============================================================================
 
 alter table public.case_events
@@ -21,31 +21,31 @@ alter table public.case_events
     add column deleted_at timestamptz,
     add column deleted_by uuid;
 
--- Ett borttaget meddelande får sakna text.
+-- A deleted message may lack text.
 alter table public.case_events drop constraint case_events_check;
 alter table public.case_events add constraint case_events_message_not_empty check (
     event_type <> 'message' or deleted_at is not null
     or length(btrim(coalesce(content_text, ''))) > 0 or content_json is not null);
 
 -- ----------------------------------------------------------------------------
--- Versioner
+-- Versions
 -- ----------------------------------------------------------------------------
 create table public.case_event_revisions (
     id                  uuid primary key default gen_random_uuid(),
     event_id            uuid not null references public.case_events(id) on delete cascade,
     content_text        text,
     content_json        jsonb,
-    version_written_at  timestamptz not null,   -- när den här versionen skrevs
+    version_written_at  timestamptz not null,   -- when this version was written
     replaced_at         timestamptz not null default now(),
     replaced_by         uuid,
     change              text not null check (change in ('edit', 'delete')),
-    is_public           boolean not null        -- ändrad efter den fria perioden → syns för alla
+    is_public           boolean not null        -- changed after the grace period → visible to everyone
 );
 create index idx_event_revisions_event on public.case_event_revisions (event_id, replaced_at);
 
 -- ----------------------------------------------------------------------------
--- Revisionslogg (avsnitt 7). Append-only, läses av organisationens administratörer.
--- Börjar med permanenta raderingar; åtkomständringar läggs till senare.
+-- Audit log (section 7). Append-only, read by the organization's admins.
+-- Starts with purges; access changes are added later.
 -- ----------------------------------------------------------------------------
 create table public.audit_log (
     id          bigint generated always as identity primary key,
@@ -59,7 +59,7 @@ create table public.audit_log (
 create index idx_audit_log_org on public.audit_log (org_id, created_at desc);
 
 -- ----------------------------------------------------------------------------
--- Hjälpare
+-- Helpers
 -- ----------------------------------------------------------------------------
 create or replace function public.event_case_admin(p_event uuid)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -68,7 +68,7 @@ returns boolean language sql stable security definer set search_path = public as
         where e.id = p_event and is_org_member(c.owner_org_id, 'admin'));
 $$;
 
--- Får den inloggade se en tidigare version?
+-- May the signed-in user see an earlier version?
 create or replace function public.can_see_revision(p_event uuid, p_is_public boolean)
 returns boolean language sql stable security definer set search_path = public as $$
     select exists (
@@ -87,7 +87,7 @@ returns void language sql security definer set search_path = public as $$
 $$;
 
 -- ----------------------------------------------------------------------------
--- Redigera (bara författaren)
+-- Edit (author only)
 -- ----------------------------------------------------------------------------
 create or replace function public.edit_event(p_event uuid, p_text text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -97,27 +97,27 @@ declare
 begin
     select * into e from case_events where id = p_event for update;
     if not found or not can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) then
-        raise exception 'Inlägget finns inte';
+        raise exception 'event_not_found';
     end if;
     if e.actor_id is distinct from (select auth.uid()) then
-        raise exception 'Bara den som skrev inlägget kan redigera det';
+        raise exception 'event_edit_forbidden';
     end if;
     if e.event_type not in ('message', 'email_in') or e.deleted_at is not null then
-        raise exception 'Inlägget kan inte redigeras';
+        raise exception 'event_not_editable';
     end if;
     if v_text = '' then
-        raise exception 'Inlägget får inte vara tomt';
+        raise exception 'event_empty';
     end if;
     if v_text = coalesce(e.content_text, '') then
         return;
     end if;
     perform save_revision(e, 'edit');
-    -- Direkt UPDATE: triggers på insert körs inte, så inkorgen lyfts inte.
+    -- Direct UPDATE: insert triggers do not run, so the inbox is not lifted.
     update case_events set content_text = v_text, content_json = null, edited_at = now() where id = p_event;
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Ta bort (författaren, eller administratören). Texten sparas i historiken.
+-- Delete (the author, or an admin). The text is kept in the history.
 -- ----------------------------------------------------------------------------
 create or replace function public.delete_event(p_event uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -126,13 +126,13 @@ declare
 begin
     select * into e from case_events where id = p_event for update;
     if not found or not can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) then
-        raise exception 'Inlägget finns inte';
+        raise exception 'event_not_found';
     end if;
     if e.actor_id is distinct from (select auth.uid()) and not event_case_admin(p_event) then
-        raise exception 'Bara den som skrev inlägget eller en administratör kan ta bort det';
+        raise exception 'event_delete_forbidden';
     end if;
     if e.event_type not in ('message', 'email_in') then
-        raise exception 'Inlägget kan inte tas bort';
+        raise exception 'event_not_deletable';
     end if;
     if e.deleted_at is not null then
         return;
@@ -144,8 +144,8 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Radera permanent (bara administratör): t.ex. personnummer av misstag.
--- Tar bort texten ur inlägget, historiken och kopior i underärenden; loggas.
+-- Purge (admin only): e.g. a personal identity number shared by mistake.
+-- Removes the text from the post, the history and copies in subcases; logged.
 -- ----------------------------------------------------------------------------
 create or replace function public.purge_event(p_event uuid, p_reason text default null)
 returns void language plpgsql security definer set search_path = public as $$
@@ -155,7 +155,7 @@ declare
 begin
     select * into e from case_events where id = p_event for update;
     if not found or not can_see_event(e.case_id, e.actor_id, e.visible_to_user_ids) or not event_case_admin(p_event) then
-        raise exception 'Bara en administratör kan radera permanent';
+        raise exception 'purge_forbidden';
     end if;
     select owner_org_id into v_org from cases where id = e.case_id;
 
@@ -164,7 +164,7 @@ begin
     set content_text = null, content_json = null,
         deleted_at = coalesce(deleted_at, now()), deleted_by = coalesce(deleted_by, (select auth.uid()))
     where id = p_event;
-    -- Kopior: ursprungstexten i underärenden som skapats från ämnet.
+    -- Copies: the origin text in subcases created from the topic.
     update case_events
     set content_text = null, content_json = null, deleted_at = coalesce(deleted_at, now()),
         deleted_by = coalesce(deleted_by, (select auth.uid()))
@@ -176,7 +176,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Behörighet
+-- Permissions
 -- ----------------------------------------------------------------------------
 alter table public.case_event_revisions enable row level security;
 alter table public.audit_log            enable row level security;

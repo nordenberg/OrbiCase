@@ -3,9 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import {
-  buildCaseTree, CASE_STATUSES, normalizeCaseTitle, statusLabel, type CaseStatus, type TreeNode,
+  buildCaseTree, CASE_STATUSES, normalizeCaseTitle, statusKey, type CaseStatus, type TreeNode,
 } from "@orbicase/shared";
+import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateCase, useUpdateInboxItem,
 } from "@/lib/queries";
@@ -13,11 +15,14 @@ import { People, Thread } from "./thread";
 
 export function CaseView() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
   const query = useCase(id);
   const c = query.data;
   const markRead = useUpdateInboxItem().mutate;
 
-  // Att öppna ärendet markerar min inkorgsrad som läst.
+  // Opening the case marks my inbox row as read.
   useEffect(() => {
     if (c) markRead({ case_id: c.id, is_unread: false });
   }, [c, markRead]);
@@ -26,34 +31,34 @@ export function CaseView() {
     <main className="mx-auto max-w-6xl px-4 py-6">
       <Breadcrumb id={id} />
 
-      {query.isPending && <p className="mt-6 text-sm text-zinc-500">Hämtar…</p>}
-      {query.isError && <p className="mt-6 text-sm text-red-600">Kunde inte hämta ärendet: {query.error.message}</p>}
+      {query.isPending && <p className="mt-6 text-sm text-zinc-500">{t("common.loading")}</p>}
+      {query.isError && <p className="mt-6 text-sm text-red-600">{t("case.loadFailed", { detail: errorText(query.error) })}</p>}
       {query.isSuccess && !c && (
-        <p className="mt-6 text-sm text-zinc-500">Ärendet finns inte, eller så har du inte åtkomst till det.</p>
+        <p className="mt-6 text-sm text-zinc-500">{t("case.notFound")}</p>
       )}
 
       {c && (
-        // Vänster ~70 %: rubrik och tråd. Höger ~30 %: status, deltagare, underärenden (3.B).
+        // Left ~70 %: title and thread. Right ~30 %: status, participants, subcases (3.B).
         <div className="mt-3 grid gap-4 lg:grid-cols-[7fr_3fr]">
           <article className="rounded-lg border border-zinc-200 bg-white p-6">
             <h1 className="text-2xl font-semibold">{c.title}</h1>
             <p className="mt-2 text-xs text-zinc-400">
-              {c.kind === "project" ? "Projekt · " : ""}
-              Skapat {new Date(c.created_at).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" })}
+              {c.kind === "project" ? `${t("common.project")} · ` : ""}
+              {t("case.created", { date: format.dateTimeLong(c.created_at) })}
             </p>
             <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
           </article>
 
           <aside className="space-y-6 rounded-lg border border-zinc-200 bg-white p-5">
             <section>
-              <h2 className="mb-2 text-sm font-semibold text-zinc-700">Status</h2>
+              <h2 className="mb-2 text-sm font-semibold text-zinc-700">{t("case.status")}</h2>
               <StatusPicker id={c.id} status={c.status as CaseStatus} kind={c.kind} />
             </section>
             <People caseId={c.id} />
             {c.depth < 5 ? (
               <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
             ) : (
-              <p className="text-sm text-zinc-500">Max 6 nivåer – det går inte att skapa underärenden här.</p>
+              <p className="text-sm text-zinc-500">{t("case.maxDepth")}</p>
             )}
           </aside>
         </div>
@@ -63,17 +68,18 @@ export function CaseView() {
 }
 
 function Breadcrumb({ id }: { id: string }) {
+  const { t } = useTranslation();
   const crumbs = useBreadcrumb(id).data ?? [];
   return (
     <nav className="flex flex-wrap items-center gap-1 text-sm text-zinc-500">
-      <Link href="/inbox" className="hover:text-zinc-900">Inkorg</Link>
+      <Link href="/inbox" className="hover:text-zinc-900">{t("inbox.tabInbox")}</Link>
       {crumbs.map((b) => (
         <span key={b.id} className="flex items-center gap-1">
           <span>›</span>
           {b.has_access ? (
             <Link href={`/cases/${b.id}`} className="hover:text-zinc-900">{b.title}</Link>
           ) : (
-            <span title="Du har inte åtkomst till det här ärendet">{b.title}</span>
+            <span title={t("case.noAccess")}>{b.title}</span>
           )}
         </span>
       ))}
@@ -82,6 +88,8 @@ function Breadcrumb({ id }: { id: string }) {
 }
 
 function StatusPicker({ id, status, kind }: { id: string; status: CaseStatus; kind: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const update = useUpdateCase(id);
   return (
     <div>
@@ -89,13 +97,13 @@ function StatusPicker({ id, status, kind }: { id: string; status: CaseStatus; ki
         value={status}
         onChange={(e) => update.mutate({ status: e.target.value as CaseStatus })}
         className="rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs"
-        aria-label="Status"
+        aria-label={t("case.status")}
       >
         {CASE_STATUSES.map((s) => (
-          <option key={s} value={s}>{statusLabel(s, kind)}</option>
+          <option key={s} value={s}>{t(statusKey(s, kind))}</option>
         ))}
       </select>
-      {update.isError && <p className="mt-1 text-xs text-red-600">{update.error.message}</p>}
+      {update.isError && <p className="mt-1 text-xs text-red-600">{errorText(update.error)}</p>}
     </div>
   );
 }
@@ -104,8 +112,10 @@ type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
 
 const isDone = (status: string) => status === "resolved" || status === "closed";
 
-/** Alla underärenden i alla nivåer som jag har åtkomst till, oavsett roll (3.A, beslut 2026-12-21). */
+/** All subcases on all levels that I have access to, whatever my role (3.A, decision 2026-12-21). */
 function Subcases({ parentId, parentAncestors }: { parentId: string; parentAncestors: string[] }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const subs = useSubcases(parentId);
   const create = useCreateSubcase(parentId, parentId, parentAncestors);
   const [title, setTitle] = useState("");
@@ -124,7 +134,10 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-zinc-700">
-        Underärenden {rows.length > 0 && <span className="font-normal text-zinc-500">· {done}/{rows.length} klara</span>}
+        {t("case.subcases")}{" "}
+        {rows.length > 0 && (
+          <span className="font-normal text-zinc-500">· {t("case.subcasesDone", { done, total: rows.length })}</span>
+        )}
       </h2>
 
       {tree.length > 0 && (
@@ -137,17 +150,18 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Nytt underärende – skriv en rubrik och tryck Enter"
+          placeholder={t("case.newSubcase")}
           maxLength={500}
           className="w-full rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm outline-none focus:border-solid focus:border-zinc-900"
         />
       </form>
-      {create.isError && <p className="mt-1 text-sm text-red-600">Kunde inte skapa: {create.error.message}</p>}
+      {create.isError && <p className="mt-1 text-sm text-red-600">{t("case.createFailed", { detail: errorText(create.error) })}</p>}
     </section>
   );
 }
 
 function SubcaseNode({ node, level }: { node: TreeNode<Sub>; level: number }) {
+  const { t } = useTranslation();
   const r = node.item;
   return (
     <li>
@@ -163,8 +177,8 @@ function SubcaseNode({ node, level }: { node: TreeNode<Sub>; level: number }) {
             {node.children.filter((c) => isDone(c.item.status)).length}/{node.children.length}
           </span>
         )}
-        {r.kind === "project" && <span className="text-xs text-zinc-500">Projekt</span>}
-        <span className="text-xs text-zinc-500">{statusLabel(r.status, r.kind)}</span>
+        {r.kind === "project" && <span className="text-xs text-zinc-500">{t("common.project")}</span>}
+        <span className="text-xs text-zinc-500">{t(statusKey(r.status, r.kind))}</span>
       </Link>
       {node.children.length > 0 && (
         <ul>{node.children.map((c) => <SubcaseNode key={c.item.id} node={c} level={level + 1} />)}</ul>

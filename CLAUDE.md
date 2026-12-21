@@ -54,7 +54,8 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - **Inloggning:** Magic Link + OAuth (Microsoft/Entra ID, Apple, Google) från start. **Passkeys** (WebAuthn) läggs till när Supabase Auths stöd är kontrollerat och stabilt – se att göra-listan.
 - **Kö:** **pg-boss** (Node, Postgres `SKIP LOCKED`, i bruk sedan 2016) i samma databas – ingen ny infrastruktur. Inte pgmq/Supabase Queues (för ungt).
 - **Realtid:** Supabase Realtime Broadcast ligger bakom ett eget litet gränssnitt i `packages/shared`, så att det kan bytas mot egen WebSocket/SSE utan att appen påverkas (funktionen är relativt ny hos Supabase).
-- **Sök:** Postgres fulltext (svensk konfiguration) + `pg_trgm`. Separat sökmotor först om det behövs.
+- **Sök:** Postgres fulltext + `pg_trgm`. Flera språk i samma databas: fulltextkonfiguration per språk eller `simple` + `pg_trgm` – avgörs när sök byggs. Separat sökmotor först om det behövs.
+- **Språk (i18n):** i18next (+ react-i18next i webben). Texterna ligger i `packages/shared/src/i18n` (svenska = källspråk, engelska), delade av webb, app och worker (e-post). Användarens val i `user_preferences.locale`, annars webbläsarens språk.
 - **E-post:** Postmark (in- och utgående). SPF/DKIM/DMARC kontrolleras i egen kod.
 - **Integrationer:** GitHub App (REST + webhooks), Stripe Billing (graduated pricing).
 - **Test & drift:** pgTAP (varje RLS-policy), Vitest (delad logik, worker), Playwright (huvudflöden), Sentry från första piloten.
@@ -79,4 +80,6 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - Triggers bara för konsistens i samma transaktion + köa jobb. Fan-out hör hemma i `apps/worker`.
 - Realtid: Broadcast på privata kanaler, aldrig `postgres_changes` för användardata.
 - Ingen affärslogik som bara finns i klienten.
-- Svenska i UI, engelska i kod och databas.
+- **Engelska** i kod, databas, kommentarer, tester och commit-meddelanden. Specen (`docs/spec`) och CLAUDE.md skrivs på svenska tills vidare.
+- **Ingen text som användaren ser skrivs i koden.** Alla texter ligger i språkfilerna i `packages/shared/src/i18n` (svenska är källan; engelska måste ha samma nycklar, annars går bygget inte igenom). Datum och tal via `useFormat()`, fel via `useErrorText()`.
+- **Databasen skickar felkoder, aldrig meningar** (`raise exception 'event_not_found'`); appen översätter dem (`errors.*`). Databasen sparar aldrig översatt text – systemhändelser sparas som typ + data och blir text i appen.

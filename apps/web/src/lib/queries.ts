@@ -8,7 +8,7 @@ export type InboxTab = "inbox" | "done";
 export const inboxKey = (view: InboxTab) => ["inbox", view] as const;
 export const caseKey = (id: string) => ["case", id] as const;
 
-/** Inkorgen: läser bara user_inbox_items (JOIN-fritt, avsnitt 3.A). "done" = det jag tryckt E på. */
+/** The inbox: reads only user_inbox_items (JOIN-free, section 3.A). "done" = what I pressed E on. */
 export function useInbox(view: InboxTab = "inbox") {
   return useQuery({
     queryKey: inboxKey(view),
@@ -25,12 +25,12 @@ export function useInbox(view: InboxTab = "inbox") {
   });
 }
 
-/** Rubrik + Enter → nytt ärende. Raden syns direkt (optimistiskt) och ersätts när databasen svarat. */
+/** Title + Enter → new case. The row shows at once (optimistic) and is replaced when the database answers. */
 export function useCreateCase() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, title }: { id: string; title: string }) => {
-      // Inget INSERT … RETURNING: klienten väljer id och läser sedan (se policyn på cases).
+      // No INSERT … RETURNING: the client picks the id and reads afterwards (see the policy on cases).
       const { error } = await getSupabase().from("cases").insert({ id, title });
       if (error) throw error;
     },
@@ -56,11 +56,11 @@ export function useCreateCase() {
   });
 }
 
-/** Ändra min status för en rad (E = klar, läst/oläst). Gäller bara mig. */
+/** Change my state for a row (E = done, read/unread). Affects only me. */
 export function useUpdateInboxItem() {
   const qc = useQueryClient();
   return useMutation({
-    // case_origin kan utelämnas för ärenden i det här systemet (case_id är ett uuid).
+    // case_origin may be omitted for cases in this system (case_id is a uuid).
     mutationFn: async (v: { case_origin?: string; case_id: string; inbox_state?: "inbox" | "done"; is_unread?: boolean }) => {
       const { case_origin, case_id, ...patch } = v;
       let q = getSupabase().from("user_inbox_items").update(patch).eq("case_id", case_id);
@@ -107,7 +107,7 @@ export function useCase(id: string) {
 
 export const subcasesKey = (id: string) => ["subcases", id] as const;
 
-/** Hela underträdet jag har åtkomst till (alla nivåer, även ärvd åtkomst), i den ordning ärendena skapades. */
+/** The whole subtree I have access to (all levels, inherited access too), in creation order. */
 export function useSubcases(parentId: string) {
   return useQuery({
     queryKey: subcasesKey(parentId),
@@ -124,7 +124,7 @@ export function useSubcases(parentId: string) {
   });
 }
 
-/** Sökväg ovanför ärendet. Ärenden utan åtkomst visas bara med rubrik. */
+/** The path above the case. Cases without access are shown by title only. */
 export function useBreadcrumb(id: string) {
   return useQuery({
     queryKey: ["breadcrumb", id],
@@ -136,7 +136,7 @@ export function useBreadcrumb(id: string) {
   });
 }
 
-/** Underärende: rubrik + Enter. Syns direkt i listan. rootId = ärendet vars träd visas. */
+/** Subcase: title + Enter. Shows at once in the list. rootId = the case whose tree is shown. */
 export function useCreateSubcase(rootId: string, parentId: string, parentAncestors: string[]) {
   const qc = useQueryClient();
   type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
@@ -165,7 +165,7 @@ export function useCreateSubcase(rootId: string, parentId: string, parentAncesto
   });
 }
 
-/** Ändra fält på ärendet (t.ex. status). */
+/** Change fields on the case (e.g. status). */
 export function useUpdateCase(id: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -182,7 +182,7 @@ export function useUpdateCase(id: string) {
   });
 }
 
-/** Den inloggade användarens id (från sessionen i webbläsaren). */
+/** The signed-in user's id (from the session in the browser). */
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
@@ -196,7 +196,7 @@ export function useMe() {
 
 export const eventsKey = (caseId: string) => ["events", caseId] as const;
 
-/** Tråden: händelser jag får se (RLS döljer privata inlägg till andra). */
+/** The thread: events I may see (RLS hides private posts to others). */
 export function useEvents(caseId: string) {
   return useQuery({
     queryKey: eventsKey(caseId),
@@ -213,7 +213,7 @@ export function useEvents(caseId: string) {
   });
 }
 
-/** Personerna i ärendet med namn. Raderat konto → is_erased (visas som "Raderad användare"). */
+/** The people in the case with names. A deleted account → is_erased (shown as "deleted user"). */
 export function usePeople(caseId: string) {
   return useQuery({
     queryKey: ["people", caseId],
@@ -225,7 +225,7 @@ export function usePeople(caseId: string) {
   });
 }
 
-/** Skicka ett inlägg. Syns direkt i tråden (optimistiskt). */
+/** Send a post. Shows at once in the thread (optimistic). */
 export function usePostMessage(caseId: string, myId: string | null | undefined) {
   const qc = useQueryClient();
   type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
@@ -261,7 +261,7 @@ export function usePostMessage(caseId: string, myId: string | null | undefined) 
 
 export const topicsKey = (caseId: string) => ["topics", caseId] as const;
 
-/** Ämnenas sammanställning: antal svar, senaste aktivitet, löst, omgjort till underärende. */
+/** The topics' summary: reply count, latest activity, resolved, converted to subcase. */
 export function useTopics(caseId: string) {
   return useQuery({
     queryKey: topicsKey(caseId),
@@ -289,7 +289,7 @@ function useTopicAction<V>(caseId: string, fn: (v: V) => Promise<unknown>) {
   });
 }
 
-/** Markera ett ämne som löst eller öppna det igen. */
+/** Mark a topic as resolved or reopen it. */
 export function useResolveTopic(caseId: string) {
   return useTopicAction(caseId, async (v: { topicId: string; resolved: boolean }) => {
     const { error } = await getSupabase().rpc("set_topic_resolved", { p_topic: v.topicId, p_resolved: v.resolved });
@@ -297,7 +297,7 @@ export function useResolveTopic(caseId: string) {
   });
 }
 
-/** Gör ett ämne till underärende. Returnerar det nya ärendets id. */
+/** Turn a topic into a subcase. Returns the new case's id. */
 export function useConvertTopic(caseId: string) {
   return useTopicAction(caseId, async (v: { topicId: string; title: string }) => {
     const { data, error } = await getSupabase().rpc("topic_to_subcase", { p_topic: v.topicId, p_title: v.title });
@@ -306,7 +306,7 @@ export function useConvertTopic(caseId: string) {
   });
 }
 
-/** Är jag administratör i organisationen (för ta bort andras inlägg, historik och radera permanent)? */
+/** Am I an admin of the organization (to delete others' posts, see history and purge)? */
 export function useIsOrgAdmin(orgId: string | undefined) {
   return useQuery({
     queryKey: ["isOrgAdmin", orgId],
@@ -320,7 +320,7 @@ export function useIsOrgAdmin(orgId: string | undefined) {
   });
 }
 
-/** Tidigare versioner av ett inlägg som jag får se (RLS: författare, administratör, eller ändrat efter 15 min). */
+/** Earlier versions of a post that I may see (RLS: author, admin, or changed after 15 min). */
 export function useRevisions(eventId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["revisions", eventId],
@@ -370,10 +370,10 @@ export function usePurgeEvent(caseId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Anmäl inlägg (3.B). Administratören ser bara anmälda inlägg, aldrig ärendet.
+// Report a post (3.B). The admin sees reported posts only, never the case.
 // ---------------------------------------------------------------------------
 
-/** Inlägg i ärendet som jag har en öppen anmälan på. */
+/** Posts in the case that I have an open report on. */
 export function useMyReports(caseId: string, me: string | null | undefined) {
   return useQuery({
     queryKey: ["myReports", caseId],
@@ -405,7 +405,7 @@ export function useReportEvent(caseId: string) {
   });
 }
 
-/** Antal anmälda inlägg som väntar på mig som administratör (0 om jag inte är administratör). */
+/** Number of reported posts waiting for me as an admin (0 if I am not an admin). */
 export function useOpenReportCount() {
   return useQuery({
     queryKey: ["reports", "count"],
@@ -421,11 +421,11 @@ export function useOpenReportCount() {
 export type OpenReport = {
   event_id: string;
   org_name: string;
-  author_name: string;
+  author_name: string | null;
   content_text: string | null;
   written_at: string;
   edited_at: string | null;
-  reports: { reason: string; at: string; by: string }[];
+  reports: { reason: string; at: string; by: string | null }[];
   first_reported_at: string;
 };
 
@@ -440,7 +440,7 @@ export function useOpenReports() {
   });
 }
 
-/** Administratören hanterar en anmälan: ta bort inlägget, radera permanent eller avvisa. */
+/** The admin handles a report: delete the post, purge it or dismiss. */
 export function useHandleReport() {
   const qc = useQueryClient();
   return useMutation({
@@ -458,5 +458,38 @@ export function useHandleReport() {
       qc.invalidateQueries({ queryKey: ["reports"] });
       qc.invalidateQueries({ queryKey: ["events"] });
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// UI language (decision 2026-12-21): stored on the user, NULL = browser language.
+// ---------------------------------------------------------------------------
+
+export function useSavedLocale(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["locale", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("user_preferences")
+        .select("locale")
+        .eq("user_id", me!)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.locale ?? null;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useSaveLocale(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (locale: string) => {
+      if (!me) return;
+      const { error } = await getSupabase().from("user_preferences").update({ locale }).eq("user_id", me);
+      if (error) throw error;
+    },
+    onSuccess: (_d, locale) => qc.setQueryData(["locale", me], locale),
   });
 }

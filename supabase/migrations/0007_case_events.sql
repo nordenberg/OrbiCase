@@ -1,44 +1,40 @@
 -- ============================================================================
--- 0007_case_events.sql – tråden i ett ärende (händelser)
--- Spec: docs/spec/3-funktioner.md avsnitt B och D (privata inlägg),
---       docs/spec/5-avvikelser-och-oppna-fragor.md (radering kontra arkiv)
+-- 0007_case_events.sql – the thread of a case (events)
+-- Spec: docs/spec/3-funktioner.md sections B and D (private posts),
+--       docs/spec/5-avvikelser-och-oppna-fragor.md (erasure vs archive)
 --
--- Beslut 2026-12-21, radering kontra arkiv: INNEHÅLLET SPARAS, PERSONEN
--- ANONYMISERAS. Därför:
---   * en händelse bär bara actor_id (pseudonymt id), aldrig namn;
---     namnet hämtas från kontot vid visning (case_people) och försvinner
---     när kontot raderas → "Raderad användare",
---   * actor_email finns bara för avsändare utan konto (e-postbryggan) och
---     töms av erase_user(),
---   * händelser är oföränderliga för klienten; bara server-funktionen
---     erase_user() får tömma personuppgifter.
---
--- Lyft i inkorgen görs nu av trigger i samma transaktion.
--- TODO (worker, avsnitt 2 princip 2): andras rader lyfts av apps/worker;
--- skribentens egen rad stannar synkront.
+-- Decision 2026-12-21, erasure vs archive: THE CONTENT IS KEPT, THE PERSON IS
+-- ANONYMIZED. Therefore:
+--   * an event carries only actor_id (a pseudonymous id), never a name;
+--     the name is looked up from the account when shown (case_people) and
+--     disappears when the account is deleted → "deleted user",
+--   * actor_email exists only for senders without an account (email bridge)
+--     and is cleared by erase_user(),
+--   * events are immutable for the client; only the server function
+--     erase_user() may clear personal data (edits: see 0010).
 -- ============================================================================
 
 create table public.case_events (
     id                   uuid primary key default gen_random_uuid(),
     case_id              uuid not null references public.cases(id) on delete cascade,
-    actor_id             uuid default auth.uid(),       -- NULL = systemet eller avsändare utan konto
-    actor_email          text check (actor_email = lower(actor_email)),  -- bara avsändare utan konto
+    actor_id             uuid default auth.uid(),       -- NULL = the system or a sender without an account
+    actor_email          text check (actor_email = lower(actor_email)),  -- only senders without an account
     event_type           text not null default 'message'
         check (event_type in ('message', 'status_change', 'email_in', 'file_added', 'github_event')),
-    visible_to_user_ids  uuid[],                        -- NULL = alla med åtkomst; annars författaren + listade
-    content_json         jsonb,                         -- Tiptap-dokument (när editorn finns)
-    content_text         text check (length(content_text) <= 100000),  -- ren text: sök och förhandsvisning
+    visible_to_user_ids  uuid[],                        -- NULL = everyone with access; otherwise the author + listed
+    content_json         jsonb,                         -- Tiptap document (once the editor exists)
+    content_text         text check (length(content_text) <= 100000),  -- plain text: search and preview
     external_event_id    text unique,                   -- idempotens (Message-ID, GitHub delivery)
     metadata             jsonb not null default '{}'::jsonb,
     created_at           timestamptz not null default now(),
-    -- Ett meddelande får inte vara tomt.
+    -- A message must not be empty.
     check (event_type <> 'message' or length(btrim(coalesce(content_text, ''))) > 0 or content_json is not null)
 );
 create index idx_case_events_case_created on public.case_events (case_id, created_at);
 create index idx_case_events_actor on public.case_events (actor_id) where actor_id is not null;
 create index idx_case_events_visibility on public.case_events using gin (visible_to_user_ids);
 
--- Har alla angivna användare åtkomst till ärendet? (mottagare av privata inlägg)
+-- Do all given users have access to the case? (recipients of private posts)
 create or replace function public.all_have_case_access(target_case_id uuid, ids uuid[])
 returns boolean language sql stable security definer set search_path = public as $$
     select coalesce(bool_and(exists (
@@ -48,15 +44,15 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- ----------------------------------------------------------------------------
--- Ny händelse → ärendet och inkorgarna (tyst för skribenten, lyft för övriga)
+-- New event → the case and the inboxes (silent for the writer, lifted for others)
 -- ----------------------------------------------------------------------------
 create or replace function public.case_events_after_insert()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
     v_preview text := left(regexp_replace(coalesce(new.content_text, ''), '\s+', ' ', 'g'), 140);
 begin
-    -- Lyft (3.A): bara direkt inblandades rader för just det här ärendet,
-    -- och bara de som får se händelsen. Ingenting lyfts uppåt i trädet.
+    -- Lift (3.A): only the rows of the directly involved for this very case,
+    -- and only those who may see the event. Nothing is lifted up the tree.
     update user_inbox_items u
     set inbox_state = 'inbox',
         is_unread = true,
@@ -68,7 +64,7 @@ begin
       and u.user_id is distinct from new.actor_id
       and (new.visible_to_user_ids is null or u.user_id = any (new.visible_to_user_ids));
 
-    -- Skribentens egen rad: aktuell men inte oläst.
+    -- The writer's own row: current but not unread.
     if new.actor_id is not null then
         update user_inbox_items
         set last_message_preview = case when new.event_type = 'message' then v_preview else last_message_preview end,
@@ -81,7 +77,7 @@ end $$;
 create trigger trg_case_events_after_insert after insert on public.case_events
     for each row execute function public.case_events_after_insert();
 
--- Statusändring → händelse i tråden (och därmed lyft).
+-- Status change → an event in the thread (and thereby a lift).
 create or replace function public.cases_status_event()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -96,9 +92,9 @@ create trigger trg_cases_status_event after update of status on public.cases
     execute function public.cases_status_event();
 
 -- ----------------------------------------------------------------------------
--- Namn på personerna i ett ärende (deltagare och alla som skrivit).
--- Namnet hämtas från kontot – raderat konto ger NULL ("Raderad användare").
--- TODO (flera regioner): namn för konton i andra regioner hämtas från hemregionen.
+-- Names of the people in a case (participants and everyone who has written).
+-- The name comes from the account – a deleted account gives NULL ("deleted user").
+-- TODO (multiple regions): names for accounts in other regions come from the home region.
 -- ----------------------------------------------------------------------------
 create or replace function public.case_people(p_case_id uuid)
 returns table (user_id uuid, display_name text, role text, is_erased boolean)
@@ -122,10 +118,10 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ----------------------------------------------------------------------------
--- Radering av en användare (server-kod, service role): innehållet sparas,
--- personen anonymiseras. Kontot i auth.users raderas av anroparen efteråt
--- (auth.admin.deleteUser); då försvinner även namn och identiteter (cascade).
--- TODO (flera regioner): hemregionen skickar user_erase till alla regioner (avsnitt 6).
+-- Erasing a user (server code, service role): the content is kept,
+-- the person is anonymized. The account in auth.users is deleted by the caller afterwards
+-- (auth.admin.deleteUser); names and identities then disappear too (cascade).
+-- TODO (multiple regions): the home region sends user_erase to all regions (section 6).
 -- ----------------------------------------------------------------------------
 create or replace function public.erase_user(p_user uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -139,7 +135,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Behörighet
+-- Permissions
 -- ----------------------------------------------------------------------------
 alter table public.case_events enable row level security;
 
@@ -152,7 +148,7 @@ create policy "Access views permitted events" on public.case_events
         )
     );
 
--- Klienten skriver bara egna meddelanden; privata bara till personer med åtkomst.
+-- The client writes only its own messages; private ones only to people with access.
 create policy "Access posts messages" on public.case_events
     for insert to authenticated with check (
         public.has_case_access(case_id)
@@ -163,8 +159,8 @@ create policy "Access posts messages" on public.case_events
         and (visible_to_user_ids is null or public.all_have_case_access(case_id, visible_to_user_ids))
     );
 
--- Oföränderliga: ingen UPDATE/DELETE för klienten. actor_id och event_type
--- får sina standardvärden (inloggad användare, 'message').
+-- Immutable: no UPDATE/DELETE for the client. actor_id and event_type
+-- get their defaults (signed-in user, 'message').
 grant select on public.case_events to authenticated;
 grant insert (id, case_id, content_json, content_text, visible_to_user_ids) on public.case_events to authenticated;
 

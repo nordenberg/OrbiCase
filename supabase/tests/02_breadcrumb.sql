@@ -1,4 +1,4 @@
--- Sökvägen (case_breadcrumb): rubriker ovanför, utan innehåll där åtkomst saknas.
+-- The breadcrumb (case_breadcrumb): titles above, without content where access is missing.
 
 select plan(4);
 
@@ -15,7 +15,7 @@ values
   ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'larare@skola.se', now()),
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'elev@skola.se',   now());
 
--- Läraren: Klass 7B (owners) › Läxa 1 (owners) › Elevens inlämning (eleven är deltagare)
+-- The teacher: Klass 7B (owners) › Läxa 1 (owners) › Elevens inlämning (the student is a participant)
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 insert into cases (id, title, access_mode) values ('00000000-0000-0000-0000-000000000c01', 'Klass 7B', 'owners');
 insert into cases (id, parent_case_id, title, access_mode)
@@ -26,15 +26,15 @@ insert into case_participants (case_id, user_id, role)
     values ('00000000-0000-0000-0000-000000000c03', '00000000-0000-0000-0000-0000000000b1', 'participant');
 
 select is((select array_agg(title order by title) from case_breadcrumb('00000000-0000-0000-0000-000000000c03')),
-          array['Klass 7B', 'Läxa 1'], 'Ägaren ser hela sökvägen');
+          array['Klass 7B', 'Läxa 1'], 'The owner sees the whole path');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 select is((select count(*)::int from case_breadcrumb('00000000-0000-0000-0000-000000000c03')), 2,
-          'Eleven ser rubrikerna ovanför sitt ärende');
+          'The student sees the titles above their case');
 select ok((select bool_and(not has_access) from case_breadcrumb('00000000-0000-0000-0000-000000000c03')),
-          '… men utan åtkomst till dem');
+          '… but without access to them');
 select is((select count(*)::int from case_breadcrumb('00000000-0000-0000-0000-000000000c02')), 0,
-          'Ingen sökväg till ett ärende man inte har åtkomst till');
+          'No path to a case one has no access to');
 select pg_temp.logout();
 
 select * from finish();

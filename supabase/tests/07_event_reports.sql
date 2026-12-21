@@ -1,4 +1,4 @@
--- Anmäl inlägg (3.B, beslut 2026-12-21): administratören ser bara anmälda inlägg.
+-- Report a post (3.B, decision 2026-12-21): the admin sees reported posts only.
 
 select plan(21);
 
@@ -10,7 +10,7 @@ create function pg_temp.logout() returns void language sql as $$
     select set_config('role', 'postgres', true), set_config('request.jwt.claims', '', true);
 $$;
 
--- admin = administratör i Firma, INTE med i ärendet; kalle och lisa = deltagare
+-- admin = admin of Firma, NOT part of the case; kalle and lisa = participants
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
 values
   ('00000000-0000-0000-0000-0000000003a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@firma2.se', now(), '{"full_name":"Admin"}'),
@@ -32,58 +32,58 @@ insert into case_events (id, case_id, content_text) values
   ('00000000-0000-0000-0000-0000000ef002', '00000000-0000-0000-0000-0000000c0f01', 'Vanligt inlägg'),
   ('00000000-0000-0000-0000-0000000ef003', '00000000-0000-0000-0000-0000000c0f01', 'Personnummer 19800101-1234');
 
--- Utan anmälan når administratören ingenting
+-- Without a report the admin reaches nothing
 select pg_temp.login('00000000-0000-0000-0000-0000000003a1');
 select is((select count(*)::int from case_events where case_id = '00000000-0000-0000-0000-0000000c0f01'), 0,
-          'Administratören ser inte ärendets inlägg');
-select is(open_report_count(), 0, 'Inga anmälningar');
+          'The admin does not see the case''s posts');
+select is(open_report_count(), 0, 'No reports');
 select throws_ok($$ select delete_event('00000000-0000-0000-0000-0000000ef001') $$,
-    'P0001', 'Inlägget finns inte', 'Administratören kan inte ta bort utan anmälan');
+    'P0001', 'event_not_found', 'The admin cannot delete without a report');
 
--- Anmäl
+-- Report
 select pg_temp.login('00000000-0000-0000-0000-0000000003b1');
 select throws_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', 'test') $$,
-    'P0001', 'Ditt eget inlägg kan du ta bort själv', 'Man anmäler inte sitt eget inlägg');
+    'P0001', 'report_own_event', 'One does not report one''s own post');
 select pg_temp.login('00000000-0000-0000-0000-0000000003c1');
 select throws_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', '  ') $$,
-    'P0001', 'Skriv varför du anmäler inlägget', 'Orsak krävs');
-select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', 'Kränkande') $$, 'Deltagare anmäler');
-select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', 'Igen') $$, 'Dubbelanmälan ignoreras');
-select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef002', 'Fel tråd') $$, 'Anmäl ett till');
-select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef003', 'Personnummer') $$, 'Anmäl ett tredje');
-select is((select count(*)::int from event_reports), 3, 'Den som anmäler ser sina anmälningar');
+    'P0001', 'report_reason_required', 'A reason is required');
+select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', 'Kränkande') $$, 'A participant reports');
+select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef001', 'Igen') $$, 'A duplicate report is ignored');
+select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef002', 'Fel tråd') $$, 'Report another');
+select lives_ok($$ select report_event('00000000-0000-0000-0000-0000000ef003', 'Personnummer') $$, 'Report a third');
+select is((select count(*)::int from event_reports), 3, 'The reporter sees their reports');
 select pg_temp.login('00000000-0000-0000-0000-0000000003b1');
-select is((select count(*)::int from event_reports), 0, 'Andra deltagare ser inte vem som anmält');
+select is((select count(*)::int from event_reports), 0, 'Other participants do not see who reported');
 
--- Administratören ser bara de anmälda inläggen
+-- The admin sees only the reported posts
 select pg_temp.login('00000000-0000-0000-0000-0000000003a1');
-select is(open_report_count(), 3, 'Administratören ser tre anmälda inlägg');
+select is(open_report_count(), 3, 'The admin sees three reported posts');
 select is((select content_text from open_reports() where event_id = '00000000-0000-0000-0000-0000000ef001'),
-          'Olämpligt inlägg', 'Administratören ser texten i det anmälda inlägget');
+          'Olämpligt inlägg', 'The admin sees the text of the reported post');
 select is((select count(*)::int from case_events where case_id = '00000000-0000-0000-0000-0000000c0f01'), 0,
-          'Men fortfarande inte ärendet');
+          'But still not the case');
 
-select lives_ok($$ select delete_event('00000000-0000-0000-0000-0000000ef001') $$, 'Administratören tar bort det anmälda inlägget');
-select lives_ok($$ select dismiss_reports('00000000-0000-0000-0000-0000000ef002') $$, 'Administratören avvisar en anmälan');
-select lives_ok($$ select purge_event('00000000-0000-0000-0000-0000000ef003', 'Personnummer') $$, 'Administratören raderar permanent');
+select lives_ok($$ select delete_event('00000000-0000-0000-0000-0000000ef001') $$, 'The admin deletes the reported post');
+select lives_ok($$ select dismiss_reports('00000000-0000-0000-0000-0000000ef002') $$, 'The admin dismisses a report');
+select lives_ok($$ select purge_event('00000000-0000-0000-0000-0000000ef003', 'Personnummer') $$, 'The admin purges');
 select pg_temp.logout();
 
 select results_eq(
     $$ select status from event_reports order by event_id $$,
     $$ values ('removed'::text), ('dismissed'), ('purged') $$,
-    'Anmälningarna är hanterade');
+    'The reports are handled');
 select results_eq(
     $$ select action from audit_log where target_id in ('00000000-0000-0000-0000-0000000ef001',
        '00000000-0000-0000-0000-0000000ef002', '00000000-0000-0000-0000-0000000ef003') order by target_id $$,
     $$ values ('event_removed'::text), ('report_dismissed'), ('event_purged') $$,
-    'Allt administratören gjort är loggat');
+    'Everything the admin did is logged');
 select ok((select content_text = 'Vanligt inlägg' and deleted_at is null from case_events
-           where id = '00000000-0000-0000-0000-0000000ef002'), 'Avvisat inlägg står kvar');
+           where id = '00000000-0000-0000-0000-0000000ef002'), 'A dismissed post stays');
 
--- När anmälan är hanterad är administratören ute igen
+-- Once the report is handled the admin is out again
 select pg_temp.login('00000000-0000-0000-0000-0000000003a1');
 select throws_ok($$ select purge_event('00000000-0000-0000-0000-0000000ef001') $$,
-    'P0001', 'Bara en administratör kan radera permanent', 'Ingen åtkomst efter hanterad anmälan');
+    'P0001', 'purge_forbidden', 'No access after the report is handled');
 select pg_temp.logout();
 
 select * from finish();

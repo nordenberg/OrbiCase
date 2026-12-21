@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@orbicase/shared";
 
-/** Supabase-klient på servern (route handlers). Ny klient per anrop. */
+/** Supabase client on the server (route handlers). A new client per call. */
 export async function getServerSupabase() {
   const cookieStore = await cookies();
   return createServerClient<Database>(

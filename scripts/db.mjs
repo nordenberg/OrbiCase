@@ -1,7 +1,8 @@
-// Databasverktyg utan Docker: kör mot Supabase-projektet i SUPABASE_DB_URL (.env).
-//   pnpm db:push   – lägg in nya migrationer + sätt region_config
-//   pnpm db:test   – kör pgTAP-testerna i supabase/tests (varje fil i en transaktion som rullas tillbaka)
-//   pnpm db:types  – generera TypeScript-typer till packages/shared
+// Database tooling without Docker: runs against the Supabase project in SUPABASE_DB_URL (.env).
+//   pnpm db:check  – dry run: pending migrations + all tests, rolled back
+//   pnpm db:push   – apply new migrations + set region_config
+//   pnpm db:test   – run the pgTAP tests in supabase/tests (each file in a rolled-back transaction)
+//   pnpm db:types  – generate TypeScript types into packages/shared
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import pg from "pg";
 const DB_URL = process.env.SUPABASE_DB_URL;
 const REGION = process.env.REGION ?? "eu-north-1";
 if (!DB_URL) {
-  console.error("SUPABASE_DB_URL saknas i .env");
+  console.error("SUPABASE_DB_URL is missing in .env");
   process.exit(1);
 }
 
@@ -45,8 +46,8 @@ async function push() {
   return out;
 }
 
-// Kör alla testfiler. Varje fil körs i en savepoint (inuti en yttre transaktion)
-// som rullas tillbaka – inget blir kvar i databasen.
+// Run all test files. Each file runs in a savepoint (inside an outer transaction)
+// that is rolled back – nothing is left in the database.
 async function runTests(c) {
   const dir = join(root, "supabase", "tests");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -66,7 +67,7 @@ async function runTests(c) {
         }
       }
     } catch (e) {
-      lines.push(`not ok - FEL i ${f}: ${e.message}${e.where ? ` (${e.where})` : ""}`);
+      lines.push(`not ok - ERROR in ${f}: ${e.message}${e.where ? ` (${e.where})` : ""}`);
     } finally {
       await c.query("rollback to savepoint test_file");
     }
@@ -74,10 +75,10 @@ async function runTests(c) {
     const ok = lines.filter((l) => /^\s*ok /.test(l)).length;
     passed += ok;
     failed += bad.length;
-    console.log(`${bad.length ? "✗" : "✓"} ${f}  (${ok} ok${bad.length ? `, ${bad.length} fel` : ""})`);
+    console.log(`${bad.length ? "✗" : "✓"} ${f}  (${ok} ok${bad.length ? `, ${bad.length} failed` : ""})`);
     for (const l of lines.filter((l) => /not ok|^#/.test(l))) console.log("    " + l);
   }
-  console.log(`\n${passed} godkända, ${failed} fel`);
+  console.log(`\n${passed} passed, ${failed} failed`);
   return failed;
 }
 
@@ -89,8 +90,8 @@ async function test() {
   process.exit(failed ? 1 : 0);
 }
 
-// Provkör: lägg in migrationer som inte redan finns + kör testerna, allt i en
-// transaktion som rullas tillbaka. Används innan `push`.
+// Dry run: apply migrations not yet applied + run the tests, all in one
+// transaction that is rolled back. Used before `push`.
 async function check() {
   const failed = await withClient(async (c) => {
     const applied = new Set(
@@ -132,4 +133,4 @@ if (cmd === "push") await push();
 else if (cmd === "test") await test();
 else if (cmd === "check") await check();
 else if (cmd === "types") types();
-else { console.error("Okänt kommando:", cmd); process.exit(1); }
+else { console.error("Unknown command:", cmd); process.exit(1); }

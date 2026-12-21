@@ -1,19 +1,19 @@
 -- ============================================================================
--- 0001_core.sql – regioner, organisationer, användare
--- Spec: CLAUDE.md avsnitt 2, docs/spec/1-produkt.md, docs/spec/6-dataregioner.md
+-- 0001_core.sql – regions, organizations, users
+-- Spec: CLAUDE.md section 2, docs/spec/1-produkt.md, docs/spec/6-dataregioner.md
 --
--- Efter första körningen i ett nytt regionprojekt, EN gång:
+-- After the first run in a new region project, ONCE:
 --   insert into public.region_config (region) values ('eu-north-1');
--- (scripts/db.mjs gör det automatiskt utifrån REGION, standard eu-north-1)
+-- (scripts/db.mjs does this automatically from REGION, default eu-north-1)
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
--- 1. Regioner (referensdata – samma innehåll i alla regionprojekt)
+-- 1. Regions (reference data – same content in every region project)
 -- ----------------------------------------------------------------------------
 create table public.regions (
-    code        text primary key,                 -- t.ex. 'eu-north-1'
-    short_code  text not null unique,             -- t.ex. 'eu' (svarsadress, case_origin)
-    relay_url   text,                             -- används först med flera regioner i drift
+    code        text primary key,                 -- e.g. 'eu-north-1'
+    short_code  text not null unique,             -- e.g. 'eu' (reply address, case_origin)
+    relay_url   text,                             -- used once several regions are live
     is_active   boolean not null default false
 );
 
@@ -21,7 +21,7 @@ insert into public.regions (code, short_code, is_active) values
     ('eu-north-1', 'eu', true),
     ('us-east-1',  'us', false);
 
--- Vilken region är just den här databasen? En rad per projekt.
+-- Which region is this database? One row per project.
 create table public.region_config (
     id      boolean primary key default true check (id),
     region  text not null references public.regions(code)
@@ -34,14 +34,14 @@ declare
 begin
     select region into v from region_config;
     if v is null then
-        raise exception 'region_config saknar rad – kör insert into region_config för detta projekt';
+        raise exception 'region_config has no row – run insert into region_config for this project';
     end if;
     return v;
 end $$;
 
--- Systemets adress för ärenden här (case_origin, avsnitt 6).
--- Tills namn och domän är beslutade: regionens kortkod, t.ex. 'eu'.
--- Byts mot 'eu.<domän>' innan riktig data finns.
+-- The system address for cases here (case_origin, section 6).
+-- Until name and domain are decided: the region's short code, e.g. 'eu'.
+-- Replaced by 'eu.<domain>' before real data exists.
 create or replace function public.current_origin()
 returns text language sql stable security definer set search_path = public as $$
     select r.short_code from regions r where r.code = current_region();
@@ -53,7 +53,7 @@ returns text[] language sql stable security definer set search_path = public as 
 $$;
 
 -- ----------------------------------------------------------------------------
--- 2. Organisationer
+-- 2. Organizations
 -- ----------------------------------------------------------------------------
 create table public.organizations (
     id                   uuid primary key default gen_random_uuid(),
@@ -69,15 +69,15 @@ create table public.organizations (
     subscription_status  text default 'trialing',
     created_at           timestamptz not null default now()
 );
--- Default sätts separat: current_region() får inte utvärderas när tabellen skapas.
+-- Default set separately: current_region() must not be evaluated when the table is created.
 alter table public.organizations alter column data_region set default public.current_region();
 
--- En organisation lagras alltid i den region databasen ligger i.
+-- An organization is always stored in the region this database is in.
 create or replace function public.enforce_org_region()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
     if new.data_region <> current_region() then
-        raise exception 'Organisationen hör till % men databasen är %', new.data_region, current_region();
+        raise exception 'organization belongs to % but this database is %', new.data_region, current_region();
     end if;
     return new;
 end $$;
@@ -85,7 +85,7 @@ end $$;
 create trigger trg_enforce_org_region before insert or update of data_region on public.organizations
     for each row execute function public.enforce_org_region();
 
--- Ingen FK mot auth.users: medlemmar kan ha sitt konto i en annan region (avsnitt 6).
+-- No FK to auth.users: members may have their account in another region (section 6).
 create table public.organization_members (
     org_id   uuid references public.organizations(id) on delete cascade,
     user_id  uuid not null,
@@ -95,7 +95,7 @@ create table public.organization_members (
 create index idx_org_members_user on public.organization_members (user_id);
 
 -- ----------------------------------------------------------------------------
--- 3. Användarens hemdata (hemregionen)
+-- 3. The user's home data (home region)
 -- ----------------------------------------------------------------------------
 create table public.user_identities (
     id             uuid primary key default gen_random_uuid(),
@@ -108,7 +108,7 @@ create table public.user_identities (
     created_at     timestamptz not null default now(),
     unique (user_id, email)
 );
--- En adress kan bara ägas av en person – men först när den är verifierad.
+-- An address can be owned by one person only – but only once verified.
 create unique index uq_user_identities_verified_email on public.user_identities (email) where is_verified;
 create index idx_user_identities_user on public.user_identities (user_id);
 
@@ -120,7 +120,7 @@ create table public.user_preferences (
 );
 
 -- ----------------------------------------------------------------------------
--- 4. Hjälpfunktioner
+-- 4. Helpers
 -- ----------------------------------------------------------------------------
 create or replace function public.set_updated_at()
 returns trigger language plpgsql as $$
@@ -145,7 +145,7 @@ returns boolean language sql stable security definer set search_path = public as
     );
 $$;
 
--- Den inloggades personliga arbetsyta (skapas automatiskt vid registrering).
+-- The signed-in user's personal workspace (created automatically at sign-up).
 create or replace function public.my_personal_org_id()
 returns uuid language sql stable security definer set search_path = public as $$
     select o.id from organizations o
@@ -156,7 +156,7 @@ returns uuid language sql stable security definer set search_path = public as $$
 $$;
 
 -- ----------------------------------------------------------------------------
--- 5. Ny användare → personlig arbetsyta, preferenser, primär identitet
+-- 5. New user → personal workspace, preferences, primary identity
 -- ----------------------------------------------------------------------------
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -165,7 +165,7 @@ declare
     v_name text := coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1));
 begin
     insert into organizations (name, slug, org_type, plan_tier)
-    values (coalesce(v_name, 'Min arbetsyta'), 'u-' || replace(new.id::text, '-', ''), 'personal', 'free')
+    values (coalesce(v_name, 'Workspace'), 'u-' || replace(new.id::text, '-', ''), 'personal', 'free')
     returning id into v_org;
 
     insert into organization_members (org_id, user_id, role) values (v_org, new.id, 'owner');
@@ -173,7 +173,7 @@ begin
 
     if new.email is not null then
         insert into user_identities (user_id, email, label, identity_type, is_verified)
-        values (new.id, lower(new.email), 'Privat', 'personal', new.email_confirmed_at is not null)
+        values (new.id, lower(new.email), lower(new.email), 'personal', new.email_confirmed_at is not null)
         on conflict do nothing;
     end if;
     return new;
@@ -182,7 +182,7 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
     for each row execute function public.handle_new_user();
 
--- Verifiera primär identitet när Supabase bekräftar e-posten (inloggningslänk)
+-- Verify the primary identity when Supabase confirms the email (magic link)
 create or replace function public.handle_user_email_confirmed()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -196,12 +196,12 @@ create trigger on_auth_user_email_confirmed after update of email_confirmed_at o
     execute function public.handle_user_email_confirmed();
 
 -- ----------------------------------------------------------------------------
--- 6. Behörighet
--- "Grant API access to new tables automatically" är avslaget i projektet:
--- allt som klienten får nå ges uttryckligen här.
+-- 6. Permissions
+-- "Grant API access to new tables automatically" is off in the project:
+-- everything the client may reach is granted explicitly here.
 -- ----------------------------------------------------------------------------
 alter table public.regions              enable row level security;
-alter table public.region_config        enable row level security;  -- inga policies: bara server
+alter table public.region_config        enable row level security;  -- no policies: server only
 alter table public.organizations        enable row level security;
 alter table public.organization_members enable row level security;
 alter table public.user_identities      enable row level security;
@@ -245,7 +245,7 @@ grant update (label, identity_type, color_hex) on public.user_identities to auth
 grant select on public.user_preferences to authenticated;
 grant update (display_name, focus_factor) on public.user_preferences to authenticated;
 
--- Interna funktioner ska inte kunna anropas via API:et
+-- Internal functions must not be callable through the API
 revoke execute on function
     public.handle_new_user(),
     public.handle_user_email_confirmed(),

@@ -1,0 +1,67 @@
+"use client";
+
+// UI language in the browser (decision 2026-12-21). The texts live in
+// packages/shared/src/i18n; components only use keys via useTranslation().
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { I18nextProvider, useTranslation } from "react-i18next";
+import {
+  createI18n, DEFAULT_LOCALE, errorKey, INTL_LOCALE, isLocale, LOCALES, pickLocale, type Locale,
+} from "@orbicase/shared";
+
+const instances = Object.fromEntries(LOCALES.map((l) => [l, createI18n(l)])) as Record<Locale, ReturnType<typeof createI18n>>;
+
+// The chosen language is kept in the browser (instant on the next visit) and on the
+// user (user_preferences.locale, so it follows them to other devices – see LocaleSync).
+const KEY = "orbicase.locale";
+const listeners = new Set<() => void>();
+
+function readLocale(): Locale {
+  const saved = localStorage.getItem(KEY);
+  return isLocale(saved) ? saved : pickLocale(navigator.languages ?? [navigator.language]);
+}
+
+export function setLocale(locale: Locale) {
+  localStorage.setItem(KEY, locale);
+  listeners.forEach((l) => l());
+}
+
+/** The current UI language. The server render uses the default; the browser switches right after. */
+export function useLocale(): Locale {
+  return useSyncExternalStore(
+    (l) => { listeners.add(l); return () => listeners.delete(l); },
+    readLocale,
+    () => DEFAULT_LOCALE,
+  );
+}
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const locale = useLocale();
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+  return <I18nextProvider i18n={instances[locale]}>{children}</I18nextProvider>;
+}
+
+/** Dates, times and relative times in the user's language. */
+export function useFormat() {
+  const { t, i18n } = useTranslation();
+  const tag = INTL_LOCALE[isLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE];
+  return {
+    dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),
+    dateTimeLong: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "medium", timeStyle: "short" }),
+    relative: (iso: string) => {
+      const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (diff < 60) return t("time.justNow");
+      if (diff < 3600) return t("time.minutes", { count: Math.floor(diff / 60) });
+      if (diff < 86400) return t("time.hours", { count: Math.floor(diff / 3600) });
+      return new Date(iso).toLocaleDateString(tag, { day: "numeric", month: "short" });
+    },
+  };
+}
+
+/** An error (from the database or the network) as text in the user's language. */
+export function useErrorText() {
+  const { t } = useTranslation();
+  return (err: { message?: string; code?: string } | null | undefined) =>
+    t(`errors.${errorKey(err)}`, { detail: err?.message ?? "" });
+}

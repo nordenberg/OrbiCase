@@ -8,12 +8,13 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "OrbiCase",
-  description: "Ärenden i stället för e-posttrådar",
+  description: "Cases instead of email threads",
 };
 
+// lang is updated in the browser to the user's language (lib/i18n.tsx).
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="sv" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="sv" suppressHydrationWarning className={`${geistSans.variable} h-full antialiased`}>
       <body className="min-h-full bg-zinc-50 font-sans text-zinc-900">
         <Providers>{children}</Providers>
       </body>

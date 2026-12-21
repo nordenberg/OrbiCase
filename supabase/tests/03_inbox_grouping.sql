@@ -1,4 +1,4 @@
--- Inkorgen grupperas per huvudärende (3.A): raden bär huvudärende och sökväg.
+-- The inbox is grouped per root case (3.A): the row carries the root case and the path.
 
 select plan(7);
 
@@ -18,21 +18,21 @@ insert into cases (id, parent_case_id, title)
     values ('00000000-0000-0000-0000-000000000d03', '00000000-0000-0000-0000-000000000d02', 'Mjölk');
 
 select is((select root_case_id from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
-          '00000000-0000-0000-0000-000000000d01'::uuid, 'Raden pekar på huvudärendet');
+          '00000000-0000-0000-0000-000000000d01'::uuid, 'The row points to the root case');
 select is((select root_title from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
-          'Handla till helgen', 'Raden bär huvudärendets rubrik');
+          'Handla till helgen', 'The row carries the root case title');
 select is((select path_titles from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
-          array['Handla till helgen', 'Mat'], 'Sökväg från huvudärendet till föräldern');
+          array['Handla till helgen', 'Mat'], 'Path from the root case to the parent');
 select is((select path_titles from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d01'),
-          '{}'::text[], 'Huvudärendet har tom sökväg');
+          '{}'::text[], 'The root case has an empty path');
 select is((select root_case_id from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d01'),
-          '00000000-0000-0000-0000-000000000d01'::uuid, 'Huvudärendet är sitt eget huvudärende');
+          '00000000-0000-0000-0000-000000000d01'::uuid, 'The root case is its own root');
 
 select is((select path_ids from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
-          array['00000000-0000-0000-0000-000000000d01', '00000000-0000-0000-0000-000000000d02']::uuid[], 'path_ids i samma ordning som path_titles');
+          array['00000000-0000-0000-0000-000000000d01', '00000000-0000-0000-0000-000000000d02']::uuid[], 'path_ids in the same order as path_titles');
 
 update cases set title = 'Helgen' where id = '00000000-0000-0000-0000-000000000d01';
 select is((select root_title from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
-          'Helgen', 'Nytt namn på huvudärendet följer med till underärendenas rader');
+          'Helgen', 'A new root title follows to the subcases'' rows');
 
 select * from finish();

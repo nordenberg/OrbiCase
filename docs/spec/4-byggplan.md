@@ -39,6 +39,7 @@
 - [ ] Kör `0001` och `0002` i EU-projektet (`eu-north-1`), lägg in rad i `region_config` och `regions`, testa triggers och RLS med flera användare (inbjudan, inlägg, privat inlägg, underärende med `inherit`/`org`/`owners`, urklickning, kapacitet). Regiontabellerna och `region_outbox` finns, men utkorgen används inte så länge det bara finns en region.
 - [ ] Lasttest (avsnitt 7): ärende med 500 deltagare och projektträd med 6 nivåer/2 000 ärenden – inlägg ska kännas omedelbart, inkorg < 10 ms.
 - [ ] Steg 1 i byggplanen.
+- [ ] **Språk i e-post** (beslut 2026-12-21: UI på flera språk): inloggningsmejlet kommer från Supabase Auths mall och finns bara på ett språk. När e-postbryggan byggs skickas all e-post från `apps/worker` via Postmark med mall per språk; externa utan konto får organisationens språk (`organizations.locale`, läggs till då).
 - [ ] **Flytta ägarskap** (3.D): administratören flyttar ägarskapet för organisationens ärenden från en person till en annan utan att se innehållet. Byggs med inbjudningar/deltagarhantering. Loggas i `audit_log`.
 - [ ] **Nödåtkomst** (3.D) – först när en kund kräver det: orsak, tidsgräns, logg, avisering till ägare och deltagare, ev. två administratörer.
 

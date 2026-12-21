@@ -1,8 +1,8 @@
 -- ============================================================================
--- 0004_breadcrumb.sql – sökväg överst i ärendevyn (avsnitt 3.B)
--- "Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk
--- till innehåll." Därför en SECURITY DEFINER-funktion: RLS på cases skulle
--- dölja dem helt. Returnerar ingenting om man saknar åtkomst till själva ärendet.
+-- 0004_breadcrumb.sql – path at the top of the case view (section 3.B)
+-- "Ancestor cases I have no access to are shown by title only, without a link
+-- to content." Hence a SECURITY DEFINER function: RLS on cases would hide
+-- them completely. Returns nothing if the user has no access to the case itself.
 -- ============================================================================
 
 create or replace function public.case_breadcrumb(p_case_id uuid)

@@ -1,12 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Sidor som går att nå utan inloggning.
+// Pages reachable without signing in.
 const PUBLIC_PATHS = ["/login", "/auth/"];
 
 /**
- * Körs före varje sida: förnyar inloggningen (cookies) och skickar
- * utloggade till /login. Behörigheten till data avgörs ändå av RLS i databasen.
+ * Runs before every page: refreshes the session (cookies) and sends signed-out
+ * users to /login. Access to data is still decided by RLS in the database.
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // getClaims validerar token (inte bara läser cookien).
+  // getClaims validates the token (does not just read the cookie).
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;

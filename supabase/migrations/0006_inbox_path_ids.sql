@@ -1,9 +1,9 @@
 -- ============================================================================
--- 0006_inbox_path_ids.sql – projektvyn som träd (beslut 2026-12-21)
--- Spec: docs/spec/3-funktioner.md avsnitt A, "Två vyer – samma rader".
+-- 0006_inbox_path_ids.sql – the project view as a tree (decision 2026-12-21)
+-- Spec: docs/spec/3-funktioner.md section A.
 --
--- path_ids = id:n från huvudärendet till föräldern (samma ordning som
--- path_titles), så att projektvyn kan bygga trädet nivå för nivå utan JOIN.
+-- path_ids = ids from the root case to the parent (same order as
+-- path_titles), so the project view can build the tree level by level without a JOIN.
 -- ============================================================================
 
 alter table public.user_inbox_items add column path_ids uuid[];

@@ -1,15 +1,15 @@
 -- ============================================================================
--- 0005_inbox_grouping.sql – inkorgen grupperas per huvudärende (beslut 2026-12-21)
--- Spec: docs/spec/3-funktioner.md avsnitt A, "Gruppering per huvudärende".
+-- 0005_inbox_grouping.sql – the inbox is grouped per root case (decision 2026-12-21)
+-- Spec: docs/spec/3-funktioner.md section A.
 --
--- Raden bär huvudärendets id och rubrik samt rubrikerna mellan huvudärendet och
--- ärendet, så att inkorgen kan grupperas och visa sökvägen utan JOIN.
+-- The row carries the root case's id and title plus the titles between the root
+-- and the case, so the inbox can group and show the path without a JOIN.
 -- ============================================================================
 
 alter table public.user_inbox_items
     add column root_case_id uuid,
-    add column root_title   text,      -- NULL för ärenden i annan region (som case_title)
-    add column path_titles  text[];    -- rubriker från huvudärendet till föräldern
+    add column root_title   text,      -- NULL for cases in another region (like case_title)
+    add column path_titles  text[];    -- titles from the root case to the parent
 
 create index idx_inbox_root on public.user_inbox_items (user_id, root_case_id);
 
@@ -52,7 +52,7 @@ returns void language sql security definer set search_path = public as $$
       and u.case_id = c.id;
 $$;
 
--- Fyll i befintliga rader
+-- Backfill existing rows
 select public.sync_inbox_rows(array(select distinct case_id from public.user_inbox_items));
 
 revoke execute on function public.sync_inbox_rows(uuid[]) from public, anon, authenticated;

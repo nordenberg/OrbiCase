@@ -331,14 +331,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "display_name": string | null,"focus_factor": number,"updated_at": string,"user_id": string
+                    "display_name": string | null,"focus_factor": number,"locale": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "display_name"?: string | null,"focus_factor"?: number,"updated_at"?: string,"user_id": string
+                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "display_name"?: string | null,"focus_factor"?: number,"updated_at"?: string,"user_id"?: string
+                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

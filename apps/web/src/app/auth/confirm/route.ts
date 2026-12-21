@@ -3,8 +3,8 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 /**
- * Hit leder länken i inloggningsmejlet. Två format förekommer beroende på
- * mejlmallen i Supabase: ?code=… (standard) eller ?token_hash=…&type=…
+ * The link in the sign-in email leads here. Two formats occur depending on the
+ * email template in Supabase: ?code=… (default) or ?token_hash=…&type=…
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
@@ -21,5 +21,5 @@ export async function GET(request: NextRequest) {
     ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
   }
 
-  return NextResponse.redirect(new URL(ok ? "/inbox" : "/login?fel=lank", origin));
+  return NextResponse.redirect(new URL(ok ? "/inbox" : "/login?error=link", origin));
 }

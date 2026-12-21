@@ -2,7 +2,10 @@
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { buildThread, normalizeCaseTitle, statusLabel, topicTitleSuggestion } from "@orbicase/shared";
+import { Trans, useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from "@orbicase/shared";
+import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useIsOrgAdmin, useMe, usePeople, usePostMessage,
   useMyReports, usePurgeEvent, useReportEvent, useResolveTopic, useRevisions, useTopics,
@@ -12,22 +15,22 @@ type Person = { user_id: string; display_name: string | null; role: string | nul
 type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
 type TopicState = NonNullable<ReturnType<typeof useTopics>["data"]>[number];
 
-/** Namn att visa. Raderat konto: "Raderad användare" (innehållet sparas, personen anonymiseras). */
-function nameOf(people: Person[], id: string | null, myId: string | null | undefined, email?: string | null) {
-  if (!id) return email ?? "Systemet";
-  if (id === myId) return "Du";
+/** Name to show. A deleted account: "deleted user" (the content is kept, the person is anonymized). */
+function nameOf(t: TFunction, people: Person[], id: string | null, myId: string | null | undefined, email?: string | null) {
+  if (!id) return email ?? t("common.system");
+  if (id === myId) return t("common.you");
   const p = people.find((x) => x.user_id === id);
-  if (!p || p.is_erased) return "Raderad användare";
-  return p.display_name ?? "Okänd";
+  if (!p || p.is_erased) return t("common.deletedUser");
+  return p.display_name ?? t("common.unknown");
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
-
 /**
- * Tråden (3.B, beslut 2026-12-21): ämnen med svar i en nivå, senaste aktivitet överst.
- * Ämnen kan markeras som lösta och göras om till underärenden.
+ * The thread (3.B, decision 2026-12-21): topics with one level of replies, latest activity on top.
+ * Topics can be marked as resolved and turned into subcases.
  */
 export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; orgId: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const me = useMe().data;
   const isAdmin = useIsOrgAdmin(orgId).data ?? false;
   const events = useEvents(caseId);
@@ -38,12 +41,12 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
 
   return (
     <section className="mt-8">
-      <h2 className="mb-3 text-sm font-semibold text-zinc-700">Tråd</h2>
+      <h2 className="mb-3 text-sm font-semibold text-zinc-700">{t("thread.title")}</h2>
       <Composer caseId={caseId} people={people} myId={me} />
 
-      {events.isError && <p className="mt-4 text-sm text-red-600">Kunde inte hämta tråden: {events.error.message}</p>}
+      {events.isError && <p className="mt-4 text-sm text-red-600">{t("thread.loadFailed", { detail: errorText(events.error) })}</p>}
       {events.isSuccess && items.length === 0 && (
-        <p className="mt-4 text-sm text-zinc-500">Inga diskussioner än.</p>
+        <p className="mt-4 text-sm text-zinc-500">{t("thread.empty")}</p>
       )}
 
       <ol className="mt-5 space-y-4">
@@ -63,6 +66,8 @@ type Ctx = { caseId: string; kind: string; me: string | null | undefined; people
 
 function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev[]; state: TopicState | null }) {
   const { caseId, me, people } = ctx;
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const resolve = useResolveTopic(caseId);
   const [replying, setReplying] = useState(false);
   const [converting, setConverting] = useState(false);
@@ -75,21 +80,21 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
   return (
     <li className={`rounded-lg border ${priv ? "border-amber-200 bg-amber-50" : "border-zinc-200"} ${resolved ? "opacity-80" : ""}`}>
       <div className="p-3">
-        <Header who={nameOf(people, topic.actor_id, me, topic.actor_email)} at={topic.created_at}>
-          {resolved && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">✓ Löst</span>}
+        <Header who={nameOf(t, people, topic.actor_id, me, topic.actor_email)} at={topic.created_at}>
+          {resolved && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">{t("thread.resolvedBadge")}</span>}
           {state?.converted_case_id && (
             <Link href={`/cases/${state.converted_case_id}`} className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800 hover:underline">
-              → Underärende
+              {t("thread.subcaseBadge")}
             </Link>
           )}
         </Header>
-        {priv && <p className="mb-1 text-xs text-amber-800">🔒 Privat till {priv.map((id) => nameOf(people, id, me)).join(", ")}</p>}
+        {priv && <p className="mb-1 text-xs text-amber-800">{t("thread.privateTo", { names: priv.map((id) => nameOf(t, people, id, me)).join(", ") })}</p>}
         <Message e={topic} {...ctx} />
       </div>
 
       {collapsed ? (
         <button onClick={() => setShowResolved(true)} className="w-full border-t border-zinc-100 px-3 py-2 text-left text-xs text-zinc-500 hover:bg-zinc-50">
-          Visa diskussionen ({messages.length} svar)
+          {t("thread.showDiscussion", { count: messages.length })}
         </button>
       ) : (
         replies.length > 0 && (
@@ -97,7 +102,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
             {replies.map((r) =>
               r.event_type === "message" || r.event_type === "email_in" ? (
                 <li key={r.id}>
-                  <Header who={nameOf(people, r.actor_id, me, r.actor_email)} at={r.created_at} />
+                  <Header who={nameOf(t, people, r.actor_id, me, r.actor_email)} at={r.created_at} />
                   <Message e={r} {...ctx} />
                 </li>
               ) : (
@@ -109,17 +114,17 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
       )}
 
       <div className="flex flex-wrap gap-3 border-t border-zinc-100 px-3 py-1.5 text-xs text-zinc-500">
-        <button onClick={() => setReplying((v) => !v)} className="hover:text-zinc-900">Svara</button>
+        <button onClick={() => setReplying((v) => !v)} className="hover:text-zinc-900">{t("thread.reply")}</button>
         <button
           onClick={() => resolve.mutate({ topicId: topic.id, resolved: !resolved })}
           className="hover:text-zinc-900"
         >
-          {resolved ? "Öppna igen" : "Markera som löst"}
+          {resolved ? t("thread.reopen") : t("thread.resolve")}
         </button>
         {!priv && !state?.converted_case_id && !topic.deleted_at && (
-          <button onClick={() => setConverting((v) => !v)} className="hover:text-zinc-900">Gör till underärende</button>
+          <button onClick={() => setConverting((v) => !v)} className="hover:text-zinc-900">{t("thread.convert")}</button>
         )}
-        {resolve.isError && <span className="text-red-600">{resolve.error.message}</span>}
+        {resolve.isError && <span className="text-red-600">{errorText(resolve.error)}</span>}
       </div>
 
       {converting && <ConvertForm caseId={caseId} topic={topic} onDone={() => setConverting(false)} />}
@@ -133,23 +138,26 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
 }
 
 function Header({ who, at, children }: { who: string; at: string; children?: React.ReactNode }) {
+  const format = useFormat();
   return (
     <div className="mb-1 flex items-baseline justify-between gap-2 text-xs text-zinc-500">
       <span className="flex items-baseline gap-2">
         <span className="font-semibold text-zinc-800">{who}</span>
         {children}
       </span>
-      <span>{when(at)}</span>
+      <span>{format.dateTime(at)}</span>
     </div>
   );
 }
 
 /**
- * Ett inlägg (ämne eller svar) med redigera/ta bort (3.B, beslut 2026-12-21).
- * Författaren redigerar och tar bort sina egna; administratören kan ta bort andras
- * och radera permanent. "(redigerad)" visar tidigare versioner man får se.
+ * A post (topic or reply) with edit/delete (3.B, decision 2026-12-21).
+ * The author edits and deletes their own; an admin can delete others' and purge.
+ * "(edited)" shows the earlier versions one may see.
  */
 function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const edit = useEditEvent(caseId);
   const del = useDeleteEvent(caseId);
   const report = useReportEvent(caseId);
@@ -169,16 +177,13 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
   }
 
   function remove() {
-    const who = mine ? "ditt inlägg" : "inlägget";
-    if (window.confirm(`Ta bort ${who}? Det står att det togs bort, och texten sparas i historiken.`)) {
+    if (window.confirm(mine ? t("thread.confirmDeleteOwn") : t("thread.confirmDeleteOther"))) {
       del.mutate({ eventId: e.id });
     }
   }
 
   function reportIt() {
-    const reason = window.prompt(
-      "Anmäl inlägget till organisationens administratör. Administratören får se just det här inlägget (inte resten av ärendet) och kan ta bort det.\n\nVarför anmäler du det?",
-    );
+    const reason = window.prompt(t("thread.reportPrompt"));
     if (reason && reason.trim()) report.mutate({ eventId: e.id, reason: reason.trim() });
   }
   const canReport = !mine && !deleted && Boolean(me) && (e.event_type === "message" || e.event_type === "email_in");
@@ -186,7 +191,7 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
   return (
     <div>
       {deleted ? (
-        <p className="text-sm italic text-zinc-400">Inlägget togs bort av {nameOf(people, e.deleted_by, me)}</p>
+        <p className="text-sm italic text-zinc-400">{t("thread.deletedBy", { name: nameOf(t, people, e.deleted_by, me) })}</p>
       ) : editing ? (
         <form onSubmit={save} className="space-y-1">
           <textarea
@@ -201,8 +206,8 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
             className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
           />
           <div className="flex gap-2 text-xs">
-            <button type="submit" className="rounded-md bg-zinc-900 px-3 py-1 text-white">Spara</button>
-            <button type="button" onClick={() => setEditing(false)} className="text-zinc-500">Avbryt</button>
+            <button type="submit" className="rounded-md bg-zinc-900 px-3 py-1 text-white">{t("common.save")}</button>
+            <button type="button" onClick={() => setEditing(false)} className="text-zinc-500">{t("common.cancel")}</button>
           </div>
         </form>
       ) : (
@@ -212,20 +217,20 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
       <div className="mt-0.5 flex flex-wrap gap-3 text-xs text-zinc-400">
         {(e.edited_at || deleted) && (
           <button onClick={() => setShowHistory((v) => !v)} className="hover:text-zinc-700">
-            {deleted ? "visa historik" : "(redigerad)"}
+            {deleted ? t("thread.showHistory") : t("thread.edited")}
           </button>
         )}
         {mine && !deleted && !editing && (
           <button onClick={() => { setDraft(e.content_text ?? ""); setEditing(true); }} className="hover:text-zinc-700">
-            Redigera
+            {t("thread.edit")}
           </button>
         )}
-        {canDelete && !editing && <button onClick={remove} className="hover:text-red-600">Ta bort</button>}
+        {canDelete && !editing && <button onClick={remove} className="hover:text-red-600">{t("thread.delete")}</button>}
         {canReport && (reported
-          ? <span className="text-amber-600">Anmält till administratören</span>
-          : <button onClick={reportIt} className="hover:text-amber-600">Anmäl</button>)}
+          ? <span className="text-amber-600">{t("thread.reported")}</span>
+          : <button onClick={reportIt} className="hover:text-amber-600">{t("thread.report")}</button>)}
         {(edit.isError || del.isError || report.isError) && (
-          <span className="text-red-600">{(edit.error ?? del.error ?? report.error)?.message}</span>
+          <span className="text-red-600">{errorText(edit.error ?? del.error ?? report.error)}</span>
         )}
       </div>
 
@@ -235,66 +240,81 @@ function Message({ e, caseId, me, people, isAdmin }: Ctx & { e: Ev }) {
 }
 
 function History({ eventId, caseId, isAdmin }: { eventId: string; caseId: string; isAdmin: boolean }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
   const revs = useRevisions(eventId, true);
   const purge = usePurgeEvent(caseId);
   const rows = revs.data ?? [];
 
   function purgeNow() {
-    const reason = window.prompt(
-      "Radera permanent: texten tas bort för gott, även ur historiken och kopior. Det loggas att du gjorde det.\n\nAnge orsak (t.ex. personuppgifter):",
-    );
+    const reason = window.prompt(t("thread.purgePrompt"));
     if (reason !== null) purge.mutate({ eventId, reason });
   }
 
   return (
     <div className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-2 text-xs">
       {revs.isSuccess && rows.length === 0 && (
-        <p className="text-zinc-500">
-          Tidigare versioner visas bara för den som skrev och administratören när ändringen gjordes inom 15 minuter,
-          eller så har texten raderats permanent.
-        </p>
+        <p className="text-zinc-500">{t("thread.historyHidden")}</p>
       )}
       <ol className="space-y-2">
         {rows.map((r) => (
           <li key={r.id}>
             <p className="text-zinc-500">
-              Version från {when(r.version_written_at)} · {r.change === "delete" ? "borttagen" : "ändrad"} {when(r.replaced_at)}
+              {t(r.change === "delete" ? "thread.versionDeleted" : "thread.versionEdited", {
+                written: format.dateTime(r.version_written_at),
+                replaced: format.dateTime(r.replaced_at),
+              })}
             </p>
             <p className="whitespace-pre-wrap text-zinc-700">{r.content_text}</p>
           </li>
         ))}
       </ol>
       {isAdmin && (
-        <button onClick={purgeNow} className="mt-2 text-red-600 hover:underline">Radera permanent</button>
+        <button onClick={purgeNow} className="mt-2 text-red-600 hover:underline">{t("thread.purge")}</button>
       )}
-      {purge.isError && <p className="mt-1 text-red-600">{purge.error.message}</p>}
+      {purge.isError && <p className="mt-1 text-red-600">{errorText(purge.error)}</p>}
     </div>
   );
 }
 
-/** Händelser som inte är inlägg: statusändring, löst/öppnat, omgjort, ursprung. */
+/** Events that are not posts: status change, resolved/reopened, converted, origin. */
 function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
-  const who = nameOf(people, e.actor_id, me);
+  const { t } = useTranslation();
+  const format = useFormat();
+  const who = nameOf(t, people, e.actor_id, me);
   const meta = (e.metadata ?? {}) as Record<string, string>;
+  const at = format.dateTime(e.created_at);
   switch (e.event_type) {
     case "status_change":
-      return <p className="text-xs text-zinc-500">{who} ändrade status till <strong>{statusLabel(meta.to ?? "", kind)}</strong> · {when(e.created_at)}</p>;
+      return (
+        <p className="text-xs text-zinc-500">
+          <Trans i18nKey="thread.statusChanged" values={{ who, status: t(statusKey(meta.to ?? "", kind)), when: at }} components={{ b: <strong /> }} />
+        </p>
+      );
     case "topic_resolved":
-      return <p className="text-xs text-zinc-500">{who} markerade som löst · {when(e.created_at)}</p>;
+      return <p className="text-xs text-zinc-500">{t("thread.topicResolved", { who, when: at })}</p>;
     case "topic_reopened":
-      return <p className="text-xs text-zinc-500">{who} öppnade igen · {when(e.created_at)}</p>;
+      return <p className="text-xs text-zinc-500">{t("thread.topicReopened", { who, when: at })}</p>;
     case "topic_converted":
       return (
         <p className="text-xs text-zinc-500">
-          {who} gjorde om till underärendet{" "}
-          <Link href={`/cases/${meta.case_id}`} className="text-blue-700 hover:underline">{meta.title}</Link> · {when(e.created_at)}
+          <Trans
+            i18nKey="thread.topicConverted"
+            values={{ who, title: meta.title, when: at }}
+            components={{ link: <Link href={`/cases/${meta.case_id}`} className="text-blue-700 hover:underline" /> }}
+          />
         </p>
       );
     case "topic_origin":
       return (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
           <p className="mb-1 text-xs text-blue-800">
-            Från en <Link href={`/cases/${meta.source_case_id}`} className="underline">diskussion</Link> · {who} skrev {when(e.created_at)}
+            <Trans
+              i18nKey="thread.topicOrigin"
+              values={{ who, when: at }}
+              components={{ link: <Link href={`/cases/${meta.source_case_id}`} className="underline" /> }}
+            />
           </p>
           <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
         </div>
@@ -305,6 +325,8 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
 }
 
 function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onDone: () => void }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const convert = useConvertTopic(caseId);
   const [title, setTitle] = useState(topicTitleSuggestion(topic.content_text));
   function submit(e: FormEvent) {
@@ -315,7 +337,7 @@ function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onD
   }
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 p-3 text-sm">
-      <label className="text-xs text-zinc-600" htmlFor={`conv-${topic.id}`}>Rubrik på underärendet:</label>
+      <label className="text-xs text-zinc-600" htmlFor={`conv-${topic.id}`}>{t("thread.convertTitle")}</label>
       <input
         id={`conv-${topic.id}`}
         autoFocus
@@ -325,22 +347,23 @@ function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onD
         className="min-w-0 flex-1 rounded-md border border-zinc-300 px-2 py-1 outline-none focus:border-zinc-900"
       />
       <button type="submit" disabled={convert.isPending} className="rounded-md bg-zinc-900 px-3 py-1 text-white disabled:opacity-50">
-        Skapa
+        {t("common.create")}
       </button>
-      <button type="button" onClick={onDone} className="text-xs text-zinc-500">Avbryt</button>
-      {convert.isError && <p className="w-full text-xs text-red-600">{convert.error.message}</p>}
+      <button type="button" onClick={onDone} className="text-xs text-zinc-500">{t("common.cancel")}</button>
+      {convert.isError && <p className="w-full text-xs text-red-600">{errorText(convert.error)}</p>}
     </form>
   );
 }
 
 function ReplyBox({ caseId, topicId, myId, onSent }: { caseId: string; topicId: string; myId: string | null | undefined; onSent: () => void }) {
+  const { t } = useTranslation();
   const post = usePostMessage(caseId, myId);
   const [text, setText] = useState("");
   function send(e?: FormEvent) {
     e?.preventDefault();
     const t = text.trim();
     if (!t) return;
-    // Synligheten ärvs från ämnet i databasen.
+    // The visibility is inherited from the topic in the database.
     post.mutate({ id: crypto.randomUUID(), text: t, visibleTo: null, parentId: topicId });
     setText("");
     onSent();
@@ -353,18 +376,20 @@ function ReplyBox({ caseId, topicId, myId, onSent }: { caseId: string; topicId: 
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
         rows={2}
-        placeholder="Skriv ett svar… (Ctrl+Enter skickar)"
+        placeholder={t("thread.replyPlaceholder")}
         className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
       />
       <button type="submit" disabled={!text.trim()} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-40">
-        Svara
+        {t("thread.reply")}
       </button>
     </form>
   );
 }
 
-/** Starta en ny diskussion (ämne), eventuellt privat. */
+/** Start a new discussion (topic), optionally private. */
 function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; myId: string | null | undefined }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
   const post = usePostMessage(caseId, myId);
   const [text, setText] = useState("");
   const [privateMode, setPrivateMode] = useState(false);
@@ -387,7 +412,7 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
         rows={3}
-        placeholder="Starta en ny diskussion… (Ctrl+Enter skickar)"
+        placeholder={t("thread.newTopicPlaceholder")}
         className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-zinc-900 ${
           privateMode ? "border-amber-300 bg-amber-50" : "border-zinc-300"
         }`}
@@ -396,10 +421,10 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1 text-zinc-600">
             <input type="checkbox" checked={privateMode} onChange={(e) => setPrivateMode(e.target.checked)} />
-            🔒 Privat
+            {t("thread.private")}
           </label>
           {privateMode && others.length === 0 && (
-            <span className="text-zinc-400">Det finns inga andra deltagare att skriva privat till.</span>
+            <span className="text-zinc-400">{t("thread.noOthers")}</span>
           )}
           {privateMode &&
             others.map((p) => (
@@ -411,7 +436,7 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
                     setRecipients((r) => (e.target.checked ? [...r, p.user_id] : r.filter((x) => x !== p.user_id)))
                   }
                 />
-                {p.display_name ?? "Okänd"}
+                {p.display_name ?? t("common.unknown")}
               </label>
             ))}
         </div>
@@ -420,31 +445,33 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
           disabled={!text.trim() || (privateMode && recipients.length === 0)}
           className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
         >
-          Skicka
+          {t("thread.send")}
         </button>
       </div>
-      {post.isError && <p className="text-sm text-red-600">Inlägget kunde inte skickas: {post.error.message}</p>}
+      {post.isError && <p className="text-sm text-red-600">{t("thread.sendFailed", { detail: errorText(post.error) })}</p>}
     </form>
   );
 }
 
-/** Deltagarlistan i högerkolumnen. */
+/** The participant list in the right column. */
 export function People({ caseId }: { caseId: string }) {
+  const { t } = useTranslation();
   const me = useMe().data;
   const people = ((usePeople(caseId).data ?? []) as Person[]).filter((p) => p.role);
-  const roleLabel: Record<string, string> = { owner: "Ägare", participant: "Deltagare", guest: "Gäst" };
+  const roleLabel = (role: string | null) =>
+    role === "owner" || role === "participant" || role === "guest" ? t(`roles.${role}`) : (role ?? "");
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold text-zinc-700">Deltagare</h2>
+      <h2 className="mb-2 text-sm font-semibold text-zinc-700">{t("people.title")}</h2>
       <ul className="space-y-1 text-sm">
         {people.map((p) => (
           <li key={p.user_id} className="flex justify-between gap-2">
-            <span>{p.user_id === me ? "Du" : p.is_erased ? "Raderad användare" : p.display_name}</span>
-            <span className="text-xs text-zinc-500">{roleLabel[p.role ?? ""] ?? p.role}</span>
+            <span>{p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : p.display_name}</span>
+            <span className="text-xs text-zinc-500">{roleLabel(p.role)}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-zinc-400">Inbjudningar kommer i nästa steg.</p>
+      <p className="mt-2 text-xs text-zinc-400">{t("people.invitesSoon")}</p>
     </section>
   );
 }

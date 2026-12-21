@@ -1,4 +1,4 @@
--- Tråden: inlägg, privata inlägg, lyft i inkorgen, oföränderlighet och radering.
+-- The thread: posts, private posts, inbox lifts, immutability and erasure.
 
 select plan(17);
 
@@ -17,7 +17,7 @@ values
   ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cilla@x.se',  now(), '{"full_name":"Cilla"}'),
   ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'utanfor@x.se', now(), '{"full_name":"Utanför"}');
 
--- Anna skapar ett ärende och bjuder in Bo (deltagare) och Cilla (gäst)
+-- Anna creates a case and invites Bo (participant) and Cilla (guest)
 select pg_temp.login('00000000-0000-0000-0000-0000000000f1');
 insert into cases (id, title) values ('00000000-0000-0000-0000-00000000ee01', 'Renovering');
 insert into case_participants (case_id, user_id, role) values
@@ -27,79 +27,79 @@ select pg_temp.logout();
 update user_inbox_items set is_unread = false, inbox_state = 'done'
 where case_id = '00000000-0000-0000-0000-00000000ee01';
 
--- Bo skriver
+-- Bo writes
 select pg_temp.login('00000000-0000-0000-0000-0000000000f2');
 select lives_ok($$ insert into case_events (case_id, content_text)
-    values ('00000000-0000-0000-0000-00000000ee01', 'Hej! Jag kan komma på måndag.') $$, 'Deltagare skriver inlägg');
+    values ('00000000-0000-0000-0000-00000000ee01', 'Hej! Jag kan komma på måndag.') $$, 'A participant posts');
 select throws_ok($$ insert into case_events (case_id, content_text) values ('00000000-0000-0000-0000-00000000ee01', '   ') $$,
-    '23514', null, 'Tomt inlägg nekas');
+    '23514', null, 'An empty post is refused');
 select throws_ok($$ insert into case_events (case_id, actor_id, content_text)
     values ('00000000-0000-0000-0000-00000000ee01', '00000000-0000-0000-0000-0000000000f1', 'Låtsas vara Anna') $$,
-    '42501', null, 'Kan inte skriva i någon annans namn');
+    '42501', null, 'Cannot write in someone else''s name');
 select pg_temp.logout();
 
 select ok((select is_unread and inbox_state = 'inbox' from user_inbox_items
            where case_id = '00000000-0000-0000-0000-00000000ee01' and user_id = '00000000-0000-0000-0000-0000000000f1'),
-          'Annas rad lyfts och blir oläst');
+          'Anna''s row is lifted and unread');
 select ok((select not is_unread and inbox_state = 'done' from user_inbox_items
            where case_id = '00000000-0000-0000-0000-00000000ee01' and user_id = '00000000-0000-0000-0000-0000000000f2'),
-          'Skribentens egen rad lyfts inte');
+          'The writer''s own row is not lifted');
 select is((select last_message_preview from user_inbox_items
            where case_id = '00000000-0000-0000-0000-00000000ee01' and user_id = '00000000-0000-0000-0000-0000000000f1'),
-          'Hej! Jag kan komma på måndag.', 'Förhandsvisning på raden');
+          'Hej! Jag kan komma på måndag.', 'Preview on the row');
 
--- Privat inlägg från Anna till Bo
+-- Private post from Anna to Bo
 update user_inbox_items set is_unread = false where case_id = '00000000-0000-0000-0000-00000000ee01';
 select pg_temp.login('00000000-0000-0000-0000-0000000000f1');
 select lives_ok($$ insert into case_events (case_id, content_text, visible_to_user_ids)
     values ('00000000-0000-0000-0000-00000000ee01', 'Bo, priset är 40 000.', array['00000000-0000-0000-0000-0000000000f2']::uuid[]) $$,
-    'Privat inlägg');
+    'Private post');
 select throws_ok($$ insert into case_events (case_id, content_text, visible_to_user_ids)
     values ('00000000-0000-0000-0000-00000000ee01', 'x', array['00000000-0000-0000-0000-0000000000f4']::uuid[]) $$,
-    '42501', null, 'Privat inlägg bara till personer med åtkomst');
+    '42501', null, 'Private posts only to people with access');
 select pg_temp.logout();
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000f3');
 select is((select count(*)::int from case_events where case_id = '00000000-0000-0000-0000-00000000ee01'), 1,
-          'Gästen ser inte det privata inlägget');
+          'The guest does not see the private post');
 select pg_temp.login('00000000-0000-0000-0000-0000000000f2');
 select is((select count(*)::int from case_events where case_id = '00000000-0000-0000-0000-00000000ee01'), 2,
-          'Mottagaren ser det privata inlägget');
+          'The recipient sees the private post');
 select pg_temp.login('00000000-0000-0000-0000-0000000000f4');
 select is((select count(*)::int from case_events where case_id = '00000000-0000-0000-0000-00000000ee01'), 0,
-          'Den utan åtkomst ser ingenting');
+          'Someone without access sees nothing');
 select pg_temp.logout();
 
 select ok((select not is_unread from user_inbox_items
            where case_id = '00000000-0000-0000-0000-00000000ee01' and user_id = '00000000-0000-0000-0000-0000000000f3'),
-          'Privat inlägg lyfter inte den som inte får se det');
+          'A private post does not lift someone who may not see it');
 select ok((select is_unread from user_inbox_items
            where case_id = '00000000-0000-0000-0000-00000000ee01' and user_id = '00000000-0000-0000-0000-0000000000f2'),
-          'Privat inlägg lyfter mottagaren');
+          'A private post lifts the recipient');
 
--- Oföränderligt
+-- Immutable
 select pg_temp.login('00000000-0000-0000-0000-0000000000f2');
 select throws_ok($$ update case_events set content_text = 'ändrat' where case_id = '00000000-0000-0000-0000-00000000ee01' $$,
-    '42501', null, 'Inlägg kan inte ändras');
+    '42501', null, 'Posts cannot be updated directly');
 select throws_ok($$ delete from case_events where case_id = '00000000-0000-0000-0000-00000000ee01' $$,
-    '42501', null, 'Inlägg kan inte raderas');
+    '42501', null, 'Posts cannot be deleted directly');
 
--- Statusändring blir en händelse
+-- A status change becomes an event
 select pg_temp.login('00000000-0000-0000-0000-0000000000f1');
 update cases set status = 'resolved' where id = '00000000-0000-0000-0000-00000000ee01';
 select is((select metadata ->> 'to' from case_events
            where case_id = '00000000-0000-0000-0000-00000000ee01' and event_type = 'status_change'),
-          'resolved', 'Statusändring syns i tråden');
+          'resolved', 'The status change shows in the thread');
 select pg_temp.logout();
 
--- Radering: innehållet sparas, personen anonymiseras
+-- Erasure: the content is kept, the person is anonymized
 select erase_user('00000000-0000-0000-0000-0000000000f2');
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000f2';
 select pg_temp.login('00000000-0000-0000-0000-0000000000f1');
 select ok((select is_erased and display_name is null from case_people('00000000-0000-0000-0000-00000000ee01')
            where user_id = '00000000-0000-0000-0000-0000000000f2')
           and (select count(*) from case_events where actor_id = '00000000-0000-0000-0000-0000000000f2') = 1,
-          'Raderad användare: inlägget finns kvar, namnet är borta');
+          'Erased user: the post remains, the name is gone');
 select pg_temp.logout();
 
 select * from finish();

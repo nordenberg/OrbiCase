@@ -1,4 +1,4 @@
--- Ämnen och svar i tråden: en nivå, ärvd synlighet, löst, gör till underärende.
+-- Topics and replies in the thread: one level, inherited visibility, resolved, convert to subcase.
 
 select plan(18);
 
@@ -22,76 +22,76 @@ insert into case_participants (case_id, user_id, role) values
   ('00000000-0000-0000-0000-0000000c0a01', '00000000-0000-0000-0000-0000000001b1', 'participant'),
   ('00000000-0000-0000-0000-0000000c0a01', '00000000-0000-0000-0000-0000000001c1', 'guest');
 
--- Ett ämne och ett privat ämne till Britt
+-- A topic and a private topic to Britt
 insert into case_events (id, case_id, content_text)
     values ('00000000-0000-0000-0000-00000000e001', '00000000-0000-0000-0000-0000000c0a01', 'Vilken färg på fasaden?');
 insert into case_events (id, case_id, content_text, visible_to_user_ids)
     values ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-0000000c0a01', 'Britt, budgeten?',
             array['00000000-0000-0000-0000-0000000001b1']::uuid[]);
 select is((select count(*)::int from case_topics where case_id = '00000000-0000-0000-0000-0000000c0a01'), 2,
-          'Inlägg på toppnivå blir ämnen');
+          'Top-level posts become topics');
 
--- Britt svarar
+-- Britt replies
 select pg_temp.login('00000000-0000-0000-0000-0000000001b1');
 select lives_ok($$ insert into case_events (id, case_id, parent_event_id, content_text)
     values ('00000000-0000-0000-0000-00000000e003', '00000000-0000-0000-0000-0000000c0a01',
-            '00000000-0000-0000-0000-00000000e001', 'Grå!') $$, 'Svar på ämne');
+            '00000000-0000-0000-0000-00000000e001', 'Grå!') $$, 'Reply to a topic');
 select throws_ok($$ insert into case_events (case_id, parent_event_id, content_text)
     values ('00000000-0000-0000-0000-0000000c0a01', '00000000-0000-0000-0000-00000000e003', 'Svar på svar') $$,
-    'P0001', 'Det går bara att svara på ett ämne (en nivå)', 'En nivå: inga svar på svar');
+    'P0001', 'reply_to_reply_not_allowed', 'One level: no replies to replies');
 select lives_ok($$ insert into case_events (id, case_id, parent_event_id, content_text, visible_to_user_ids)
     values ('00000000-0000-0000-0000-00000000e004', '00000000-0000-0000-0000-0000000c0a01',
-            '00000000-0000-0000-0000-00000000e002', '200 000', null) $$, 'Svar på privat ämne');
+            '00000000-0000-0000-0000-00000000e002', '200 000', null) $$, 'Reply to a private topic');
 select pg_temp.logout();
 
 select is((select reply_count from case_topics where topic_event_id = '00000000-0000-0000-0000-00000000e001'), 1,
-          'Antal svar räknas');
+          'Replies are counted');
 select ok((select last_activity_at from case_topics where topic_event_id = '00000000-0000-0000-0000-00000000e001')
           >= (select created_at from case_events where id = '00000000-0000-0000-0000-00000000e003'),
-          'Svaret flyttar upp ämnet');
+          'The reply moves the topic up');
 select is((select array_agg(x order by x) from case_events, unnest(visible_to_user_ids) x where id = '00000000-0000-0000-0000-00000000e004'),
           array['00000000-0000-0000-0000-0000000001a1', '00000000-0000-0000-0000-0000000001b1']::uuid[],
-          'Svar ärver ämnets synlighet + ämnets författare');
+          'Replies inherit the topic visibility + the topic author');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000001c1');
 select is((select count(*)::int from case_topics where case_id = '00000000-0000-0000-0000-0000000c0a01'), 1,
-          'Gästen ser inte det privata ämnet');
+          'The guest does not see the private topic');
 select throws_ok($$ insert into case_events (case_id, parent_event_id, content_text)
     values ('00000000-0000-0000-0000-0000000c0a01', '00000000-0000-0000-0000-00000000e002', 'Smyg') $$,
-    'P0001', 'Ämnet finns inte i det här ärendet', 'Kan inte svara på ett ämne man inte ser');
+    'P0001', 'topic_not_found', 'Cannot reply to a topic one cannot see');
 select throws_ok($$ select set_topic_resolved('00000000-0000-0000-0000-00000000e001', true) $$,
-    'P0001', null, 'Gäst som inte skrivit ämnet kan inte markera som löst');
+    'P0001', null, 'A guest who did not write the topic cannot resolve it');
 
--- Löst och öppnat igen
+-- Resolved and reopened
 select pg_temp.login('00000000-0000-0000-0000-0000000001b1');
-select lives_ok($$ select set_topic_resolved('00000000-0000-0000-0000-00000000e001', true) $$, 'Deltagare markerar som löst');
+select lives_ok($$ select set_topic_resolved('00000000-0000-0000-0000-00000000e001', true) $$, 'A participant resolves');
 select pg_temp.logout();
 select ok((select resolved_at is not null from case_topics where topic_event_id = '00000000-0000-0000-0000-00000000e001'),
-          'Ämnet är löst');
+          'The topic is resolved');
 select pg_temp.login('00000000-0000-0000-0000-0000000001a1');
 insert into case_events (case_id, parent_event_id, content_text)
     values ('00000000-0000-0000-0000-0000000c0a01', '00000000-0000-0000-0000-00000000e001', 'Eller vit?');
 select pg_temp.logout();
 select ok((select resolved_at is null from case_topics where topic_event_id = '00000000-0000-0000-0000-00000000e001'),
-          'Nytt svar öppnar ämnet igen');
+          'A new reply reopens the topic');
 
--- Gör till underärende
+-- Convert to subcase
 select pg_temp.login('00000000-0000-0000-0000-0000000001a1');
 select throws_ok($$ select topic_to_subcase('00000000-0000-0000-0000-00000000e002', 'Budget') $$,
-    'P0001', 'Privata ämnen kan inte göras om till underärenden', 'Privat ämne kan inte göras om');
+    'P0001', 'private_topic_cannot_convert', 'A private topic cannot be converted');
 select lives_ok($$ select topic_to_subcase('00000000-0000-0000-0000-00000000e001', 'Välj fasadfärg') $$,
-    'Ämne blir underärende');
+    'A topic becomes a subcase');
 select pg_temp.logout();
 
 select is((select c.title from case_topics t join cases c on c.id = t.converted_case_id
            where t.topic_event_id = '00000000-0000-0000-0000-00000000e001'),
-          'Välj fasadfärg', 'Ämnet länkar till underärendet');
+          'Välj fasadfärg', 'The topic links to the subcase');
 select is((select c.parent_case_id from case_topics t join cases c on c.id = t.converted_case_id
            where t.topic_event_id = '00000000-0000-0000-0000-00000000e001'),
-          '00000000-0000-0000-0000-0000000c0a01'::uuid, 'Underärendet ligger under ärendet');
+          '00000000-0000-0000-0000-0000000c0a01'::uuid, 'The subcase sits under the case');
 select is((select e.content_text from case_topics t join case_events e
              on e.case_id = t.converted_case_id and e.event_type = 'topic_origin'
            where t.topic_event_id = '00000000-0000-0000-0000-00000000e001'),
-          'Vilken färg på fasaden?', 'Underärendet börjar med ämnets text');
+          'Vilken färg på fasaden?', 'The subcase starts with the topic text');
 
 select * from finish();

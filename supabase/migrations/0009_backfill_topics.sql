@@ -1,8 +1,8 @@
 -- ============================================================================
--- 0009_backfill_topics.sql – case_topics för inlägg skrivna före 0008
--- 0008 skapade case_topics men fyllde inte i rader för befintliga inlägg;
--- då gick de inte att markera som lösta ("Ämnet finns inte").
--- Idempotent: hoppar över ämnen som redan har en rad.
+-- 0009_backfill_topics.sql – case_topics for posts written before 0008
+-- 0008 created case_topics but did not fill in rows for existing posts,
+-- so they could not be marked as resolved (topic not found).
+-- Idempotent: skips topics that already have a row.
 -- ============================================================================
 
 insert into public.case_topics (topic_event_id, case_id, visible_to_user_ids, author_id, reply_count, last_activity_at)

@@ -5,7 +5,7 @@ import type { Database } from "@orbicase/shared";
 
 let client: ReturnType<typeof createBrowserClient<Database>> | undefined;
 
-/** Supabase-klient i webbläsaren. Pratar direkt med databasen med användarens inloggning; RLS avgör vad som syns. */
+/** Supabase client in the browser. Talks to the database directly with the user's session; RLS decides what is visible. */
 export function getSupabase() {
   client ??= createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

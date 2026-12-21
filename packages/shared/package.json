@@ -8,5 +8,8 @@
   },
   "devDependencies": {
     "typescript": "^5"
+  },
+  "dependencies": {
+    "i18next": "^27.2.15"
   }
 }

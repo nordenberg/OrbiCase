@@ -1,4 +1,4 @@
-// Justeringar av de genererade typerna (database.types.ts skrivs över av `pnpm db:types`).
+// Adjustments to the generated types (database.types.ts is overwritten by `pnpm db:types`).
 import type { Database as Generated } from "./database.types";
 
 export type { Json } from "./database.types";
@@ -6,8 +6,8 @@ export type { Json } from "./database.types";
 type Tables = Generated["public"]["Tables"];
 type Cases = Tables["cases"];
 
-// cases.root_case_id och cases.access_mode fylls av triggern cases_before_insert
-// (från föräldern) och ska inte skickas av klienten vid insert.
+// cases.root_case_id and cases.access_mode are filled by the cases_before_insert trigger
+// (from the parent) and are not sent by the client on insert.
 type CasesInsert = Omit<Cases["Insert"], "root_case_id" | "access_mode"> & {
   access_mode?: "inherit" | "org" | "owners";
 };

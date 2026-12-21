@@ -1,14 +1,14 @@
 -- ============================================================================
--- 0008_topics.sql – diskussionsämnen med svar i tråden (beslut 2026-12-21)
--- Spec: docs/spec/3-funktioner.md avsnitt B, "Tråd: ämnen och svar".
+-- 0008_topics.sql – discussion topics with replies in the thread (decision 2026-12-21)
+-- Spec: docs/spec/3-funktioner.md section B.
 --
---   * Ett inlägg på toppnivå är ett ÄMNE. Svar har parent_event_id = ämnet.
---     En nivå: svar på svar tillåts inte.
---   * Svar ärver ämnets synlighet (+ ämnets författare), så privat förblir privat.
---   * case_topics håller ämnets sammanställning: antal svar, senaste aktivitet
---     (tråden sorteras med senaste aktivitet överst), löst, omgjort till underärende.
---   * Händelser är fortfarande oföränderliga; löst/öppnat/omgjort skrivs som
---     händelser i ämnet så att historiken syns.
+--   * A top-level post is a TOPIC. Replies have parent_event_id = the topic.
+--     One level: replies to replies are not allowed.
+--   * Replies inherit the topic's visibility (+ the topic author), so private stays private.
+--   * case_topics holds the topic summary: reply count, latest activity
+--     (the thread is sorted with latest activity on top), resolved, converted to subcase.
+--   * Events are still immutable; resolved/reopened/converted are written as
+--     events in the topic so the history is visible.
 -- ============================================================================
 
 alter table public.case_events
@@ -21,12 +21,12 @@ alter table public.case_events add constraint case_events_event_type_check
                           'topic_resolved', 'topic_reopened', 'topic_converted', 'topic_origin'));
 
 -- ----------------------------------------------------------------------------
--- Ämnen
+-- Topics
 -- ----------------------------------------------------------------------------
 create table public.case_topics (
     topic_event_id       uuid primary key references public.case_events(id) on delete cascade,
     case_id              uuid not null references public.cases(id) on delete cascade,
-    visible_to_user_ids  uuid[],                -- kopia av ämnets synlighet (för RLS)
+    visible_to_user_ids  uuid[],                -- copy of the topic's visibility (for RLS)
     author_id            uuid,
     reply_count          int not null default 0,
     last_activity_at     timestamptz not null,
@@ -36,14 +36,14 @@ create table public.case_topics (
 );
 create index idx_case_topics_case on public.case_topics (case_id, last_activity_at desc);
 
--- Får den inloggade se händelsen (ämnet)? Samma regel som RLS på case_events.
+-- May the signed-in user see the event (topic)? Same rule as RLS on case_events.
 create or replace function public.can_see_event(p_case_id uuid, p_actor uuid, p_visible uuid[])
 returns boolean language sql stable security definer set search_path = public as $$
     select has_case_access(p_case_id)
        and (p_visible is null or p_actor = (select auth.uid()) or (select auth.uid()) = any (p_visible));
 $$;
 
--- Före insert: svar kontrolleras och ärver ämnets synlighet.
+-- Before insert: replies are checked and inherit the topic's visibility.
 create or replace function public.case_events_before_insert()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -54,15 +54,15 @@ begin
     end if;
     select * into t from case_events where id = new.parent_event_id;
     if not found or t.case_id <> new.case_id then
-        raise exception 'Ämnet finns inte i det här ärendet';
+        raise exception 'topic_not_found';
     end if;
     if t.parent_event_id is not null or t.event_type not in ('message', 'email_in') then
-        raise exception 'Det går bara att svara på ett ämne (en nivå)';
+        raise exception 'reply_to_reply_not_allowed';
     end if;
     if (select auth.uid()) is not null and not can_see_event(t.case_id, t.actor_id, t.visible_to_user_ids) then
-        raise exception 'Ämnet finns inte i det här ärendet';
+        raise exception 'topic_not_found';
     end if;
-    -- Svar ärver ämnets synlighet; ämnets författare ser alltid svaren.
+    -- Replies inherit the topic's visibility; the topic author always sees the replies.
     new.visible_to_user_ids := case
         when t.visible_to_user_ids is null then null
         else array(select distinct x from unnest(t.visible_to_user_ids || t.actor_id) as x where x is not null)
@@ -73,7 +73,7 @@ end $$;
 create trigger trg_case_events_before_insert before insert on public.case_events
     for each row execute function public.case_events_before_insert();
 
--- Efter insert: nytt ämne eller uppdaterad sammanställning.
+-- After insert: a new topic or an updated summary.
 create or replace function public.case_topics_on_event()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -81,7 +81,7 @@ begin
         insert into case_topics (topic_event_id, case_id, visible_to_user_ids, author_id, last_activity_at)
         values (new.id, new.case_id, new.visible_to_user_ids, new.actor_id, new.created_at);
     elsif new.parent_event_id is not null and new.event_type in ('message', 'email_in') then
-        -- Ett nytt svar flyttar upp ämnet och öppnar det igen om det var löst.
+        -- A new reply moves the topic up and reopens it if it was resolved.
         update case_topics
         set reply_count = reply_count + 1,
             last_activity_at = greatest(last_activity_at, new.created_at),
@@ -95,8 +95,8 @@ end $$;
 create trigger trg_case_topics_on_event after insert on public.case_events
     for each row execute function public.case_topics_on_event();
 
--- Lyft bara för inlägg, svar, statusändringar och bilagor (3.A) – inte för
--- löst/öppnat/omgjort eller ursprungstexten i ett nytt underärende.
+-- Lift only for posts, replies, status changes and attachments (3.A) – not for
+-- resolved/reopened/converted or the origin text in a new subcase.
 create or replace function public.case_events_after_insert()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -128,8 +128,8 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Markera som löst / öppna igen. Får göras av ämnets författare eller den som
--- får bidra i ärendet (inte gäster).
+-- Mark as resolved / reopen. Allowed for the topic author or anyone who
+-- may contribute to the case (not guests).
 -- ----------------------------------------------------------------------------
 create or replace function public.set_topic_resolved(p_topic uuid, p_resolved boolean)
 returns void language plpgsql security definer set search_path = public as $$
@@ -139,10 +139,10 @@ declare
 begin
     select * into t from case_topics where topic_event_id = p_topic for update;
     if not found or not can_see_event(t.case_id, t.author_id, t.visible_to_user_ids) then
-        raise exception 'Ämnet finns inte';
+        raise exception 'topic_not_found';
     end if;
     if not (t.author_id = v_me or can_contribute(t.case_id)) then
-        raise exception 'Bara ämnets författare eller den som får bidra i ärendet kan markera som löst';
+        raise exception 'topic_resolve_forbidden';
     end if;
     if (t.resolved_at is not null) = p_resolved then
         return;
@@ -156,9 +156,9 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Gör ett ämne till underärende. Underärendet skapas under ämnets ärende,
--- får ämnets text som första händelse och länkas åt båda hållen; ämnet
--- markeras som löst. Privata ämnen kan inte göras om (innehållet kunde läcka).
+-- Turn a topic into a subcase. The subcase is created under the topic's case,
+-- gets the topic text as its first event and is linked both ways; the topic
+-- is marked as resolved. Private topics cannot be converted (content could leak).
 -- ----------------------------------------------------------------------------
 create or replace function public.topic_to_subcase(p_topic uuid, p_title text)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -171,20 +171,20 @@ declare
 begin
     select * into t from case_topics where topic_event_id = p_topic for update;
     if not found or not can_see_event(t.case_id, t.author_id, t.visible_to_user_ids) then
-        raise exception 'Ämnet finns inte';
+        raise exception 'topic_not_found';
     end if;
     if t.visible_to_user_ids is not null then
-        raise exception 'Privata ämnen kan inte göras om till underärenden';
+        raise exception 'private_topic_cannot_convert';
     end if;
     if t.converted_case_id is not null then
-        raise exception 'Ämnet är redan ett underärende';
+        raise exception 'topic_already_converted';
     end if;
     if not can_contribute(t.case_id) then
-        raise exception 'Saknar behörighet att skapa underärenden här';
+        raise exception 'subcase_create_forbidden';
     end if;
     select * into e from case_events where id = p_topic;
 
-    -- Samma regler som när klienten skapar ett underärende (triggers på cases).
+    -- Same rules as when the client creates a subcase (triggers on cases).
     insert into cases (id, parent_case_id, title, created_by)
     values (v_new, t.case_id, v_title, v_me);
 
@@ -203,7 +203,7 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Behörighet
+-- Permissions
 -- ----------------------------------------------------------------------------
 alter table public.case_topics enable row level security;
 
