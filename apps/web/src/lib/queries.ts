@@ -462,34 +462,78 @@ export function useHandleReport() {
 }
 
 // ---------------------------------------------------------------------------
-// UI language (decision 2026-12-21): stored on the user, NULL = browser language.
+// UI language (decision 2026-12-21): the user's own choice (NULL = none), else the
+// organization's default, else the browser's language (resolveLocale in shared).
 // ---------------------------------------------------------------------------
 
-export function useSavedLocale(me: string | null | undefined) {
+export type MyLocale = { chosen: string | null; orgDefault: string | null };
+
+export function useMyLocale(me: string | null | undefined) {
   return useQuery({
     queryKey: ["locale", me],
     enabled: Boolean(me),
-    queryFn: async () => {
-      const { data, error } = await getSupabase()
-        .from("user_preferences")
-        .select("locale")
-        .eq("user_id", me!)
-        .maybeSingle();
+    queryFn: async (): Promise<MyLocale> => {
+      const { data, error } = await getSupabase().rpc("my_locale");
       if (error) throw error;
-      return data?.locale ?? null;
+      const row = data?.[0];
+      return { chosen: row?.chosen ?? null, orgDefault: row?.org_default ?? null };
     },
     staleTime: Infinity,
   });
 }
 
+/** Save my own choice; null = follow the organization's default again. */
 export function useSaveLocale(me: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (locale: string) => {
+    mutationFn: async (locale: string | null) => {
       if (!me) return;
       const { error } = await getSupabase().from("user_preferences").update({ locale }).eq("user_id", me);
       if (error) throw error;
     },
-    onSuccess: (_d, locale) => qc.setQueryData(["locale", me], locale),
+    onSuccess: (_d, locale) =>
+      qc.setQueryData<MyLocale>(["locale", me], (old) => ({ orgDefault: old?.orgDefault ?? null, chosen: locale })),
+  });
+}
+
+export type AdminOrg = { id: string; name: string; locale: string };
+
+/** Organizations (not personal workspaces) where I am an admin – they can set the default language. */
+export function useMyAdminOrgs(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["adminOrgs", me],
+    enabled: Boolean(me),
+    queryFn: async (): Promise<AdminOrg[]> => {
+      const { data, error } = await getSupabase()
+        .from("organization_members")
+        .select("role, organizations(id, name, org_type, locale)")
+        .eq("user_id", me!)
+        .in("role", ["owner", "admin"]);
+      if (error) throw error;
+      return (data ?? [])
+        .map((m) => m.organizations)
+        .filter((o): o is NonNullable<typeof o> => Boolean(o) && o!.org_type !== "personal")
+        .map((o) => ({ id: o.id, name: o.name, locale: o.locale }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+  });
+}
+
+export function useSetOrgLocale(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { orgId: string; locale: string }) => {
+      const { data, error } = await getSupabase()
+        .from("organizations")
+        .update({ locale: v.locale })
+        .eq("id", v.orgId)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw Object.assign(new Error("forbidden"), { code: "42501" });
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["adminOrgs", me] });
+      void qc.invalidateQueries({ queryKey: ["locale", me] });
+    },
   });
 }

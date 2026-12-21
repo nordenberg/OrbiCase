@@ -243,14 +243,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"name": string,"org_type": string,"plan_tier": string,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
+                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"locale": string,"name": string,"org_type": string,"plan_tier": string,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Relationships: [
                     {
@@ -409,6 +409,11 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "min_role"?: string,"target_org_id": string }; Returns: boolean
+                           },
+"my_locale":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "chosen": string,"org_default": string
+            }[]
                            },
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string

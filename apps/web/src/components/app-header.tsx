@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { setLocale, useLocale } from "@/lib/i18n";
+import { setLocale, setPendingChoice, useLocale } from "@/lib/i18n";
 import { useMe, useOpenReportCount, useSaveLocale } from "@/lib/queries";
 
 export function AppHeader() {
@@ -28,6 +28,9 @@ export function AppHeader() {
             </Link>
           )}
           <LanguagePicker />
+          <Link href="/settings" className="text-zinc-500 hover:text-zinc-900">
+            {t("header.settings")}
+          </Link>
           <button onClick={signOut} className="text-zinc-500 hover:text-zinc-900">
             {t("header.signOut")}
           </button>
@@ -40,14 +43,17 @@ export function AppHeader() {
 export function LanguagePicker() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const save = useSaveLocale(useMe().data);
+  const me = useMe().data;
+  const save = useSaveLocale(me);
   return (
     <select
       value={locale}
       onChange={(e) => {
         if (!isLocale(e.target.value)) return;
+        // A choice is remembered on the user; signed out, it waits until sign-in.
         setLocale(e.target.value);
-        save.mutate(e.target.value);
+        if (me) save.mutate(e.target.value);
+        else setPendingChoice(e.target.value);
       }}
       aria-label={t("header.language")}
       className="rounded-md bg-transparent text-zinc-500 hover:text-zinc-900"

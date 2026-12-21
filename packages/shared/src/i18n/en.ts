@@ -19,6 +19,7 @@ export const en: Messages = {
     reports: "Reports ({{count}})",
     signOut: "Sign out",
     language: "Language",
+    settings: "Settings",
   },
   status: {
     case: { open: "Open", waiting: "Waiting", resolved: "Resolved", closed: "Closed" },
@@ -143,6 +144,15 @@ export const en: Messages = {
     purge: "Purge",
     dismiss: "Dismiss the report",
     confirmRemove: "Delete the post? The participants will see that it was deleted, and the text is kept in the history.",
+  },
+  settings: {
+    title: "Settings",
+    myLanguage: "My language",
+    myLanguageHelp: "Your choice is saved on your account and applies on all your devices.",
+    orgDefaultOption: "Organization default ({{lang}})",
+    browserOption: "Browser language ({{lang}})",
+    orgLanguage: "Organization default language",
+    orgLanguageHelp: "Applies to members who have not chosen a language themselves.",
   },
   errors: {
     generic: "Something went wrong: {{detail}}",

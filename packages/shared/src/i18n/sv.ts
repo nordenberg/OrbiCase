@@ -18,6 +18,7 @@ export const sv = {
     reports: "Anmälningar ({{count}})",
     signOut: "Logga ut",
     language: "Språk",
+    settings: "Inställningar",
   },
   status: {
     case: { open: "Öppen", waiting: "Väntar", resolved: "Löst", closed: "Stängd" },
@@ -142,6 +143,15 @@ export const sv = {
     purge: "Radera permanent",
     dismiss: "Avvisa anmälan",
     confirmRemove: "Ta bort inlägget? Deltagarna ser att det togs bort, och texten sparas i historiken.",
+  },
+  settings: {
+    title: "Inställningar",
+    myLanguage: "Mitt språk",
+    myLanguageHelp: "Ditt val sparas på ditt konto och gäller på alla enheter.",
+    orgDefaultOption: "Organisationens standard ({{lang}})",
+    browserOption: "Webbläsarens språk ({{lang}})",
+    orgLanguage: "Organisationens standardspråk",
+    orgLanguageHelp: "Gäller medlemmar som inte själva har valt språk.",
   },
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {

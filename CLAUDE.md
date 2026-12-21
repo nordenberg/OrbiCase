@@ -55,7 +55,7 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - **Kö:** **pg-boss** (Node, Postgres `SKIP LOCKED`, i bruk sedan 2016) i samma databas – ingen ny infrastruktur. Inte pgmq/Supabase Queues (för ungt).
 - **Realtid:** Supabase Realtime Broadcast ligger bakom ett eget litet gränssnitt i `packages/shared`, så att det kan bytas mot egen WebSocket/SSE utan att appen påverkas (funktionen är relativt ny hos Supabase).
 - **Sök:** Postgres fulltext + `pg_trgm`. Flera språk i samma databas: fulltextkonfiguration per språk eller `simple` + `pg_trgm` – avgörs när sök byggs. Separat sökmotor först om det behövs.
-- **Språk (i18n):** i18next (+ react-i18next i webben). Texterna ligger i `packages/shared/src/i18n` (svenska = källspråk, engelska), delade av webb, app och worker (e-post). Användarens val i `user_preferences.locale`, annars webbläsarens språk.
+- **Språk (i18n):** i18next (+ react-i18next i webben). Texterna ligger i `packages/shared/src/i18n` (svenska = källspråk, engelska), delade av webb, app och worker (e-post). Språket väljs i ordningen: användarens eget val (`user_preferences.locale`, sparas och följer med mellan enheter) → organisationens standard (`organizations.locale`, sätts av admin; privata arbetsytor räknas inte) → webbläsarens språk. Regeln finns i `resolveLocale`.
 - **E-post:** Postmark (in- och utgående). SPF/DKIM/DMARC kontrolleras i egen kod.
 - **Integrationer:** GitHub App (REST + webhooks), Stripe Billing (graduated pricing).
 - **Test & drift:** pgTAP (varje RLS-policy), Vitest (delad logik, worker), Playwright (huvudflöden), Sentry från första piloten.

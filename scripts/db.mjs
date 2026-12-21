@@ -125,7 +125,7 @@ async function check() {
 function types() {
   const out = supabase(["gen", "types", "--lang=typescript", "--schema=public", `--remote=${JSON.stringify(DB_URL)}`]);
   writeFileSync(join(root, "packages", "shared", "src", "database.types.ts"), out);
-  console.log("Skrev packages/shared/src/database.types.ts");
+  console.log("Wrote packages/shared/src/database.types.ts");
 }
 
 const cmd = process.argv[2];

@@ -28,6 +28,20 @@ export function pickLocale(candidates: readonly (string | null | undefined)[]): 
   return DEFAULT_LOCALE;
 }
 
+/**
+ * Which language applies (decision 2026-12-21): the user's own choice, else their
+ * organization's default (personal workspaces have none), else the browser's language.
+ */
+export function resolveLocale(p: {
+  chosen?: string | null;
+  orgDefault?: string | null;
+  browser: readonly (string | null | undefined)[];
+}): Locale {
+  if (isLocale(p.chosen)) return p.chosen;
+  if (isLocale(p.orgDefault)) return p.orgDefault;
+  return pickLocale(p.browser);
+}
+
 /** A ready, synchronously initialised i18next instance for one language. */
 export function createI18n(locale: Locale): i18n {
   const instance = i18next.createInstance();

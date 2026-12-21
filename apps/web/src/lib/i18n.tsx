@@ -10,19 +10,37 @@ import {
 
 const instances = Object.fromEntries(LOCALES.map((l) => [l, createI18n(l)])) as Record<Locale, ReturnType<typeof createI18n>>;
 
-// The chosen language is kept in the browser (instant on the next visit) and on the
-// user (user_preferences.locale, so it follows them to other devices – see LocaleSync).
+// Which language applies is decided by resolveLocale (own choice → organization → browser);
+// see LocaleSync in app/providers.tsx. The browser keeps the language in use so the next
+// visit starts in it right away, and a choice made before signing in until it can be saved.
 const KEY = "orbicase.locale";
+const PENDING_KEY = "orbicase.locale.chosen";
 const listeners = new Set<() => void>();
+
+export const browserLanguages = () => navigator.languages ?? [navigator.language];
 
 function readLocale(): Locale {
   const saved = localStorage.getItem(KEY);
-  return isLocale(saved) ? saved : pickLocale(navigator.languages ?? [navigator.language]);
+  return isLocale(saved) ? saved : pickLocale(browserLanguages());
 }
 
+/** Switch the UI language on this device (does not save a choice on the user). */
 export function setLocale(locale: Locale) {
+  if (localStorage.getItem(KEY) === locale) return;
   localStorage.setItem(KEY, locale);
   listeners.forEach((l) => l());
+}
+
+/** Remember a choice made while signed out; it is saved on the user after sign-in. */
+export function setPendingChoice(locale: Locale) {
+  localStorage.setItem(PENDING_KEY, locale);
+}
+
+/** The pending choice, if any, removed from the browser. */
+export function takePendingChoice(): Locale | null {
+  const v = localStorage.getItem(PENDING_KEY);
+  localStorage.removeItem(PENDING_KEY);
+  return isLocale(v) ? v : null;
 }
 
 /** The current UI language. The server render uses the default; the browser switches right after. */
