@@ -7,8 +7,9 @@ import type { TFunction } from "i18next";
 import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useIsOrgAdmin, useMe, usePeople, usePostMessage,
-  useMyReports, usePurgeEvent, useReportEvent, useResolveTopic, useRevisions, useTopics,
+  suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useInvite, useIsOrgAdmin, useMe,
+  useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
+  useRevisions, useTopics,
 } from "@/lib/queries";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -319,10 +320,25 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
           <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
         </div>
       );
+    case "participant_added":
+    case "participant_removed": {
+      const name = meta.user_id === me ? t("common.youObject") : nameOf(t, people, meta.user_id ?? null, me);
+      const role = isRole(meta.role) ? t(`roles.${meta.role}`).toLowerCase() : "";
+      return (
+        <p className="text-xs text-zinc-500">
+          {e.event_type === "participant_added"
+            ? t("thread.participantAdded", { who, name, role, when: at })
+            : t("thread.participantRemoved", { who, name, when: at })}
+        </p>
+      );
+    }
     default:
       return null;
   }
 }
+
+const isRole = (r: unknown): r is "owner" | "participant" | "guest" =>
+  r === "owner" || r === "participant" || r === "guest";
 
 function ConvertForm({ caseId, topic, onDone }: { caseId: string; topic: Ev; onDone: () => void }) {
   const { t } = useTranslation();
@@ -456,22 +472,113 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
 /** The participant list in the right column. */
 export function People({ caseId }: { caseId: string }) {
   const { t } = useTranslation();
+  const errorText = useErrorText();
   const me = useMe().data;
   const people = ((usePeople(caseId).data ?? []) as Person[]).filter((p) => p.role);
-  const roleLabel = (role: string | null) =>
-    role === "owner" || role === "participant" || role === "guest" ? t(`roles.${role}`) : (role ?? "");
+  const iAmOwner = people.some((p) => p.user_id === me && p.role === "owner");
+  const remove = useRemoveParticipant(caseId);
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-zinc-700">{t("people.title")}</h2>
       <ul className="space-y-1 text-sm">
-        {people.map((p) => (
-          <li key={p.user_id} className="flex justify-between gap-2">
-            <span>{p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : p.display_name}</span>
-            <span className="text-xs text-zinc-500">{roleLabel(p.role)}</span>
-          </li>
-        ))}
+        {people.map((p) => {
+          const name = p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : (p.display_name ?? t("common.unknown"));
+          return (
+            <li key={p.user_id} className="group flex items-center justify-between gap-2">
+              <span className="truncate">{name}</span>
+              <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+                {iAmOwner && p.role !== "owner" && (
+                  <button
+                    onClick={() => { if (confirm(t("people.confirmRemove", { name }))) remove.mutate(p.user_id); }}
+                    className="text-zinc-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100"
+                  >
+                    {t("people.remove")}
+                  </button>
+                )}
+                {isRole(p.role) ? t(`roles.${p.role}`) : (p.role ?? "")}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <p className="mt-2 text-xs text-zinc-400">{t("people.invitesSoon")}</p>
+      {remove.isError && <p className="mt-1 text-xs text-red-600">{errorText(remove.error)}</p>}
+      {iAmOwner && <InviteForm caseId={caseId} />}
     </section>
+  );
+}
+
+/** Invite by email (owners only). The role is suggested once the address is entered. */
+function InviteForm({ caseId }: { caseId: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const invite = useInvite(caseId);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"participant" | "guest">("guest");
+  const [roleTouched, setRoleTouched] = useState(false);
+  const [done, setDone] = useState<{ email: string; created: boolean } | null>(null);
+
+  async function suggest() {
+    if (roleTouched || !email.includes("@")) return;
+    try {
+      setRole(await suggestInviteRole(caseId, email));
+    } catch {
+      // A suggestion only – the invitation itself reports real errors.
+    }
+  }
+
+  function onSubmit(ev: FormEvent) {
+    ev.preventDefault();
+    const address = email.trim();
+    if (!address) return;
+    setDone(null);
+    invite.mutate(
+      { email: address, role },
+      {
+        onSuccess: (r) => {
+          setDone({ email: address.toLowerCase(), created: r.created });
+          setEmail("");
+          setRole("guest");
+          setRoleTouched(false);
+        },
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-3 space-y-2 border-t border-zinc-200 pt-3">
+      <input
+        type="email"
+        value={email}
+        onChange={(e) => { setEmail(e.target.value); setDone(null); }}
+        onBlur={suggest}
+        placeholder={t("people.emailPlaceholder")}
+        className="w-full rounded-md border border-zinc-300 px-2 py-1 text-sm outline-none focus:border-zinc-900"
+      />
+      <div className="flex items-center gap-2">
+        <select
+          value={role}
+          onChange={(e) => { setRole(e.target.value === "participant" ? "participant" : "guest"); setRoleTouched(true); }}
+          aria-label={t("people.role")}
+          className="rounded-md border border-zinc-300 px-2 py-1 text-sm"
+        >
+          <option value="participant">{t("roles.participant")}</option>
+          <option value="guest">{t("roles.guest")}</option>
+        </select>
+        <button
+          type="submit"
+          disabled={invite.isPending || !email.trim()}
+          className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white disabled:opacity-40"
+        >
+          {invite.isPending ? t("people.inviting") : t("people.invite")}
+        </button>
+      </div>
+      {role === "guest" && <p className="text-xs text-zinc-400">{t("people.guestHint")}</p>}
+      {invite.isError && <p className="text-xs text-red-600">{errorText(invite.error)}</p>}
+      {done && (
+        <p className="text-xs text-green-700">
+          {done.created ? t("people.invitedNewAccount", { email: done.email }) : t("people.invited", { email: done.email })}
+        </p>
+      )}
+    </form>
   );
 }

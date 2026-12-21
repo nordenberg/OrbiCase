@@ -7,6 +7,7 @@ export const sv = {
     cancel: "Avbryt",
     create: "Skapa",
     you: "Du",
+    youObject: "dig",
     system: "Systemet",
     unknown: "Okänd",
     deletedUser: "Raderad användare",
@@ -86,7 +87,16 @@ export const sv = {
   },
   people: {
     title: "Deltagare",
-    invitesSoon: "Inbjudningar kommer i nästa steg.",
+    invite: "Bjud in",
+    inviting: "Bjuder in…",
+    emailPlaceholder: "E-postadress",
+    role: "Roll",
+    guestHint: "Gäst: kan läsa och svara men inte skapa ärenden i organisationen.",
+    invited: "{{email}} är tillagd.",
+    invitedNewAccount:
+      "{{email}} hade inget konto. Ett konto är skapat och ärendet ligger i personens inkorg – be hen logga in med den adressen. (Inbjudningsmejl kommer senare.)",
+    remove: "Ta bort",
+    confirmRemove: "Ta bort {{name}} från ärendet?",
   },
   thread: {
     title: "Tråd",
@@ -131,6 +141,8 @@ export const sv = {
     topicReopened: "{{who}} öppnade igen · {{when}}",
     topicConverted: "{{who}} gjorde om till underärendet <link>{{title}}</link> · {{when}}",
     topicOrigin: "Från en <link>diskussion</link> · {{who}} skrev {{when}}",
+    participantAdded: "{{who}} lade till {{name}} som {{role}} · {{when}}",
+    participantRemoved: "{{who}} tog bort {{name}} · {{when}}",
   },
   reports: {
     title: "Anmälda inlägg",
@@ -184,5 +196,13 @@ export const sv = {
     report_own_event: "Ditt eget inlägg kan du ta bort själv.",
     report_reason_required: "Skriv varför du anmäler inlägget.",
     no_open_report: "Det finns ingen öppen anmälan du kan hantera.",
+    invite_forbidden: "Bara ärendets ägare kan bjuda in och ta bort deltagare.",
+    invalid_email: "Det ser inte ut som en e-postadress.",
+    invalid_role: "Ogiltig roll.",
+    invitee_has_no_account: "Personen har inget konto än.",
+    already_participant: "Personen är redan med i ärendet.",
+    participant_not_found: "Personen är inte med i ärendet.",
+    cannot_remove_owner: "En ägare kan inte tas bort här.",
+    invite_needs_setup: "Inbjudan av personer utan konto är inte påslagen än (servernyckeln saknas).",
   },
 } as const;

@@ -537,3 +537,49 @@ export function useSetOrgLocale(me: string | null | undefined) {
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Invitations (decision 2026-12-21): only owners; role suggested by organization.
+// ---------------------------------------------------------------------------
+
+/** Suggested role for an address (participant for a colleague, otherwise guest). */
+export async function suggestInviteRole(caseId: string, email: string): Promise<"participant" | "guest"> {
+  const { data, error } = await getSupabase().rpc("suggest_invite_role", { p_case: caseId, p_email: email });
+  if (error) throw error;
+  return data === "participant" ? "participant" : "guest";
+}
+
+/** Invite through the server, which creates a dormant account when the address has none. */
+export function useInvite(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { email: string; role: "participant" | "guest" }) => {
+      const res = await fetch("/api/invite", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ caseId, email: v.email, role: v.role }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { userId?: string; created?: boolean; message?: string; code?: string };
+      if (!res.ok) throw Object.assign(new Error(body.message ?? "generic"), { code: body.code });
+      return { userId: body.userId!, created: Boolean(body.created) };
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["people", caseId] });
+      void qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+    },
+  });
+}
+
+export function useRemoveParticipant(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const { error } = await getSupabase().rpc("remove_participant", { p_case: caseId, p_user: userId });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["people", caseId] });
+      void qc.invalidateQueries({ queryKey: eventsKey(caseId) });
+    },
+  });
+}

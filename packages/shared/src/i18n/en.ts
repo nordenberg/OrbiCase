@@ -8,6 +8,7 @@ export const en: Messages = {
     cancel: "Cancel",
     create: "Create",
     you: "You",
+    youObject: "you",
     system: "System",
     unknown: "Unknown",
     deletedUser: "Deleted user",
@@ -87,7 +88,16 @@ export const en: Messages = {
   },
   people: {
     title: "Participants",
-    invitesSoon: "Invitations come in the next step.",
+    invite: "Invite",
+    inviting: "Inviting…",
+    emailPlaceholder: "Email address",
+    role: "Role",
+    guestHint: "Guest: can read and reply but not create cases in the organization.",
+    invited: "{{email}} has been added.",
+    invitedNewAccount:
+      "{{email}} had no account. One has been created and the case is in their inbox – ask them to sign in with that address. (Invitation emails come later.)",
+    remove: "Remove",
+    confirmRemove: "Remove {{name}} from the case?",
   },
   thread: {
     title: "Thread",
@@ -132,6 +142,8 @@ export const en: Messages = {
     topicReopened: "{{who}} reopened · {{when}}",
     topicConverted: "{{who}} turned this into the subcase <link>{{title}}</link> · {{when}}",
     topicOrigin: "From a <link>discussion</link> · {{who}} wrote {{when}}",
+    participantAdded: "{{who}} added {{name}} as {{role}} · {{when}}",
+    participantRemoved: "{{who}} removed {{name}} · {{when}}",
   },
   reports: {
     title: "Reported posts",
@@ -184,5 +196,13 @@ export const en: Messages = {
     report_own_event: "You can delete your own post yourself.",
     report_reason_required: "Write why you are reporting the post.",
     no_open_report: "There is no open report for you to handle.",
+    invite_forbidden: "Only the case's owners can invite and remove participants.",
+    invalid_email: "That does not look like an email address.",
+    invalid_role: "Invalid role.",
+    invitee_has_no_account: "The person has no account yet.",
+    already_participant: "The person is already in the case.",
+    participant_not_found: "The person is not in the case.",
+    cannot_remove_owner: "An owner cannot be removed here.",
+    invite_needs_setup: "Inviting people without an account is not switched on yet (the server key is missing).",
   },
 };

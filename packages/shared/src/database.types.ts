@@ -401,8 +401,14 @@ isOneToOne: false
 "event_case_admin":
 { Args: { "p_event": string }; Returns: boolean
                            },
+"find_user_by_email":
+{ Args: { "p_email": string }; Returns: string
+                           },
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean
+                           },
+"invite_to_case":
+{ Args: { "p_case": string,"p_email": string,"p_role": string }; Returns: string
                            },
 "is_case_owner":
 { Args: { "target_case_id": string }; Returns: boolean
@@ -432,6 +438,9 @@ isOneToOne: false
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
                            },
+"remove_participant":
+{ Args: { "p_case": string,"p_user": string }; Returns: undefined
+                           },
 "report_event":
 { Args: { "p_event": string,"p_reason": string }; Returns: undefined
                            },
@@ -441,11 +450,17 @@ isOneToOne: false
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined
                            },
+"suggest_invite_role":
+{ Args: { "p_case": string,"p_email": string }; Returns: string
+                           },
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[] }; Returns: undefined
                            },
 "topic_to_subcase":
 { Args: { "p_title": string,"p_topic": string }; Returns: string
+                           },
+"valid_email":
+{ Args: { "p_email": string }; Returns: boolean
                            }
           }
           Enums: {
