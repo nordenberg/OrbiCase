@@ -86,3 +86,9 @@ export function BarButton({ children, ...rest }: HTMLAttributes<HTMLButtonElemen
     </button>
   );
 }
+
+/**
+ * The one page width (header and every page), so the logo, the content and the header's
+ * right-hand links line up. Change the width here only.
+ */
+export const PAGE = "mx-auto w-full max-w-6xl px-4";

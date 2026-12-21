@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PAGE } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
@@ -19,7 +20,7 @@ export function AppHeader() {
   }
   return (
     <header className="bg-zinc-900 text-zinc-100">
-      <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+      <div className={`${PAGE} flex items-center justify-between py-3`}>
         <Link href="/inbox" className="font-semibold text-white">OrbiCase</Link>
         <div className="flex items-center gap-4 text-sm">
           {reportCount > 0 && (

@@ -11,7 +11,7 @@ import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
-import { Card, StatusBadge } from "@/components/ui";
+import { Card, PAGE, StatusBadge } from "@/components/ui";
 import { Attributes } from "./attributes";
 import { Description } from "./description";
 import { Files } from "./files";
@@ -32,7 +32,7 @@ export function CaseView() {
   }, [c, markRead]);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
+    <main className={`${PAGE} py-6`}>
       <Breadcrumb id={id} />
 
       {query.isPending && <p className="mt-6 text-sm text-zinc-500">{t("common.loading")}</p>}

@@ -2,6 +2,7 @@
 
 import { Trans, useTranslation } from "react-i18next";
 import { AppHeader } from "@/components/app-header";
+import { PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useHandleReport, useOpenReports, type OpenReport } from "@/lib/queries";
 
@@ -18,7 +19,7 @@ export default function ReportsPage() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{t("reports.title")}</h1>
         <p className="mt-1 text-sm text-zinc-500">{t("reports.intro")}</p>
 

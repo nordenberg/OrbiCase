@@ -9,7 +9,7 @@ import {
   type InboxItem, type InboxNode, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
-import { StatusBadge } from "@/components/ui";
+import { PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/lib/queries";
 
@@ -128,7 +128,7 @@ export default function InboxPage() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <main className={`${PAGE} py-6`}>
         <div className="mb-4 flex items-center justify-between gap-4">
           <nav className="flex gap-1 text-sm">
             <Pill active={tab === "inbox"} onClick={() => switchTab("inbox")}>{t("inbox.tabInbox")}</Pill>

@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES, pickLocale } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
-import { Card } from "@/components/ui";
+import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import { useMe, useMyAdminOrgs, useMyLocale, useSaveLocale, useSetOrgLocale } from "@/lib/queries";
 
@@ -25,7 +25,7 @@ export default function SettingsPage() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{t("settings.title")}</h1>
 
         <Card title={t("settings.myLanguage")} className="mt-6">
