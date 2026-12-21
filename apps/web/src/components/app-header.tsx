@@ -21,7 +21,7 @@ export function AppHeader() {
   }
   return (
     <header className="bg-zinc-900 text-zinc-100">
-      <div className={`${PAGE} flex items-center justify-between py-3`}>
+      <div className={`${PAGE} flex items-center justify-between py-2`}>
         <Link href="/inbox" aria-label="OrbiCase" className="rounded-md hover:opacity-90"><Logo /></Link>
         <div className="flex items-center gap-4 text-sm">
           {reportCount > 0 && (
