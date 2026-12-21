@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="sv" suppressHydrationWarning className={`${geistSans.variable} h-full antialiased`}>
-      <body className="min-h-full bg-zinc-50 font-sans text-zinc-900">
+      <body className="min-h-full bg-zinc-100 font-sans text-zinc-900">
         <Providers>{children}</Providers>
       </body>
     </html>

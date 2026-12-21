@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { BarButton, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   MAX_FILE_BYTES, openCaseFile, useCaseFiles, useMe, usePeople, useRemoveFile, useUploadFiles,
@@ -47,27 +48,30 @@ export function Files({ caseId }: { caseId: string }) {
   const rows = files.data ?? [];
 
   return (
-    <section
+    <Card
+      title={t("files.title")}
+      meta={rows.length > 0 ? `(${rows.length})` : null}
+      actions={
+        <>
+          <label className="flex items-center gap-1.5 text-zinc-500">
+            <input type="checkbox" checked={includeThread} onChange={(e) => setIncludeThread(e.target.checked)} />
+            {t("files.includeThread")}
+          </label>
+          <BarButton onClick={() => input.current?.click()} disabled={upload.isPending}>
+            {upload.isPending ? t("files.uploading") : t("files.add")}
+          </BarButton>
+        </>
+      }
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className={`mt-6 rounded-lg border p-4 ${dragging ? "border-blue-400 bg-blue-50" : "border-zinc-200"}`}
+      className={dragging ? "border-blue-400 ring-2 ring-blue-200" : ""}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-zinc-700">
-          {t("files.title")} {rows.length > 0 && <span className="font-normal text-zinc-500">({rows.length})</span>}
-        </h2>
-        <label className="flex items-center gap-1.5 text-xs text-zinc-500">
-          <input type="checkbox" checked={includeThread} onChange={(e) => setIncludeThread(e.target.checked)} />
-          {t("files.includeThread")}
-        </label>
-      </div>
-
-      {files.isSuccess && rows.length === 0 && <p className="mt-2 text-sm text-zinc-400">{t("files.empty")}</p>}
-      {files.isError && <p className="mt-2 text-sm text-red-600">{errorText(files.error)}</p>}
+      {files.isSuccess && rows.length === 0 && <p className="text-sm text-zinc-400">{t("files.empty")}</p>}
+      {files.isError && <p className="text-sm text-red-600">{errorText(files.error)}</p>}
 
       {rows.length > 0 && (
-        <ul className="mt-2 divide-y divide-zinc-100">
+        <ul className="-my-2 divide-y divide-zinc-100">
           {rows.map((f) => (
             <li key={f.file_id} className="group flex items-center gap-3 py-2 text-sm">
               <span className="w-10 shrink-0 rounded bg-zinc-100 px-1 py-0.5 text-center text-[10px] uppercase text-zinc-500">
@@ -98,23 +102,14 @@ export function Files({ caseId }: { caseId: string }) {
         </ul>
       )}
 
-      <div className="mt-3 flex items-center gap-2 text-sm">
-        <button
-          onClick={() => input.current?.click()}
-          disabled={upload.isPending}
-          className="rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-50 disabled:opacity-40"
-        >
-          {upload.isPending ? t("files.uploading") : t("files.add")}
-        </button>
-        <span className="text-xs text-zinc-400">{t("files.dropHint")}</span>
-        <input ref={input} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-      </div>
+      <p className={`text-xs ${dragging ? "text-blue-700" : "text-zinc-400"} ${rows.length > 0 ? "mt-4" : "mt-1"}`}>{t("files.dropHere")}</p>
+      <input ref={input} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
 
       {tooLarge.map((n) => <p key={n} className="mt-1 text-xs text-red-600">{t("files.tooLarge", { name: n })}</p>)}
       {upload.isError && <p className="mt-1 text-xs text-red-600">{errorText(upload.error)}</p>}
       {remove.isError && <p className="mt-1 text-xs text-red-600">{errorText(remove.error)}</p>}
       {openError != null && <p className="mt-1 text-xs text-red-600">{errorText(openError as { message?: string })}</p>}
-    </section>
+    </Card>
   );
 }
 

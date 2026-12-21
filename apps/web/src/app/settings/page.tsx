@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES, pickLocale } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import { Card } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import { useMe, useMyAdminOrgs, useMyLocale, useSaveLocale, useSetOrgLocale } from "@/lib/queries";
 
@@ -27,9 +28,8 @@ export default function SettingsPage() {
       <main className="mx-auto max-w-4xl px-4 py-6">
         <h1 className="text-xl font-semibold">{t("settings.title")}</h1>
 
-        <section className="mt-6">
-          <h2 className="font-medium">{t("settings.myLanguage")}</h2>
-          <p className="mt-1 text-sm text-zinc-500">{t("settings.myLanguageHelp")}</p>
+        <Card title={t("settings.myLanguage")} className="mt-6">
+          <p className="text-sm text-zinc-500">{t("settings.myLanguageHelp")}</p>
           {mine.isSuccess && (
             <select
               value={mine.data.chosen ?? ""}
@@ -47,12 +47,11 @@ export default function SettingsPage() {
             </select>
           )}
           {save.isError && <p className="mt-2 text-sm text-red-600">{errorText(save.error)}</p>}
-        </section>
+        </Card>
 
         {(orgs.data?.length ?? 0) > 0 && (
-          <section className="mt-8">
-            <h2 className="font-medium">{t("settings.orgLanguage")}</h2>
-            <p className="mt-1 text-sm text-zinc-500">{t("settings.orgLanguageHelp")}</p>
+          <Card title={t("settings.orgLanguage")} className="mt-4">
+            <p className="text-sm text-zinc-500">{t("settings.orgLanguageHelp")}</p>
             <ul className="mt-2 space-y-2">
               {orgs.data!.map((o) => (
                 <li key={o.id} className="flex items-center gap-3 text-sm">
@@ -70,7 +69,7 @@ export default function SettingsPage() {
               ))}
             </ul>
             {setOrgLocale.isError && <p className="mt-2 text-sm text-red-600">{errorText(setOrgLocale.error)}</p>}
-          </section>
+          </Card>
         )}
       </main>
     </>

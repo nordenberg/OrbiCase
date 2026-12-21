@@ -74,6 +74,7 @@ export const sv = {
     },
   },
   case: {
+    details: "Detaljer",
     assignee: "Ansvarig",
     noAssignee: "Ingen",
     dueDate: "Deadline",
@@ -133,7 +134,7 @@ export const sv = {
   files: {
     title: "Filer",
     add: "Lägg till fil",
-    dropHint: "eller dra filer hit",
+    dropHere: "Dra filer hit för att lägga till dem.",
     includeThread: "Visa även filer från tråden",
     empty: "Inga filer än.",
     uploading: "Laddar upp…",

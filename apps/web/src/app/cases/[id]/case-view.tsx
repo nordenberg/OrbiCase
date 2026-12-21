@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  buildCaseTree, normalizeCaseTitle, statusKey, type TreeNode,
+  buildCaseTree, normalizeCaseTitle, type TreeNode,
 } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
+import { Card, StatusBadge } from "@/components/ui";
 import { Attributes } from "./attributes";
 import { Description } from "./description";
 import { Files } from "./files";
@@ -43,24 +44,31 @@ export function CaseView() {
       {c && (
         // Left ~70 %: title and thread. Right ~30 %: status, participants, subcases (3.B).
         <div className="mt-3 grid gap-4 lg:grid-cols-[7fr_3fr]">
-          <article className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h1 className="text-2xl font-semibold">{c.title}</h1>
-            <p className="mt-2 text-xs text-zinc-400">
-              {c.kind === "project" ? `${t("common.project")} · ` : ""}
-              {t("case.created", { date: format.dateTimeLong(c.created_at) })}
-            </p>
+          <div className="min-w-0 space-y-4">
+            <Card>
+              <div className="flex items-start justify-between gap-4">
+                <h1 className="text-2xl font-semibold">{c.title}</h1>
+                <StatusBadge status={c.status} kind={c.kind} />
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">
+                {c.kind === "project" ? `${t("common.project")} · ` : ""}
+                {t("case.created", { date: format.dateTimeLong(c.created_at) })}
+              </p>
+            </Card>
             <Description key={c.id} caseId={c.id} initial={c.description_json} />
             <Files caseId={c.id} />
             <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
-          </article>
+          </div>
 
-          <aside className="space-y-6 rounded-lg border border-zinc-200 bg-white p-5">
-            <Attributes c={c} />
+          <aside className="space-y-4">
+            <Card title={t("case.details")}>
+              <Attributes c={c} />
+            </Card>
             <People caseId={c.id} />
             {c.depth < 5 ? (
               <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
             ) : (
-              <p className="text-sm text-zinc-500">{t("case.maxDepth")}</p>
+              <Card><p className="text-sm text-zinc-500">{t("case.maxDepth")}</p></Card>
             )}
           </aside>
         </div>
@@ -113,16 +121,9 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
   }
 
   return (
-    <section>
-      <h2 className="mb-2 text-sm font-semibold text-zinc-700">
-        {t("case.subcases")}{" "}
-        {rows.length > 0 && (
-          <span className="font-normal text-zinc-500">· {t("case.subcasesDone", { done, total: rows.length })}</span>
-        )}
-      </h2>
-
+    <Card title={t("case.subcases")} meta={rows.length > 0 ? t("case.subcasesDone", { done, total: rows.length }) : null}>
       {tree.length > 0 && (
-        <ul className="mb-2 rounded-lg border border-zinc-200 py-1">
+        <ul className="-mx-4 -mt-4 mb-3 border-b border-zinc-100 py-1">
           {tree.map((n) => <SubcaseNode key={n.item.id} node={n} level={0} />)}
         </ul>
       )}
@@ -137,7 +138,7 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
         />
       </form>
       {create.isError && <p className="mt-1 text-sm text-red-600">{t("case.createFailed", { detail: errorText(create.error) })}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -159,7 +160,7 @@ function SubcaseNode({ node, level }: { node: TreeNode<Sub>; level: number }) {
           </span>
         )}
         {r.kind === "project" && <span className="text-xs text-zinc-500">{t("common.project")}</span>}
-        <span className="text-xs text-zinc-500">{t(statusKey(r.status, r.kind))}</span>
+        <StatusBadge status={r.status} kind={r.kind} />
       </Link>
       {node.children.length > 0 && (
         <ul>{node.children.map((c) => <SubcaseNode key={c.item.id} node={c} level={level + 1} />)}</ul>

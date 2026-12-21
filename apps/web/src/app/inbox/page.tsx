@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle, statusKey,
+  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle,
   type InboxItem, type InboxNode, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import { StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/lib/queries";
 
@@ -252,7 +253,7 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
             <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>
           )}
         </span>
-        <span className="shrink-0 text-xs text-zinc-500">{t(statusKey(row.case_status, row.case_kind))}</span>
+        <StatusBadge status={row.case_status} kind={row.case_kind} />
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{format.relative(row.last_activity_at)}</span>
       </Link>
       <button

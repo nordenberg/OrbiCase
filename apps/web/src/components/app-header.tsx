@@ -18,20 +18,20 @@ export function AppHeader() {
     router.refresh();
   }
   return (
-    <header className="border-b border-zinc-200 bg-white">
+    <header className="bg-zinc-900 text-zinc-100">
       <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-        <Link href="/inbox" className="font-semibold">OrbiCase</Link>
+        <Link href="/inbox" className="font-semibold text-white">OrbiCase</Link>
         <div className="flex items-center gap-4 text-sm">
           {reportCount > 0 && (
-            <Link href="/reports" className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800 hover:bg-amber-200">
+            <Link href="/reports" className="rounded-full bg-amber-400 px-2.5 py-0.5 font-medium text-zinc-900 hover:bg-amber-300">
               {t("header.reports", { count: reportCount })}
             </Link>
           )}
-          <LanguagePicker />
-          <Link href="/settings" className="text-zinc-500 hover:text-zinc-900">
+          <LanguagePicker tone="dark" />
+          <Link href="/settings" className="text-zinc-300 hover:text-white">
             {t("header.settings")}
           </Link>
-          <button onClick={signOut} className="text-zinc-500 hover:text-zinc-900">
+          <button onClick={signOut} className="text-zinc-300 hover:text-white">
             {t("header.signOut")}
           </button>
         </div>
@@ -40,7 +40,7 @@ export function AppHeader() {
   );
 }
 
-export function LanguagePicker() {
+export function LanguagePicker({ tone = "light" }: { tone?: "light" | "dark" }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const me = useMe().data;
@@ -56,7 +56,9 @@ export function LanguagePicker() {
         else setPendingChoice(e.target.value);
       }}
       aria-label={t("header.language")}
-      className="rounded-md bg-transparent text-zinc-500 hover:text-zinc-900"
+      className={`rounded-md bg-transparent ${
+        tone === "dark" ? "text-zinc-300 hover:text-white [&>option]:text-zinc-900" : "text-zinc-500 hover:text-zinc-900"
+      }`}
     >
       {LOCALES.map((l) => (
         <option key={l} value={l}>{t(`languages.${l}`)}</option>

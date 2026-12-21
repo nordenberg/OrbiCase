@@ -82,5 +82,6 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - Realtid: Broadcast på privata kanaler, aldrig `postgres_changes` för användardata.
 - Ingen affärslogik som bara finns i klienten.
 - **Engelska** i kod, databas, kommentarer, tester och commit-meddelanden. Specen (`docs/spec`) och CLAUDE.md skrivs på svenska tills vidare.
+- **Utseende:** grå bakgrund, vita kort med rubrikrad (`Card`), status som färgad etikett (`StatusBadge`), mörkt sidhuvud – byggstenarna i `apps/web/src/components/ui.tsx`. Använd dem i stället för egna ramar, så ändras en nyans på ett ställe. Färg betyder något (status, prio, privat, markering) – inga dekorfärger.
 - **Ingen text som användaren ser skrivs i koden.** Alla texter ligger i språkfilerna i `packages/shared/src/i18n` (svenska är källan; engelska måste ha samma nycklar, annars går bygget inte igenom). Datum och tal via `useFormat()`, fel via `useErrorText()`.
 - **Databasen skickar felkoder, aldrig meningar** (`raise exception 'event_not_found'`); appen översätter dem (`errors.*`). Databasen sparar aldrig översatt text – systemhändelser sparas som typ + data och blir text i appen.

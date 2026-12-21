@@ -14,6 +14,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import imageCompression from "browser-image-compression";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
+import { Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { uploadCaseFile, useCanContribute, useImageUrl, useMe, usePeople, useUpdateCase } from "@/lib/queries";
 
@@ -145,21 +146,22 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
   const readOnlyEmpty = !canEdit && editor.isEmpty;
 
   return (
-    <section className="mt-5">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-zinc-700">{t("description.title")}</h2>
-        <span className="text-xs text-zinc-400">
+    <Card
+      title={t("description.title")}
+      actions={
+        <span className="text-zinc-400">
           {uploading > 0 && t("description.imageUploading")}
           {uploading === 0 && status === "saving" && t("description.saving")}
           {uploading === 0 && status === "saved" && t("description.saved")}
           {uploading === 0 && status === "error" && <span className="text-red-600">{t("description.unsaved")}</span>}
         </span>
-      </div>
+      }
+    >
       {canEdit && <Toolbar editor={editor} />}
       {readOnlyEmpty ? (
         <p className="text-sm text-zinc-400">{t("description.empty")}</p>
       ) : (
-        <div className={canEdit ? "rounded-md border border-zinc-200 px-3 py-2 focus-within:border-zinc-400" : ""}>
+        <div className={canEdit ? "rounded-md border border-transparent px-3 py-2 hover:border-zinc-200 focus-within:border-zinc-300" : ""}>
           <PeopleContext.Provider value={who}>
             <EditorContent editor={editor} />
           </PeopleContext.Provider>
@@ -168,7 +170,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
       {canEdit && <p className="mt-1 text-xs text-zinc-400">{t("description.priorityHint")}</p>}
       {status === "error" && update.error && <p className="mt-1 text-xs text-red-600">{errorText(update.error)}</p>}
       {uploadError != null && <p className="mt-1 text-xs text-red-600">{errorText(uploadError as { message?: string })}</p>}
-    </section>
+    </Card>
   );
 }
 

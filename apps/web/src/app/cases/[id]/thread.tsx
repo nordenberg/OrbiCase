@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from "@orbicase/shared";
+import { Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useEvents, useInvite, useIsOrgAdmin, useMe,
@@ -41,8 +42,7 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
   const ctx = { caseId, kind, me, people, isAdmin };
 
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-sm font-semibold text-zinc-700">{t("thread.title")}</h2>
+    <Card title={t("thread.title")}>
       <Composer caseId={caseId} people={people} myId={me} />
 
       {events.isError && <p className="mt-4 text-sm text-red-600">{t("thread.loadFailed", { detail: errorText(events.error) })}</p>}
@@ -59,7 +59,7 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
           ),
         )}
       </ol>
-    </section>
+    </Card>
   );
 }
 
@@ -485,9 +485,8 @@ export function People({ caseId }: { caseId: string }) {
   const iAmOwner = people.some((p) => p.user_id === me && p.role === "owner");
   const remove = useRemoveParticipant(caseId);
   return (
-    <section>
-      <h2 className="mb-2 text-sm font-semibold text-zinc-700">{t("people.title")}</h2>
-      <ul className="space-y-1 text-sm">
+    <Card title={t("people.title")} meta={people.length > 0 ? `(${people.length})` : null}>
+      <ul className="space-y-1.5 text-sm">
         {people.map((p) => {
           const name = p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : (p.display_name ?? t("common.unknown"));
           return (
@@ -510,7 +509,7 @@ export function People({ caseId }: { caseId: string }) {
       </ul>
       {remove.isError && <p className="mt-1 text-xs text-red-600">{errorText(remove.error)}</p>}
       {iAmOwner && <InviteForm caseId={caseId} />}
-    </section>
+    </Card>
   );
 }
 

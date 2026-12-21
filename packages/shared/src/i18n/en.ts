@@ -75,6 +75,7 @@ export const en: Messages = {
     },
   },
   case: {
+    details: "Details",
     assignee: "Assignee",
     noAssignee: "None",
     dueDate: "Deadline",
@@ -134,7 +135,7 @@ export const en: Messages = {
   files: {
     title: "Files",
     add: "Add file",
-    dropHint: "or drop files here",
+    dropHere: "Drop files here to add them.",
     includeThread: "Also show files from the thread",
     empty: "No files yet.",
     uploading: "Uploading…",
