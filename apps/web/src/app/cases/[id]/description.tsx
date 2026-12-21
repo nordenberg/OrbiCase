@@ -10,6 +10,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
 import { toWebp } from "@/lib/images";
 import { StoredImage } from "@/components/stored-image";
 import { TextSelection } from "@tiptap/pm/state";
@@ -95,6 +96,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
       ChecklistList,
       PriorityTaskItem.configure({ nested: true }),
       StoredImage,
+      TableKit.configure({ table: { resizable: true } }),
       Placeholder.configure({ placeholder: t("description.placeholder") }),
     ],
     content: (initial as object | null) ?? "",
@@ -183,6 +185,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       bullet: e.isActive("bulletList"),
       ordered: e.isActive("orderedList"),
       task: e.isActive("taskList"),
+      table: e.isActive("table"),
     }),
   });
   const btn = (active: boolean) =>
@@ -199,6 +202,18 @@ function Toolbar({ editor }: { editor: Editor }) {
         if (!state.task) focusNewPriority = true;
         chain().toggleTaskList().run();
       }}>☑</button>
+      <button type="button" title={t("description.table")} className={btn(state.table)} onClick={() => {
+        if (!state.table) chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+      }}>▦</button>
+      {state.table && (
+        <span className="ml-1 flex items-center gap-0.5 border-l border-zinc-300 pl-1">
+          <button type="button" title={t("description.addRow")} className={btn(false)} onClick={() => chain().addRowAfter().run()}>+≡</button>
+          <button type="button" title={t("description.addColumn")} className={btn(false)} onClick={() => chain().addColumnAfter().run()}>+⫼</button>
+          <button type="button" title={t("description.deleteRow")} className={btn(false)} onClick={() => chain().deleteRow().run()}>−≡</button>
+          <button type="button" title={t("description.deleteColumn")} className={btn(false)} onClick={() => chain().deleteColumn().run()}>−⫼</button>
+          <button type="button" title={t("description.deleteTable")} className={`${btn(false)} hover:text-red-600`} onClick={() => chain().deleteTable().run()}>✕</button>
+        </span>
+      )}
     </div>
   );
 }

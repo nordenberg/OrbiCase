@@ -110,6 +110,12 @@ export const sv = {
     confirmRemove: "Ta bort {{name}} från ärendet?",
   },
   description: {
+    table: "Infoga tabell",
+    addRow: "Lägg till rad under",
+    addColumn: "Lägg till kolumn till höger",
+    deleteRow: "Ta bort raden",
+    deleteColumn: "Ta bort kolumnen",
+    deleteTable: "Ta bort tabellen",
     title: "Beskrivning",
     placeholder: "Skriv en beskrivning… Klistra in skärmklipp med Ctrl+V.",
     empty: "Ingen beskrivning.",

@@ -111,6 +111,12 @@ export const en: Messages = {
     confirmRemove: "Remove {{name}} from the case?",
   },
   description: {
+    table: "Insert table",
+    addRow: "Add row below",
+    addColumn: "Add column to the right",
+    deleteRow: "Delete row",
+    deleteColumn: "Delete column",
+    deleteTable: "Delete table",
     title: "Description",
     placeholder: "Write a description… Paste screenshots with Ctrl+V.",
     empty: "No description.",
