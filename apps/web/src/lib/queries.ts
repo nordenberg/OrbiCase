@@ -4,18 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InboxItem } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
-export const inboxKey = ["inbox"] as const;
+export type InboxView = "inbox" | "done";
+export const inboxKey = (view: InboxView) => ["inbox", view] as const;
 export const caseKey = (id: string) => ["case", id] as const;
 
-/** Inkorgen: läser bara user_inbox_items (JOIN-fritt, avsnitt 3.A). */
-export function useInbox() {
+/** Inkorgen: läser bara user_inbox_items (JOIN-fritt, avsnitt 3.A). "done" = det jag tryckt E på. */
+export function useInbox(view: InboxView = "inbox") {
   return useQuery({
-    queryKey: inboxKey,
+    queryKey: inboxKey(view),
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("user_inbox_items")
         .select("*")
-        .eq("inbox_state", "inbox")
+        .eq("inbox_state", view)
         .order("last_activity_at", { ascending: false })
         .limit(200);
       if (error) throw error;
@@ -34,8 +35,8 @@ export function useCreateCase() {
       if (error) throw error;
     },
     onMutate: async ({ id, title }) => {
-      await qc.cancelQueries({ queryKey: inboxKey });
-      const previous = qc.getQueryData<InboxItem[]>(inboxKey);
+      await qc.cancelQueries({ queryKey: inboxKey("inbox") });
+      const previous = qc.getQueryData<InboxItem[]>(inboxKey("inbox"));
       const optimistic: InboxItem = {
         user_id: "", case_origin: "", case_id: id, identity_id: null, identity_type: "personal",
         my_role: "owner", owner_org_id: "", org_name: null, case_title: title, case_kind: "case",
@@ -45,13 +46,13 @@ export function useCreateCase() {
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
         last_activity_at: new Date().toISOString(),
       };
-      qc.setQueryData<InboxItem[]>(inboxKey, (old) => [optimistic, ...(old ?? [])]);
+      qc.setQueryData<InboxItem[]>(inboxKey("inbox"), (old) => [optimistic, ...(old ?? [])]);
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(inboxKey, ctx.previous);
+      if (ctx?.previous) qc.setQueryData(inboxKey("inbox"), ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: inboxKey }),
+    onSettled: () => qc.invalidateQueries({ queryKey: inboxKey("inbox") }),
   });
 }
 
@@ -68,17 +69,27 @@ export function useUpdateInboxItem() {
       if (error) throw error;
     },
     onMutate: async (v) => {
-      await qc.cancelQueries({ queryKey: inboxKey });
-      const previous = qc.getQueryData<InboxItem[]>(inboxKey);
-      qc.setQueryData<InboxItem[]>(inboxKey, (old) =>
-        (old ?? [])
-          .map((r) => (r.case_id === v.case_id ? { ...r, ...v } : r))
-          .filter((r) => r.inbox_state === "inbox"),
-      );
+      await qc.cancelQueries({ queryKey: ["inbox"] });
+      const previous = {
+        inbox: qc.getQueryData<InboxItem[]>(inboxKey("inbox")),
+        done: qc.getQueryData<InboxItem[]>(inboxKey("done")),
+      };
+      for (const view of ["inbox", "done"] as const) {
+        qc.setQueryData<InboxItem[]>(inboxKey(view), (old) =>
+          old
+            ?.map((r) => (r.case_id === v.case_id ? { ...r, ...v } : r))
+            .filter((r) => r.inbox_state === view),
+        );
+      }
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(inboxKey, ctx.previous);
+      if (!ctx) return;
+      qc.setQueryData(inboxKey("inbox"), ctx.previous.inbox);
+      qc.setQueryData(inboxKey("done"), ctx.previous.done);
+    },
+    onSettled: (_d, _e, v) => {
+      if (v.inbox_state) qc.invalidateQueries({ queryKey: ["inbox"] });
     },
   });
 }
