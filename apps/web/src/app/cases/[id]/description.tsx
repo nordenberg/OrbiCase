@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState,
@@ -15,7 +15,11 @@ import imageCompression from "browser-image-compression";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { uploadCaseFile, useCanContribute, useImageUrl, useUpdateCase } from "@/lib/queries";
+import { uploadCaseFile, useCanContribute, useImageUrl, useMe, usePeople, useUpdateCase } from "@/lib/queries";
+
+/** Names for user ids inside the document (checklist "ticked by"), and my own id. */
+type Who = { me: string | null; nameOf: (id: string) => string };
+const PeopleContext = createContext<Who>({ me: null, nameOf: (id) => id });
 
 /**
  * The case description (3.B, 3.E): Tiptap with checklist (priority 1/2/3 per item) and pasted
@@ -27,6 +31,18 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
   const { t } = useTranslation();
   const errorText = useErrorText();
   const canEdit = useCanContribute(caseId).data ?? false;
+  const me = useMe().data ?? null;
+  const peopleData = usePeople(caseId).data;
+  const who = useMemo<Who>(() => ({
+    me,
+    nameOf: (id: string) => {
+      if (id === me) return t("common.you");
+      const p = ((peopleData ?? []) as { user_id: string; display_name: string | null; is_erased: boolean }[])
+        .find((x) => x.user_id === id);
+      if (!p || p.is_erased) return t("common.deletedUser");
+      return p.display_name ?? t("common.unknown");
+    },
+  }), [me, peopleData, t]);
   const update = useUpdateCase(caseId);
   const [status, setStatus] = useState<"idle" | "dirty" | "saving" | "saved" | "error">("idle");
   const [uploading, setUploading] = useState(0);
@@ -144,7 +160,9 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
         <p className="text-sm text-zinc-400">{t("description.empty")}</p>
       ) : (
         <div className={canEdit ? "rounded-md border border-zinc-200 px-3 py-2 focus-within:border-zinc-400" : ""}>
-          <EditorContent editor={editor} />
+          <PeopleContext.Provider value={who}>
+            <EditorContent editor={editor} />
+          </PeopleContext.Provider>
         </div>
       )}
       {canEdit && <p className="mt-1 text-xs text-zinc-400">{t("description.priorityHint")}</p>}
@@ -202,6 +220,13 @@ const PriorityTaskItem = TaskItem.extend({
           return v === 1 || v === 2 || v === 3 ? v : null;
         },
         renderHTML: (attrs: { priority?: number | null }) => (attrs.priority ? { "data-priority": String(attrs.priority) } : {}),
+      },
+      // Who ticked it (user id – the name is looked up when shown, like in the thread).
+      checkedBy: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-checked-by"),
+        renderHTML: (attrs: { checkedBy?: string | null }) => (attrs.checkedBy ? { "data-checked-by": attrs.checkedBy } : {}),
       },
       // When the item was ticked (ISO time, language-free); shown after the text.
       checkedAt: {
@@ -276,6 +301,8 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const checked = Boolean(node.attrs.checked);
   const priority = (node.attrs.priority as number | null) ?? null;
   const checkedAt = (node.attrs.checkedAt as string | null) ?? null;
+  const checkedBy = (node.attrs.checkedBy as string | null) ?? null;
+  const who = useContext(PeopleContext);
   const format = useFormat();
   const editable = editor.isEditable;
   const prioRef = useRef<HTMLInputElement>(null);
@@ -312,7 +339,11 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
           checked={checked}
           disabled={!editable}
           onChange={(e) => {
-            updateAttributes({ checked: e.target.checked, checkedAt: e.target.checked ? new Date().toISOString() : null });
+            updateAttributes({
+              checked: e.target.checked,
+              checkedAt: e.target.checked ? new Date().toISOString() : null,
+              checkedBy: e.target.checked ? who.me : null,
+            });
             sortChecklist(editor, getPos());
           }}
           aria-label={t("description.done")}
@@ -358,6 +389,7 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
       <NodeViewContent className="task-text" />
       <span contentEditable={false} className="task-date" title={checkedAt ? format.dateTimeLong(checkedAt) : undefined}>
         {checked && checkedAt ? format.date(checkedAt) : ""}
+        {checked && checkedBy ? ` · ${who.nameOf(checkedBy)}` : ""}
       </span>
     </NodeViewWrapper>
   );
