@@ -211,11 +211,11 @@ function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; r
   return (
     <>
       {node.row ? (
-        <InboxRow {...rowProps(node.row)} level={level} label="" />
+        <InboxRow {...rowProps(node.row)} level={level} label="" isRoot={level === 0} />
       ) : (
         // Intermediate heading: I am not part of this level – title without a link (like the breadcrumb, 3.B).
         <li
-          className="py-2 pr-4 text-sm text-zinc-400"
+          className={level === 0 ? `${ROOT_ROW} cursor-default py-3 pr-4 text-zinc-400` : "cursor-default py-2 pr-4 text-sm text-zinc-400"}
           style={{ paddingLeft: 16 + level * 24 }}
           title={t("inbox.notMember")}
         >
@@ -227,12 +227,17 @@ function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; r
   );
 }
 
-function InboxRow({ row, selected, onSelect, onToggleDone, label, level }: RowProps & { label: string; level: number }) {
+// Root case (project view): a grey group heading. The active row: faint blue with a blue edge
+// on the left, so the selection shows without relying on colour alone (decision 2026-12-21).
+const ROOT_ROW = "bg-zinc-100 font-semibold";
+const SELECTED_ROW = "bg-blue-50 shadow-[inset_3px_0_0_var(--color-blue-500)]";
+
+function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isRoot = false }: RowProps & { label: string; level: number; isRoot?: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const isDone = row.inbox_state === "done";
   return (
-    <li className={`group flex items-center ${selected ? "bg-zinc-100" : ""}`} onMouseEnter={onSelect}>
+    <li className={`group flex items-center ${isRoot ? "font-semibold" : ""} ${selected ? SELECTED_ROW : isRoot ? ROOT_ROW : ""}`} onMouseEnter={onSelect}>
       <Link
         href={`/cases/${row.case_id}`}
         className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 ${level > 0 ? "text-sm" : ""}`}
