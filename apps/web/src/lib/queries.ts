@@ -104,3 +104,78 @@ export function useCase(id: string) {
     },
   });
 }
+
+export const subcasesKey = (id: string) => ["subcases", id] as const;
+
+/** Underärenden jag har åtkomst till (även ärvd), i den ordning de skapades. */
+export function useSubcases(parentId: string) {
+  return useQuery({
+    queryKey: subcasesKey(parentId),
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("cases")
+        .select("id, title, kind, status, assignee_id, due_date, access_mode, created_at")
+        .eq("parent_case_id", parentId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Sökväg ovanför ärendet. Ärenden utan åtkomst visas bara med rubrik. */
+export function useBreadcrumb(id: string) {
+  return useQuery({
+    queryKey: ["breadcrumb", id],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("case_breadcrumb", { p_case_id: id });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Underärende: rubrik + Enter. Syns direkt i listan. */
+export function useCreateSubcase(parentId: string) {
+  const qc = useQueryClient();
+  type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
+  return useMutation({
+    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+      const { error } = await getSupabase().from("cases").insert({ id, parent_case_id: parentId, title });
+      if (error) throw error;
+    },
+    onMutate: async ({ id, title }) => {
+      await qc.cancelQueries({ queryKey: subcasesKey(parentId) });
+      const previous = qc.getQueryData<Sub[]>(subcasesKey(parentId));
+      const optimistic: Sub = {
+        id, title, kind: "case", status: "open", assignee_id: null, due_date: null,
+        access_mode: "inherit", created_at: new Date().toISOString(),
+      };
+      qc.setQueryData<Sub[]>(subcasesKey(parentId), (old) => [...(old ?? []), optimistic]);
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(subcasesKey(parentId), ctx.previous);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: subcasesKey(parentId) });
+      qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}
+
+/** Ändra fält på ärendet (t.ex. status). */
+export function useUpdateCase(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: { status?: "open" | "waiting" | "resolved" | "closed"; title?: string }) => {
+      const { error } = await getSupabase().from("cases").update(patch).eq("id", id);
+      if (error) throw error;
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: caseKey(id) });
+      qc.invalidateQueries({ queryKey: ["subcases"] });
+      qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}

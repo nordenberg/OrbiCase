@@ -225,6 +225,11 @@ isOneToOne: false
 "can_contribute":
 { Args: { "target_case_id": string }; Returns: boolean
                            },
+"case_breadcrumb":
+{ Args: { "p_case_id": string }; Returns: {
+              "has_access": boolean,"id": string,"kind": string,"title": string
+            }[]
+                           },
 "current_origin":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
