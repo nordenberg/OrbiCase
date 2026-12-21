@@ -157,7 +157,7 @@ Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, inne
 **Checklista** – innehåll i ett ärende, inte underärenden.
 - Ligger i `cases.description_json` som Tiptap `TaskList`/`TaskItem` med kryssrutor.
 - Prio per punkt: attribut `priority: 1 | 2 | 3 | null` på `TaskItem` (1 = viktigast, standard ingen). Checklistan visas i **tre kolumner** (beslut 2026-12-21): kryssruta | prio | text. I prio-kolumnen skriver man siffran och den blir en färgad etikett; `Alt+1/2/3` och `Alt+0` fungerar också från texten.
-- **Rubrik och sortering** (beslut 2026-12-21, ersätter "sortering ändrar bara visningen"): ovanför checklistan visas rubriken "Checklista" på användarens språk (visas av appen, sparas inte i dokumentet). När man lämnar prio-fältet eller kryssar i en punkt sorteras listan om och den nya ordningen sparas: ej klara efter prio 1, 2, 3, sedan utan prio; klara längst ned. Ordningen inom varje grupp behålls.
+- **Rubrik och sortering** (beslut 2026-12-21, ersätter "sortering ändrar bara visningen"): ovanför checklistan visas rubriken "Checklista" på användarens språk (visas av appen, sparas inte i dokumentet). När man lämnar prio-fältet eller kryssar i en punkt sorteras listan om och den nya ordningen sparas: ej klara efter prio 1, 2, 3, sedan utan prio; klara längst ned. Ordningen inom varje grupp behålls. Klar punkt: hela raden nedtonad + texten överstruken + grön bock, ingen bakgrundsfärg.
 - Påverkar inte inkorg eller kapacitet. Behöver en punkt ansvarig, deadline eller tid ska den vara ett underärende.
 - Begränsning i v1: samtidig redigering = sista sparning vinner. Senare: Yjs eller punkter som egna rader (även om vi vill kunna söka på prio över ärenden).
 

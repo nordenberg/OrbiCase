@@ -26,4 +26,11 @@
 .case-doc .task-cell { display: flex; align-items: center; height: 1.5rem; user-select: none; }
 .case-doc .task-text { min-width: 0; line-height: 1.5rem; }
 .case-doc .task-text > p { margin: 0; }
-.case-doc .task-row.is-checked > .task-text > p { color: var(--color-zinc-400); text-decoration: line-through; }
+/* Done (decision 2026-12-21): the whole row dimmed + the text struck through, a green tick.
+   No background colour – it would compete with the priority labels and the blue selection. */
+.case-doc .task-row input[type="checkbox"] { accent-color: var(--color-green-600); cursor: pointer; }
+.case-doc .task-row.is-checked > .task-cell:nth-child(2),
+.case-doc .task-row.is-checked > .task-text { opacity: 0.5; }
+.case-doc .task-row.is-checked > .task-text p { text-decoration: line-through; text-decoration-color: var(--color-zinc-500); }
+/* An open item inside a done one keeps its own look. */
+.case-doc .task-row.is-checked .task-row:not(.is-checked) p { text-decoration: none; }
