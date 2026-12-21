@@ -54,6 +54,8 @@ export const en: Messages = {
     overdue: "The deadline has passed",
     dueToday: "Due today",
     sortBy: "Sort by {{column}}",
+    showMore: "Show more",
+    loadingAll: "Loading all cases … ({{count}} so far)",
     newCase: "New case – type a title and press Enter",
     doneIntro:
       "Cases you have marked as done. They remain for the other participants and come back to your inbox by themselves when something new happens.",

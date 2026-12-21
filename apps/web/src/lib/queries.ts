@@ -1,28 +1,56 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Database, InboxItem, Json } from "@orbicase/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import type { Database, InboxItem, InboxSort, Json } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
 export type InboxTab = "inbox" | "done";
-export const inboxKey = (view: InboxTab) => ["inbox", view] as const;
+export const inboxKey = (view: InboxTab, sort?: InboxSort) => (sort ? ["inbox", view, sort] : ["inbox", view]) as readonly unknown[];
 export const caseKey = (id: string) => ["case", id] as const;
 
-/** The inbox: reads only user_inbox_items (JOIN-free, section 3.A). "done" = what I pressed E on. */
-export function useInbox(view: InboxTab = "inbox") {
-  return useQuery({
-    queryKey: inboxKey(view),
-    queryFn: async () => {
-      const { data, error } = await getSupabase()
-        .from("user_inbox_items")
-        .select("*")
-        .eq("inbox_state", view)
-        .order("last_activity_at", { ascending: false })
-        .limit(200);
+export const INBOX_PAGE = 100;
+type InboxPages = InfiniteData<InboxItem[], number>;
+
+/**
+ * The inbox: reads only user_inbox_items (JOIN-free, section 3.A). "done" = what I pressed E on.
+ * Sorted and paged by the database (indexes idx_inbox_due / idx_inbox_activity), 100 rows a page,
+ * so nothing is left out however many cases one has. The order matches inboxList() in shared.
+ */
+export function useInbox(view: InboxTab, sort: InboxSort) {
+  const q = useInfiniteQuery({
+    queryKey: inboxKey(view, sort),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      let query = getSupabase().from("user_inbox_items").select("*").eq("inbox_state", view);
+      query = sort === "due"
+        ? query.order("due_date", { ascending: true, nullsFirst: false }).order("last_activity_at", { ascending: false })
+        : query.order("last_activity_at", { ascending: false });
+      const { data, error } = await query.order("case_id").range(pageParam, pageParam + INBOX_PAGE - 1);
       if (error) throw error;
       return data;
     },
+    getNextPageParam: (last, all) => (last.length < INBOX_PAGE ? undefined : all.length * INBOX_PAGE),
   });
+  // Pages are read by offset: a row that moved between two page reads could show twice – keep the first.
+  const seen = new Set<string>();
+  const rows = (q.data?.pages ?? []).flat().filter((r) => {
+    const k = `${r.case_origin}:${r.case_id}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return { ...q, rows };
+}
+
+/** Change the cached inbox pages of one tab (all sort orders) – for optimistic updates. */
+function editInbox(qc: QueryClient, view: InboxTab, fn: (rows: InboxItem[], page: number) => InboxItem[]) {
+  qc.setQueriesData<InboxPages>({ queryKey: inboxKey(view) }, (old) => old && { ...old, pages: old.pages.map(fn) });
+}
+function snapshotInbox(qc: QueryClient) {
+  return qc.getQueriesData<InboxPages>({ queryKey: ["inbox"] });
+}
+function restoreInbox(qc: QueryClient, snap: ReturnType<typeof snapshotInbox>) {
+  for (const [key, data] of snap) qc.setQueryData(key, data);
 }
 
 /** Title + Enter → new case. The row shows at once (optimistic) and is replaced when the database answers. */
@@ -36,7 +64,7 @@ export function useCreateCase() {
     },
     onMutate: async ({ id, title }) => {
       await qc.cancelQueries({ queryKey: inboxKey("inbox") });
-      const previous = qc.getQueryData<InboxItem[]>(inboxKey("inbox"));
+      const previous = snapshotInbox(qc);
       const optimistic: InboxItem = {
         user_id: "", case_origin: "", case_id: id, identity_id: null, identity_type: "personal",
         my_role: "owner", owner_org_id: "", org_name: null, case_title: title, case_kind: "case",
@@ -46,11 +74,12 @@ export function useCreateCase() {
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
         last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [], path_ids: [],
       };
-      qc.setQueryData<InboxItem[]>(inboxKey("inbox"), (old) => [optimistic, ...(old ?? [])]);
+      // Shown at the top until the database answers; then it takes its place in the sort order.
+      editInbox(qc, "inbox", (rows, page) => (page === 0 ? [optimistic, ...rows] : rows));
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(inboxKey("inbox"), ctx.previous);
+      if (ctx) restoreInbox(qc, ctx.previous);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: inboxKey("inbox") }),
   });
@@ -70,23 +99,15 @@ export function useUpdateInboxItem() {
     },
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: ["inbox"] });
-      const previous = {
-        inbox: qc.getQueryData<InboxItem[]>(inboxKey("inbox")),
-        done: qc.getQueryData<InboxItem[]>(inboxKey("done")),
-      };
+      const previous = snapshotInbox(qc);
       for (const view of ["inbox", "done"] as const) {
-        qc.setQueryData<InboxItem[]>(inboxKey(view), (old) =>
-          old
-            ?.map((r) => (r.case_id === v.case_id ? { ...r, ...v } : r))
-            .filter((r) => r.inbox_state === view),
-        );
+        editInbox(qc, view, (rows) =>
+          rows.map((r) => (r.case_id === v.case_id ? { ...r, ...v } : r)).filter((r) => r.inbox_state === view));
       }
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (!ctx) return;
-      qc.setQueryData(inboxKey("inbox"), ctx.previous.inbox);
-      qc.setQueryData(inboxKey("done"), ctx.previous.done);
+      if (ctx) restoreInbox(qc, ctx.previous);
     },
     onSettled: (_d, _e, v) => {
       if (v.inbox_state) qc.invalidateQueries({ queryKey: ["inbox"] });

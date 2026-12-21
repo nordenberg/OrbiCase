@@ -41,7 +41,7 @@ export default function InboxPage() {
   const [tab, setTab] = useState<InboxTab>("inbox");
   const view = viewChoice.use();
   const sort = sortChoice.use();
-  const inbox = useInbox(tab);
+  const inbox = useInbox(tab, sort);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
@@ -50,7 +50,14 @@ export default function InboxPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Two views – same rows (3.A). rows = the rows in display order, for J/K.
-  const data = inbox.data ?? [];
+  const data = inbox.rows;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = inbox;
+  const loadMore = () => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); };
+
+  // The project view groups by project, so it needs every row: fetch page after page.
+  useEffect(() => {
+    if (view === "project" && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [view, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const tree = view === "project" ? inboxProjectTree(data, sort) : [];
   const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data, sort);
   const selected = Math.min(selectedRaw, Math.max(rows.length - 1, 0));
@@ -102,7 +109,10 @@ export default function InboxPage() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const row = rows[selected];
       switch (e.key.toLowerCase()) {
-        case "j": setSelected(Math.min(selected + 1, rows.length - 1)); break;
+        case "j":
+          setSelected(Math.min(selected + 1, rows.length - 1));
+          if (selected >= rows.length - 10) loadMore();
+          break;
         case "k": setSelected(Math.max(selected - 1, 0)); break;
         case "enter": if (row) router.push(`/cases/${row.case_id}`); break;
         case "e": if (row) toggleDone(row); break;
@@ -176,10 +186,14 @@ export default function InboxPage() {
             {rows.map((row) => (
               <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
             ))}
+            {hasNextPage && <MoreRows loading={isFetchingNextPage} onVisible={loadMore} />}
           </ul>
         )}
 
         {/* The project view: one tree per root case, one indent per level. */}
+        {view === "project" && hasNextPage && (
+          <p className="mb-2 text-xs text-zinc-500">{t("inbox.loadingAll", { count: rows.length })}</p>
+        )}
         {view === "project" && tree.length > 0 && (
           <div className="space-y-3">
             {tree.map((root) => (
@@ -268,6 +282,26 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
       >
         {isDone ? t("inbox.backButton") : t("inbox.doneButton")}
       </button>
+    </li>
+  );
+}
+
+/** The last row of the list: fetches the next page when it scrolls into view (or on click). */
+function MoreRows({ loading, onVisible }: { loading: boolean; onVisible: () => void }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLLIElement>(null);
+  const cb = useRef(onVisible);
+  useEffect(() => { cb.current = onVisible; });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => { if (entries[0]?.isIntersecting) cb.current(); }, { rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <li ref={ref} className="py-3 text-center text-xs text-zinc-500">
+      {loading ? t("common.loading") : <button onClick={onVisible} className="hover:text-zinc-900">{t("inbox.showMore")}</button>}
     </li>
   );
 }

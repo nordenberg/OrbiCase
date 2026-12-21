@@ -46,7 +46,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [ ] Röda dagar i `add_working_days` när `holidays` finns.
 
 **Härdning (analys 2026-12-21)** – snabbhet, säkerhet och proffsighet före fler funktioner
-- [ ] **Inkorgen sorteras och bläddras i databasen** (fel i dag: appen hämtar 200 rader efter senaste aktivitet och sorterar på deadline i webbläsaren, så ett ärende med nära deadline kan saknas). Index `(user_id, inbox_state, due_date)`.
+- [x] **Inkorgen sorteras och bläddras i databasen** (`0021`): ett index per sorteringsordning (`idx_inbox_due`, `idx_inbox_activity`), 100 rader per sida; listvyn hämtar fler vid scroll, projektvyn hämtar alla sidor (grupperar per projekt). Mätt 2026-12-21 med 200 000 syntetiska rader: indexet används utan sorteringssteg, 3–8 ms per sida. Kvar: projektvyn bläddras per projekt när sammanställningen per underträd (`subtree_next_due`) räknas i workern; byt till nyckelbaserad bläddring (keyset) om sidorna blir djupa.
 - [ ] Tråden: visa inlägg som statisk text (editor bara vid redigering), bläddra bakåt i långa trådar i stället för att hämta 1 000 händelser.
 - [ ] Lasttest med syntetisk data (t.ex. 100 000 ärenden, 10 000 användare, 1 miljon inlägg) med mål i siffror; körs om vid större ändringar.
 - [ ] Säkerhetshuvuden (CSP, HSTS, frame-ancestors), begränsning av försök (inbjudningar, inloggningslänkar), bevakning av beroenden (Dependabot/npm audit), Sentry.
