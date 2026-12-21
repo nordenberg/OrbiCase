@@ -22,9 +22,10 @@
   font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--color-zinc-500); user-select: none;
 }
 /* Checklist row: done | priority | text */
-.case-doc .task-row { display: grid; grid-template-columns: 1.25rem 2rem 1fr; gap: 0.25rem 0.5rem; align-items: start; padding: 0.15rem 0; }
+.case-doc .task-row { display: grid; grid-template-columns: 1.25rem 2rem 1fr auto; gap: 0.25rem 0.5rem; align-items: start; padding: 0.15rem 0; }
 .case-doc .task-cell { display: flex; align-items: center; height: 1.5rem; user-select: none; }
 .case-doc .task-text { min-width: 0; line-height: 1.5rem; }
+.case-doc .task-date { font-size: 0.75rem; line-height: 1.5rem; color: var(--color-zinc-400); white-space: nowrap; user-select: none; }
 .case-doc .task-text > p { margin: 0; }
 /* Done (decision 2026-12-21): the whole row dimmed + the text struck through, a green tick.
    No background colour – it would compete with the priority labels and the blue selection. */

@@ -14,7 +14,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import imageCompression from "browser-image-compression";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Json } from "@orbicase/shared";
-import { useErrorText } from "@/lib/i18n";
+import { useErrorText, useFormat } from "@/lib/i18n";
 import { uploadCaseFile, useCanContribute, useImageUrl, useUpdateCase } from "@/lib/queries";
 
 /**
@@ -203,6 +203,13 @@ const PriorityTaskItem = TaskItem.extend({
         },
         renderHTML: (attrs: { priority?: number | null }) => (attrs.priority ? { "data-priority": String(attrs.priority) } : {}),
       },
+      // When the item was ticked (ISO time, language-free); shown after the text.
+      checkedAt: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-checked-at"),
+        renderHTML: (attrs: { checkedAt?: string | null }) => (attrs.checkedAt ? { "data-checked-at": attrs.checkedAt } : {}),
+      },
     };
   },
   addKeyboardShortcuts() {
@@ -268,6 +275,8 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const { t } = useTranslation();
   const checked = Boolean(node.attrs.checked);
   const priority = (node.attrs.priority as number | null) ?? null;
+  const checkedAt = (node.attrs.checkedAt as string | null) ?? null;
+  const format = useFormat();
   const editable = editor.isEditable;
   const prioRef = useRef<HTMLInputElement>(null);
 
@@ -303,7 +312,7 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
           checked={checked}
           disabled={!editable}
           onChange={(e) => {
-            updateAttributes({ checked: e.target.checked });
+            updateAttributes({ checked: e.target.checked, checkedAt: e.target.checked ? new Date().toISOString() : null });
             sortChecklist(editor, getPos());
           }}
           aria-label={t("description.done")}
@@ -347,6 +356,9 @@ function TaskRow({ node, updateAttributes, editor, getPos }: NodeViewProps) {
         />
       </span>
       <NodeViewContent className="task-text" />
+      <span contentEditable={false} className="task-date" title={checkedAt ? format.dateTimeLong(checkedAt) : undefined}>
+        {checked && checkedAt ? format.date(checkedAt) : ""}
+      </span>
     </NodeViewWrapper>
   );
 }

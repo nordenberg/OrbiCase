@@ -72,6 +72,7 @@ export function useFormat() {
       while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
       return `${new Intl.NumberFormat(tag, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)} ${units[i]}`;
     },
+    date: (iso: string) => new Date(iso).toLocaleDateString(tag, { day: "numeric", month: "short" }),
     dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),
     dateTimeLong: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "medium", timeStyle: "short" }),
     relative: (iso: string) => {
