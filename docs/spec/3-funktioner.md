@@ -25,14 +25,13 @@
 - Mina återstående minuter.
 - Fler mätvärden att följa (t.ex. ett eget fält som "inlämnad") bestäms senare; underlaget finns i datamodellen.
 
-**Gruppering per huvudärende** (beslut 2026-12-21 – ersätter "vanlig vy" och "projektvy")
-- Ett **huvudärende** (ärende på toppnivå) motsvarar ett projekt. Inkorgen grupperas per huvudärende.
-- Underärenden där jag är ägare eller har en aktiv roll (deltagare, gäst, ansvarig) visas **indragna under sitt huvudärende**, inte som fristående rader. Mellanliggande rubriker visas som sökväg (`Design › Logotyp`).
-- Är jag bara med i underärenden visas huvudärendets rubrik som gruppens rubrik, utan länk (som i sökvägen, 3.B).
-- Grupperna sorteras på senaste aktivitet bland sina rader; inom gruppen kommer huvudärendet först, sedan underärendena på senaste aktivitet. Lyft av ett underärende lyfter alltså gruppen.
-- Oläst-status och `E` gäller varje rad för sig. `E` flyttar raden till fliken **Klara** (med Ångra), därifrån den kan flyttas tillbaka.
-- Varje rad bär `root_case_id`, `root_title` och `path_titles` (rubriker från huvudärendet till föräldern) så att inkorgen läses JOIN-fritt. För ärenden i en annan region/ett annat system är rubrikerna `NULL` och hämtas därifrån (som `case_title`, se avsnitt 6); grupperingen bygger på `root_case_id` och fungerar ändå.
-- `nearest_project_id` och `project_path` finns kvar på raden för delprojekt och filterbrickor per projekt (senare).
+**Två vyer – samma rader** (växlas med knapp eller `V`; valet sparas)
+- **Listvy – "vad är nytt?":** platt lista sorterad på `last_activity_at`, som en mejlinkorg. Underärenden visas som egna rader med sökvägen som etikett (`Webbplats › Design ›`). Till för att beta av.
+- **Projektvy – "hur ligger jag till?"** (beslut 2026-12-21): ett **huvudärende** (ärende på toppnivå) likställs med ett projekt. Varje huvudärende blir ett träd; ärenden på nästa nivå dras in ett steg, och så vidare ned genom alla 6 nivåerna. Syskon och huvudärenden sorteras på senaste aktivitet i sitt underträd, så ett lyft djupt ned flyttar upp hela trädet.
+  - Där jag inte själv är med på en nivå (men på en nivå under) visas den nivån som grå mellanrubrik utan länk (som i sökvägen, 3.B), så att trädet hänger ihop.
+- Oläst-status och `E` är desamma i båda vyerna – det är samma rader. `E` flyttar raden till fliken **Klara** (med Ångra), därifrån den kan flyttas tillbaka.
+- Varje rad bär `root_case_id`, `root_title`, `path_ids` och `path_titles` (id och rubriker från huvudärendet till föräldern) så att båda vyerna läses JOIN-fritt. För ärenden i en annan region/ett annat system är rubrikerna `NULL` och hämtas därifrån (som `case_title`, se avsnitt 6); trädet bygger på id:n och fungerar ändå.
+- `nearest_project_id` och `project_path` finns kvar på raden för filterbrickor per projekt (senare), som identiteterna.
 
 **Inne i ett ärende, projekt eller delprojekt** visas *hela underträdet* (alla nivåer) som ett träd – alla underärenden jag har åtkomst till, oavsett roll och även med ärvd åtkomst. Saknar jag åtkomst till ett ärende i mitten hängs dess synliga underärenden på närmaste synliga ärende ovanför.
 

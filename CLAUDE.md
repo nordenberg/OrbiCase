@@ -14,7 +14,7 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 
 ## Kärnan i en mening per begrepp
 - **Allt är ett ärende** i ett träd: inköpslista, skoluppgift och projekt med delprojekt. Projekt = ärende med `kind = 'project'`. Inga deluppgifter, batcher eller separata projekt.
-- **Global inkorg:** en JOIN-fri rad per ärende jag är direkt inblandad i, grupperad per huvudärende (underärenden indragna under); flera e-postidentiteter på samma konto.
+- **Global inkorg:** en JOIN-fri rad per ärende jag är direkt inblandad i; två vyer av samma rader – lista (vad är nytt) och projektvy (träd per huvudärende); flera e-postidentiteter på samma konto.
 - **Åtkomst:** arv från överordnat ärende som standard, lägen `inherit`/`org`/`owners`, urklickning, ägare ovanför ser alltid.
 - **E-postbrygga:** externa utan konto deltar via e-post (vilande konto); okända avsändare hamnar i för-inkorgen.
 - **Resursplanering:** tillgänglighet dag för dag × effektivitetsfaktor, kvarvarande tid sprids mellan start och deadline.

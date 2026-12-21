@@ -4,12 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InboxItem } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
-export type InboxView = "inbox" | "done";
-export const inboxKey = (view: InboxView) => ["inbox", view] as const;
+export type InboxTab = "inbox" | "done";
+export const inboxKey = (view: InboxTab) => ["inbox", view] as const;
 export const caseKey = (id: string) => ["case", id] as const;
 
 /** Inkorgen: läser bara user_inbox_items (JOIN-fritt, avsnitt 3.A). "done" = det jag tryckt E på. */
-export function useInbox(view: InboxView = "inbox") {
+export function useInbox(view: InboxTab = "inbox") {
   return useQuery({
     queryKey: inboxKey(view),
     queryFn: async () => {
@@ -44,7 +44,7 @@ export function useCreateCase() {
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
         subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: 0,
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
-        last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [],
+        last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [], path_ids: [],
       };
       qc.setQueryData<InboxItem[]>(inboxKey("inbox"), (old) => [optimistic, ...(old ?? [])]);
       return { previous };

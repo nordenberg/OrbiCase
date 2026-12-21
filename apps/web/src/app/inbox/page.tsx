@@ -1,31 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  flattenInboxGroups, groupInbox, normalizeCaseTitle, statusLabel, type InboxGroup, type InboxItem,
+  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle, statusLabel,
+  type InboxItem, type InboxNode, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
-import { useCreateCase, useInbox, useUpdateInboxItem, type InboxView } from "@/lib/queries";
+import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/lib/queries";
 
 const UNDO_MS = 6000;
 
+// Vald vy sparas i webbläsaren så att den står kvar till nästa gång.
+const VIEW_KEY = "orbicase.inboxView";
+const viewListeners = new Set<() => void>();
+function readView(): InboxView {
+  return localStorage.getItem(VIEW_KEY) === "project" ? "project" : "list";
+}
+function writeView(v: InboxView) {
+  localStorage.setItem(VIEW_KEY, v);
+  viewListeners.forEach((l) => l());
+}
+function useInboxView(): InboxView {
+  return useSyncExternalStore(
+    (l) => { viewListeners.add(l); return () => viewListeners.delete(l); },
+    readView,
+    () => "list",
+  );
+}
+
 export default function InboxPage() {
   const router = useRouter();
-  const [view, setView] = useState<InboxView>("inbox");
-  const inbox = useInbox(view);
+  const [tab, setTab] = useState<InboxTab>("inbox");
+  const view = useInboxView();
+  const inbox = useInbox(tab);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
   const [selectedRaw, setSelected] = useState(0);
   const [undo, setUndo] = useState<InboxItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Grupperat per huvudärende (3.A). rows = raderna i visningsordning, för J/K.
-  const groups = groupInbox(inbox.data ?? []);
-  const rows = flattenInboxGroups(groups);
-  // Håll markeringen inom listan när rader försvinner.
+
+  // Två vyer – samma rader (3.A). rows = raderna i visningsordning, för J/K.
+  const data = inbox.data ?? [];
+  const tree = view === "project" ? inboxProjectTree(data) : [];
+  const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data);
   const selected = Math.min(selectedRaw, Math.max(rows.length - 1, 0));
+  const selectedId = rows[selected]?.case_id;
+  const select = (row: InboxItem) => setSelected(rows.indexOf(row));
 
   function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -49,20 +72,19 @@ export default function InboxPage() {
     setUndo(null);
   }
 
-  function switchView(v: InboxView) {
-    setView(v);
+  function switchTab(t: InboxTab) {
+    setTab(t);
     setSelected(0);
     setUndo(null);
   }
 
-  // Ångra-rutan försvinner efter några sekunder.
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [undo]);
 
-  // Kortkommandon (3.A): J/K flytta, Enter öppna, E klar/tillbaka, C nytt ärende, Z ångra.
+  // Kortkommandon (3.A): J/K flytta, Enter öppna, E klar/tillbaka, Z ångra, C nytt ärende, V byt vy.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
@@ -78,9 +100,10 @@ export default function InboxPage() {
         case "enter": if (row) router.push(`/cases/${row.case_id}`); break;
         case "e": if (row) toggleDone(row); break;
         case "z": undoDone(); break;
+        case "v": writeView(view === "list" ? "project" : "list"); setSelected(0); break;
         case "c":
           e.preventDefault();
-          if (view !== "inbox") switchView("inbox");
+          if (tab !== "inbox") switchTab("inbox");
           setTimeout(() => inputRef.current?.focus(), 0);
           break;
         default: return;
@@ -90,16 +113,29 @@ export default function InboxPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const rowProps = (row: InboxItem) => ({
+    row,
+    selected: row.case_id === selectedId,
+    onSelect: () => select(row),
+    onToggleDone: () => toggleDone(row),
+  });
+
   return (
     <>
       <AppHeader />
       <main className="mx-auto max-w-4xl px-4 py-6">
-        <nav className="mb-4 flex gap-1 text-sm">
-          <Tab active={view === "inbox"} onClick={() => switchView("inbox")}>Inkorg</Tab>
-          <Tab active={view === "done"} onClick={() => switchView("done")}>Klara</Tab>
-        </nav>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <nav className="flex gap-1 text-sm">
+            <Pill active={tab === "inbox"} onClick={() => switchTab("inbox")}>Inkorg</Pill>
+            <Pill active={tab === "done"} onClick={() => switchTab("done")}>Klara</Pill>
+          </nav>
+          <div className="flex gap-1 rounded-lg bg-zinc-200 p-0.5 text-xs" role="group" aria-label="Vy">
+            <Seg active={view === "list"} onClick={() => { writeView("list"); setSelected(0); }}>Lista</Seg>
+            <Seg active={view === "project"} onClick={() => { writeView("project"); setSelected(0); }}>Projekt</Seg>
+          </div>
+        </div>
 
-        {view === "inbox" && (
+        {tab === "inbox" && (
           <form onSubmit={onCreate} className="mb-4">
             <input
               ref={inputRef}
@@ -111,7 +147,7 @@ export default function InboxPage() {
             />
           </form>
         )}
-        {view === "done" && (
+        {tab === "done" && (
           <p className="mb-4 text-sm text-zinc-500">
             Ärenden du har markerat som klara. De ligger kvar för övriga deltagare och kommer tillbaka
             till din inkorg av sig själva om något nytt händer.
@@ -125,104 +161,83 @@ export default function InboxPage() {
         {inbox.isError && <p className="text-sm text-red-600">Kunde inte hämta inkorgen: {inbox.error.message}</p>}
         {inbox.isSuccess && rows.length === 0 && (
           <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
-            {view === "inbox"
+            {tab === "inbox"
               ? "Inkorgen är tom. Skriv en rubrik ovan för att skapa ett ärende."
               : "Inget här än. Tryck E på en rad i inkorgen för att markera den som klar."}
           </p>
         )}
 
-        {groups.length > 0 && (
+        {/* Listvyn: platt, senaste aktivitet först, sökvägen som etikett. */}
+        {view === "list" && rows.length > 0 && (
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            {rows.map((row) => (
+              <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
+            ))}
+          </ul>
+        )}
+
+        {/* Projektvyn: ett träd per huvudärende, ett indrag per nivå. */}
+        {view === "project" && tree.length > 0 && (
           <div className="space-y-3">
-            {groups.map((g) => (
-              <GroupBlock
-                key={g.rootId}
-                group={g}
-                selectedId={rows[selected]?.case_id}
-                onSelect={(row) => setSelected(rows.indexOf(row))}
-                onToggleDone={toggleDone}
-              />
+            {tree.map((root) => (
+              <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                <TreeRows node={root} level={0} rowProps={rowProps} />
+              </ul>
             ))}
           </div>
         )}
 
         <p className="mt-4 text-xs text-zinc-400">
           Kortkommandon (klicka utanför textrutan först): <kbd>J</kbd>/<kbd>K</kbd> flytta · <kbd>Enter</kbd> öppna ·{" "}
-          <kbd>E</kbd> {view === "inbox" ? "klar" : "tillbaka till inkorgen"} · <kbd>Z</kbd> ångra · <kbd>C</kbd> nytt ärende
+          <kbd>E</kbd> {tab === "inbox" ? "klar" : "tillbaka till inkorgen"} · <kbd>Z</kbd> ångra · <kbd>V</kbd> byt vy ·{" "}
+          <kbd>C</kbd> nytt ärende
         </p>
       </main>
 
       {undo && (
         <div className="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg">
           <span>”{undo.case_title}” markerat som klart</span>
-          <button onClick={undoDone} className="font-semibold text-blue-300 hover:text-blue-200">
-            Ångra
-          </button>
+          <button onClick={undoDone} className="font-semibold text-blue-300 hover:text-blue-200">Ångra</button>
         </div>
       )}
     </>
   );
 }
 
-function Tab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-md px-3 py-1.5 ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-200"}`}
-    >
-      {children}
-    </button>
-  );
-}
+type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void };
 
-/** Ett huvudärende med mina underärenden indragna under. */
-function GroupBlock({
-  group, selectedId, onSelect, onToggleDone,
-}: {
-  group: InboxGroup;
-  selectedId: string | undefined;
-  onSelect: (row: InboxItem) => void;
-  onToggleDone: (row: InboxItem) => void;
-}) {
-  const row = (r: InboxItem, child: boolean) => (
-    <InboxRow
-      key={r.case_id}
-      row={r}
-      child={child}
-      selected={r.case_id === selectedId}
-      onSelect={() => onSelect(r)}
-      onToggleDone={() => onToggleDone(r)}
-    />
-  );
+function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; rowProps: (r: InboxItem) => RowProps }) {
   return (
-    <ul className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-      {group.rootRow ? (
-        row(group.rootRow, false)
+    <>
+      {node.row ? (
+        <InboxRow {...rowProps(node.row)} level={level} label="" />
       ) : (
-        // Jag är bara med i underärenden: huvudärendets rubrik utan länk (som i sökvägen, 3.B).
-        <li className="px-4 py-2 text-sm text-zinc-500" title="Du är inte själv med i huvudärendet">
-          {group.rootTitle ?? "(huvudärende i annan region)"}
+        // Mellanrubrik: jag är inte själv med på den här nivån – rubrik utan länk (som i sökvägen, 3.B).
+        <li
+          className="py-2 pr-4 text-sm text-zinc-400"
+          style={{ paddingLeft: 16 + level * 24 }}
+          title="Du är inte själv med i det här ärendet"
+        >
+          {node.title ?? "(ärende i annan region)"}
         </li>
       )}
-      {group.children.map((c) => row(c, true))}
-    </ul>
+      {node.children.map((c) => <TreeRows key={c.id} node={c} level={level + 1} rowProps={rowProps} />)}
+    </>
   );
 }
 
-function InboxRow({
-  row, child, selected, onSelect, onToggleDone,
-}: { row: InboxItem; child: boolean; selected: boolean; onSelect: () => void; onToggleDone: () => void }) {
-  // Rubrikerna mellan huvudärendet och ärendet (huvudärendet syns redan överst i gruppen).
-  const path = child ? (row.path_titles ?? []).slice(1).join(" › ") : "";
+function InboxRow({ row, selected, onSelect, onToggleDone, label, level }: RowProps & { label: string; level: number }) {
   const isDone = row.inbox_state === "done";
   return (
     <li className={`group flex items-center ${selected ? "bg-zinc-100" : ""}`} onMouseEnter={onSelect}>
       <Link
         href={`/cases/${row.case_id}`}
-        className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 ${child ? "pl-10 text-sm" : "pl-4"}`}
+        className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 ${level > 0 ? "text-sm" : ""}`}
+        style={{ paddingLeft: 16 + level * 24 }}
       >
         <span className={`h-2 w-2 shrink-0 rounded-full ${row.is_unread ? "bg-blue-600" : "bg-transparent"}`} />
         <span className="min-w-0 flex-1 truncate">
-          {path && <span className="mr-2 text-xs text-zinc-500">{path} ›</span>}
+          {label && <span className="mr-2 text-xs text-zinc-500">{label} ›</span>}
           <span className={row.is_unread ? "font-semibold" : ""}>{row.case_title ?? "(ärende i annan region)"}</span>
         </span>
         <span className="shrink-0 text-xs text-zinc-500">{statusLabel(row.case_status, row.case_kind)}</span>
@@ -236,6 +251,29 @@ function InboxRow({
         {isDone ? "↩ Till inkorgen" : "✓ Klar"}
       </button>
     </li>
+  );
+}
+
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-md px-3 py-1.5 ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-200"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Seg({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-md px-3 py-1 ${active ? "bg-white shadow-sm" : "text-zinc-600 hover:text-zinc-900"}`}
+    >
+      {children}
+    </button>
   );
 }
 

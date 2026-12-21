@@ -1,6 +1,6 @@
 -- Inkorgen grupperas per huvudärende (3.A): raden bär huvudärende och sökväg.
 
-select plan(6);
+select plan(7);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -27,6 +27,9 @@ select is((select path_titles from user_inbox_items where case_id = '00000000-00
           '{}'::text[], 'Huvudärendet har tom sökväg');
 select is((select root_case_id from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d01'),
           '00000000-0000-0000-0000-000000000d01'::uuid, 'Huvudärendet är sitt eget huvudärende');
+
+select is((select path_ids from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),
+          array['00000000-0000-0000-0000-000000000d01', '00000000-0000-0000-0000-000000000d02']::uuid[], 'path_ids i samma ordning som path_titles');
 
 update cases set title = 'Helgen' where id = '00000000-0000-0000-0000-000000000d01';
 select is((select root_title from user_inbox_items where case_id = '00000000-0000-0000-0000-000000000d03'),

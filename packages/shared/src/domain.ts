@@ -33,45 +33,73 @@ export function normalizeCaseTitle(input: string): string | null {
 }
 
 // ----------------------------------------------------------------------------
-// Inkorgen grupperas per huvudärende (3.A, beslut 2026-12-21)
+// Inkorgens två vyer (3.A, beslut 2026-12-21) – samma rader, olika ordning.
 // ----------------------------------------------------------------------------
-export type InboxGroup = {
-  rootId: string;
-  rootTitle: string | null;
-  /** Min rad för själva huvudärendet – saknas om jag bara är med i underärenden. */
-  rootRow: InboxItem | null;
-  /** Mina rader för underärenden, senaste aktivitet först. */
-  children: InboxItem[];
+export type InboxView = "list" | "project";
+
+const byActivity = (a: { last_activity_at: string }, b: { last_activity_at: string }) =>
+  b.last_activity_at.localeCompare(a.last_activity_at);
+
+/** Listvyn: platt, senaste aktivitet först. */
+export function inboxList(rows: InboxItem[]): InboxItem[] {
+  return [...rows].sort(byActivity);
+}
+
+/**
+ * En nod i projektvyns träd. Huvudärendet (projektet) är roten; varje nivå
+ * under dras in ett steg. row = min inkorgsrad för ärendet; saknas den är noden
+ * en mellanrubrik (jag är inte själv med på den nivån) och visas utan länk.
+ */
+export type InboxNode = {
+  id: string;
+  title: string | null;
+  row: InboxItem | null;
+  children: InboxNode[];
+  /** Senaste aktivitet i noden eller under den – styr sorteringen. */
   lastActivityAt: string;
 };
 
-/** Grupperar inkorgsrader per huvudärende. Grupperna sorteras på senaste aktivitet bland sina rader. */
-export function groupInbox(rows: InboxItem[]): InboxGroup[] {
-  const groups = new Map<string, InboxGroup>();
+/** Projektvyn: ett träd per huvudärende. Grupper och syskon sorteras på senaste aktivitet. */
+export function inboxProjectTree(rows: InboxItem[]): InboxNode[] {
+  const nodes = new Map<string, InboxNode>();
+  const roots: InboxNode[] = [];
+  const node = (id: string, title: string | null, parent: InboxNode | null): InboxNode => {
+    let n = nodes.get(id);
+    if (!n) {
+      n = { id, title, row: null, children: [], lastActivityAt: "" };
+      nodes.set(id, n);
+      (parent ? parent.children : roots).push(n);
+    }
+    return n;
+  };
+
   for (const row of rows) {
-    const rootId = row.root_case_id ?? row.case_id;
-    let g = groups.get(rootId);
-    if (!g) {
-      g = { rootId, rootTitle: row.root_title, rootRow: null, children: [], lastActivityAt: row.last_activity_at };
-      groups.set(rootId, g);
-    }
-    if (row.case_id === rootId) {
-      g.rootRow = row;
-      g.rootTitle = row.case_title ?? g.rootTitle;
-    } else {
-      g.children.push(row);
-    }
-    if (row.last_activity_at > g.lastActivityAt) g.lastActivityAt = row.last_activity_at;
+    const ids = row.path_ids ?? [];
+    const titles = row.path_titles ?? [];
+    let parent: InboxNode | null = null;
+    // Kedjan från huvudärendet ned till föräldern (mellanrubriker om jag saknar rad där).
+    ids.forEach((id, i) => {
+      parent = node(id, i === 0 ? (row.root_title ?? titles[0] ?? null) : (titles[i] ?? null), parent);
+    });
+    const n = node(row.case_id, row.case_title, parent);
+    n.row = row;
+    n.title = row.case_title ?? n.title;
   }
-  const byActivity = (a: { last_activity_at: string }, b: { last_activity_at: string }) =>
-    b.last_activity_at.localeCompare(a.last_activity_at);
-  for (const g of groups.values()) g.children.sort(byActivity);
-  return [...groups.values()].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+
+  const finish = (n: InboxNode): string => {
+    const own = n.row?.last_activity_at ?? "";
+    const sub = n.children.map(finish);
+    n.children.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+    n.lastActivityAt = [own, ...sub].reduce((a, b) => (b > a ? b : a), "");
+    return n.lastActivityAt;
+  };
+  roots.forEach(finish);
+  return roots.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
 }
 
-/** Raderna i den ordning de visas (för J/K). */
-export function flattenInboxGroups(groups: InboxGroup[]): InboxItem[] {
-  return groups.flatMap((g) => (g.rootRow ? [g.rootRow, ...g.children] : g.children));
+/** Raderna i den ordning de visas i projektvyn (för J/K). Mellanrubriker hoppas över. */
+export function flattenInboxTree(nodes: InboxNode[]): InboxItem[] {
+  return nodes.flatMap((n) => [...(n.row ? [n.row] : []), ...flattenInboxTree(n.children)]);
 }
 
 // ----------------------------------------------------------------------------
