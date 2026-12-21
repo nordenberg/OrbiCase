@@ -239,6 +239,9 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level }: RowPr
         <span className="min-w-0 flex-1 truncate">
           {label && <span className="mr-2 text-xs text-zinc-500">{label} ›</span>}
           <span className={row.is_unread ? "font-semibold" : ""}>{row.case_title ?? "(ärende i annan region)"}</span>
+          {row.last_message_preview && (
+            <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>
+          )}
         </span>
         <span className="shrink-0 text-xs text-zinc-500">{statusLabel(row.case_status, row.case_kind)}</span>
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{relativeTime(row.last_activity_at)}</span>

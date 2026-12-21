@@ -175,7 +175,82 @@ export function useUpdateCase(id: string) {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: caseKey(id) });
+      qc.invalidateQueries({ queryKey: eventsKey(id) });
       qc.invalidateQueries({ queryKey: ["subcases"] });
+      qc.invalidateQueries({ queryKey: ["inbox"] });
+    },
+  });
+}
+
+/** Den inloggade användarens id (från sessionen i webbläsaren). */
+export function useMe() {
+  return useQuery({
+    queryKey: ["me"],
+    queryFn: async () => {
+      const { data } = await getSupabase().auth.getSession();
+      return data.session?.user.id ?? null;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export const eventsKey = (caseId: string) => ["events", caseId] as const;
+
+/** Tråden: händelser jag får se (RLS döljer privata inlägg till andra). */
+export function useEvents(caseId: string) {
+  return useQuery({
+    queryKey: eventsKey(caseId),
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from("case_events")
+        .select("id, actor_id, actor_email, event_type, visible_to_user_ids, content_text, metadata, created_at")
+        .eq("case_id", caseId)
+        .order("created_at", { ascending: true })
+        .limit(1000);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Personerna i ärendet med namn. Raderat konto → is_erased (visas som "Raderad användare"). */
+export function usePeople(caseId: string) {
+  return useQuery({
+    queryKey: ["people", caseId],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("case_people", { p_case_id: caseId });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Skicka ett inlägg. Syns direkt i tråden (optimistiskt). */
+export function usePostMessage(caseId: string, myId: string | null | undefined) {
+  const qc = useQueryClient();
+  type Ev = NonNullable<ReturnType<typeof useEvents>["data"]>[number];
+  return useMutation({
+    mutationFn: async (v: { id: string; text: string; visibleTo: string[] | null }) => {
+      const { error } = await getSupabase().from("case_events").insert({
+        id: v.id, case_id: caseId, content_text: v.text, visible_to_user_ids: v.visibleTo,
+      });
+      if (error) throw error;
+    },
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: eventsKey(caseId) });
+      const previous = qc.getQueryData<Ev[]>(eventsKey(caseId));
+      const optimistic: Ev = {
+        id: v.id, actor_id: myId ?? null, actor_email: null, event_type: "message",
+        visible_to_user_ids: v.visibleTo, content_text: v.text, metadata: {}, created_at: new Date().toISOString(),
+      };
+      qc.setQueryData<Ev[]>(eventsKey(caseId), (old) => [...(old ?? []), optimistic]);
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(eventsKey(caseId), ctx.previous);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: eventsKey(caseId) });
       qc.invalidateQueries({ queryKey: ["inbox"] });
     },
   });

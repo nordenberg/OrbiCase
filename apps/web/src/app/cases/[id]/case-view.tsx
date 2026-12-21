@@ -9,6 +9,7 @@ import {
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateCase, useUpdateInboxItem,
 } from "@/lib/queries";
+import { People, Thread } from "./thread";
 
 export function CaseView() {
   const { id } = useParams<{ id: string }>();
@@ -22,7 +23,7 @@ export function CaseView() {
   }, [c, markRead]);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6">
+    <main className="mx-auto max-w-6xl px-4 py-6">
       <Breadcrumb id={id} />
 
       {query.isPending && <p className="mt-6 text-sm text-zinc-500">Hämtar…</p>}
@@ -32,22 +33,30 @@ export function CaseView() {
       )}
 
       {c && (
-        <article className="mt-3 rounded-lg border border-zinc-200 bg-white p-6">
-          <div className="flex items-start justify-between gap-4">
+        // Vänster ~70 %: rubrik och tråd. Höger ~30 %: status, deltagare, underärenden (3.B).
+        <div className="mt-3 grid gap-4 lg:grid-cols-[7fr_3fr]">
+          <article className="rounded-lg border border-zinc-200 bg-white p-6">
             <h1 className="text-2xl font-semibold">{c.title}</h1>
-            <StatusPicker id={c.id} status={c.status as CaseStatus} kind={c.kind} />
-          </div>
-          <p className="mt-2 text-xs text-zinc-400">
-            {c.kind === "project" ? "Projekt · " : ""}
-            Skapat {new Date(c.created_at).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" })}
-          </p>
+            <p className="mt-2 text-xs text-zinc-400">
+              {c.kind === "project" ? "Projekt · " : ""}
+              Skapat {new Date(c.created_at).toLocaleString("sv-SE", { dateStyle: "medium", timeStyle: "short" })}
+            </p>
+            <Thread caseId={c.id} kind={c.kind} />
+          </article>
 
-          {c.depth < 5 ? (
-            <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
-          ) : (
-            <p className="mt-6 text-sm text-zinc-500">Max 6 nivåer – det går inte att skapa underärenden här.</p>
-          )}
-        </article>
+          <aside className="space-y-6 rounded-lg border border-zinc-200 bg-white p-5">
+            <section>
+              <h2 className="mb-2 text-sm font-semibold text-zinc-700">Status</h2>
+              <StatusPicker id={c.id} status={c.status as CaseStatus} kind={c.kind} />
+            </section>
+            <People caseId={c.id} />
+            {c.depth < 5 ? (
+              <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
+            ) : (
+              <p className="text-sm text-zinc-500">Max 6 nivåer – det går inte att skapa underärenden här.</p>
+            )}
+          </aside>
+        </div>
       )}
     </main>
   );
@@ -75,7 +84,7 @@ function Breadcrumb({ id }: { id: string }) {
 function StatusPicker({ id, status, kind }: { id: string; status: CaseStatus; kind: string }) {
   const update = useUpdateCase(id);
   return (
-    <div className="shrink-0 text-right">
+    <div>
       <select
         value={status}
         onChange={(e) => update.mutate({ status: e.target.value as CaseStatus })}
@@ -113,7 +122,7 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
   }
 
   return (
-    <section className="mt-8">
+    <section>
       <h2 className="mb-2 text-sm font-semibold text-zinc-700">
         Underärenden {rows.length > 0 && <span className="font-normal text-zinc-500">· {done}/{rows.length} klara</span>}
       </h2>

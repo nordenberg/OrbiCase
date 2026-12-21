@@ -41,7 +41,7 @@ Klienten loggar in i hemregionen och använder samma access token mot övriga re
 - E-postbryggan: svarsadressen innehåller regionen, `reply+{eu|us}.{case_id}@<domän>`, så inkommande mejl kan routas.
 - **Sök i inkorgen:** fulltextsök på titlar täcker bara ärenden i den egna regionen (titlar för andra regioner finns inte i hemregionen). Sök över regioner = fråga varje regions sök-endpoint parallellt med användarens token och slå ihop resultaten i klienten.
 - GitHub-webhooks: routa på `installation_id` → organisationens region (lägg till i katalogen när GitHub-steget byggs).
-- Radering av konto: hemregionen skickar `user_erase` till alla regioner (tar bort deltagarskap, medlemskap, ansvar). `case_events.actor_id` och `actor_email` ligger kvar i ärendet – bestäm om e-postadressen ska anonymiseras.
+- Radering av konto: hemregionen skickar `user_erase` till alla regioner, där `erase_user()` tar bort deltagarskap, medlemskap och ansvar och tömmer `actor_email`. `case_events.actor_id` ligger kvar som pseudonymt id; namnet försvinner med kontot (avsnitt 5, beslut 2026-12-21).
 - Varje region kräver egna avtal och underbiträden (Postmark, Stripe m.fl.) med regionsval där det finns.
 
 ### Driftsättning per region

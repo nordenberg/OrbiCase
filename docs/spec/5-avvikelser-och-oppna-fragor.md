@@ -18,7 +18,7 @@
 ### Öppna frågor
 - ~~**Skolfallet**~~ – löst: underärende per elev med `access_mode = 'owners'` (avsnitt 3.C–D).
 - ~~**Gäster utan konto**~~ – löst: vilande konto vid inbjudan via e-post (avsnitt 3.G).
-- **Radering kontra arkiv:** GDPR-radering mot 10-årsarkiv/arkivlagen. Troligen: personuppgifter anonymiseras, innehållet behålls, lagringstid per organisation. Beslutas innan `case_events` designas klart.
+- ~~**Radering kontra arkiv**~~ – löst 2026-12-21: **innehållet sparas, personen anonymiseras.** `case_events` bär bara `actor_id` (pseudonymt id), aldrig namn; namnet hämtas från kontot vid visning (`case_people`) och blir "Raderad användare" när kontot raderas. `actor_email` finns bara för avsändare utan konto och töms av `erase_user()`. Lagringstid per organisation och anonymisering av personuppgifter *i texten* (t.ex. namn i ett inlägg) bestäms i arkivsteget.
 - **AI:** hållning (t.ex. sammanfattning, förslag på underärenden ur mejl) och dataprincip (ingen träning på kunddata, vilken region modellen körs i). Principen bör bestämmas före första kundavtalet.
 - **Namn och domän:** behövs för svarsadresser, sändardomänens rykte och OAuth-appar hos Microsoft/Apple/Google. Blockerar e-postbryggan.
 - **Försenade uppgifter** (due före innevarande vecka) räknas inte in i kapaciteten.

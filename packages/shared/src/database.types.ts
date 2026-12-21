@@ -45,6 +45,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"case_events": {
+                  Row: {
+                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"visible_to_user_ids": (string)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"visible_to_user_ids"?: (string)[] | null
+                  }
+                  Update: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"visible_to_user_ids"?: (string)[] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_events_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"case_participants": {
                   Row: {
                     "added_at": string,"added_by": string | null,"case_id": string,"notify_email": string | null,"role": string,"user_id": string
@@ -219,7 +239,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "all_regions":
+            "all_have_case_access":
+{ Args: { "ids": (string)[],"target_case_id": string }; Returns: boolean
+                           },
+"all_regions":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "can_contribute":
@@ -230,11 +253,19 @@ isOneToOne: false
               "has_access": boolean,"id": string,"kind": string,"title": string
             }[]
                            },
+"case_people":
+{ Args: { "p_case_id": string }; Returns: {
+              "display_name": string,"is_erased": boolean,"role": string,"user_id": string
+            }[]
+                           },
 "current_origin":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "current_region":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"erase_user":
+{ Args: { "p_user": string }; Returns: undefined
                            },
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean

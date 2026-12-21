@@ -10,7 +10,7 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 - **Nästa arbete:** första skivan (inloggning med e-postlänk, inkorg, skapa ärende, ärendesida) är byggd – nästa skiva är ärendevyn (steg 2). Utveckling: `pnpm dev`, `pnpm db:check` (provkör migrationer + tester utan att spara), `pnpm db:push`, `pnpm db:test`, `pnpm db:types`. Ingen Docker: utvecklingsdatabasen är Supabase-projektet i `.env`.
 - **Drift:** bara EU (`eu-north-1`). Datamodellen är förberedd för fler regioner, men relä, katalogsynk och US-projektet byggs först när en betalande kund kräver USA (avsnitt 6).
 - **Uppskjutet till efter första pilotfeedbacken:** tidpooler (avsnitt 3.H.4).
-- **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3), radering kontra arkiv (före `case_events` designas klart). Se avsnitt 5.
+- **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3). Se avsnitt 5.
 
 ## Kärnan i en mening per begrepp
 - **Allt är ett ärende** i ett träd: inköpslista, skoluppgift och projekt med delprojekt. Projekt = ärende med `kind = 'project'`. Inga deluppgifter, batcher eller separata projekt.
