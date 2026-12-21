@@ -56,7 +56,7 @@ function Report({ r }: { r: OpenReport }) {
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-white p-4">
+    <li className="rounded-lg border border-zinc-300 bg-white p-4 shadow-sm">
       <p className="text-xs text-zinc-500">
         {t("reports.writtenBy", {
           org: r.org_name,

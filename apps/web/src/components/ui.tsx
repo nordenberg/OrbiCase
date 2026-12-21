@@ -21,12 +21,12 @@ type CardProps = Omit<HTMLAttributes<HTMLElement>, "title"> & {
 
 export function Card({ title, meta, actions, padding = "normal", className = "", children, ...rest }: CardProps) {
   return (
-    <section {...rest} className={`overflow-hidden rounded-lg border border-zinc-200 bg-white ${className}`}>
+    <section {...rest} className={`overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm ${className}`}>
       {(title || actions) && (
-        <header className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-zinc-200 bg-zinc-50 px-4 py-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
+        <header className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-zinc-300 bg-zinc-100 px-4 py-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-700">
             {title}
-            {meta != null && meta !== "" && <span className="ml-1.5 font-normal normal-case tracking-normal text-zinc-400">{meta}</span>}
+            {meta != null && meta !== "" && <span className="ml-1.5 font-normal normal-case tracking-normal text-zinc-500">{meta}</span>}
           </h2>
           {actions && <div className="flex items-center gap-3 text-xs">{actions}</div>}
         </header>
@@ -59,7 +59,7 @@ export function BarButton({ children, ...rest }: HTMLAttributes<HTMLButtonElemen
     <button
       type="button"
       {...rest}
-      className="rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-xs text-zinc-700 hover:bg-zinc-100 disabled:opacity-40"
+      className="rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-xs text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
     >
       {children}
     </button>

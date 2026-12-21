@@ -134,7 +134,7 @@ export default function InboxPage() {
             <Pill active={tab === "inbox"} onClick={() => switchTab("inbox")}>{t("inbox.tabInbox")}</Pill>
             <Pill active={tab === "done"} onClick={() => switchTab("done")}>{t("inbox.tabDone")}</Pill>
           </nav>
-          <div className="flex gap-1 rounded-lg bg-zinc-200 p-0.5 text-xs" role="group" aria-label={t("inbox.view")}>
+          <div className="flex gap-1 rounded-lg bg-zinc-300 p-0.5 text-xs" role="group" aria-label={t("inbox.view")}>
             <Seg active={view === "list"} onClick={() => { writeView("list"); setSelected(0); }}>{t("inbox.viewList")}</Seg>
             <Seg active={view === "project"} onClick={() => { writeView("project"); setSelected(0); }}>{t("inbox.viewProject")}</Seg>
           </div>
@@ -169,7 +169,7 @@ export default function InboxPage() {
 
         {/* The list view: flat, latest activity first, the path as a label. */}
         {view === "list" && rows.length > 0 && (
-          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
             {rows.map((row) => (
               <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
             ))}
@@ -180,7 +180,7 @@ export default function InboxPage() {
         {view === "project" && tree.length > 0 && (
           <div className="space-y-3">
             {tree.map((root) => (
-              <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
                 <TreeRows node={root} level={0} rowProps={rowProps} />
               </ul>
             ))}
@@ -271,7 +271,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className={`rounded-md px-3 py-1.5 ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-200"}`}
+      className={`rounded-md px-3 py-1.5 ${active ? "bg-zinc-900 text-white" : "text-zinc-700 hover:bg-zinc-300"}`}
     >
       {children}
     </button>
