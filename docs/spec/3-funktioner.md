@@ -47,7 +47,7 @@
 - **AI (senare, när AI-principen i avsnitt 5 är beslutad):** bedömer (riktigt ärende/skräp/nätfiske), sammanfattar, föreslår (t.ex. "godkänn hela domänen") och upptäcker förväxlingsbara domäner. Regler: AI **föreslår, användaren bestämmer**; trolig skräp hamnar i en egen mapp och raderas aldrig tyst; AI kan **inte agera** (godkänna, blockera, hämta) – innehållet är data, inte instruktioner, eftersom för-inkorgen är just där angripare försöker lura systemet. Version 1 klarar sig med reglerna ovan.
 
 ### B. Ärendevyn (`/cases/[id]`)
-- Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), tråd (`case_events`), Tiptap-svarsruta.
+- Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), **underärenden** (beslut 2026-12-21: platt tabell med de direkta underärendena – rubrik, deadline, tid kvar, status – öppna först efter närmaste deadline, klara sist; ett underärende med egna underärenden kan fällas ut och då listas allt under det platt med sökvägen som etikett, inte som djupare träd), tråd (`case_events`), Tiptap-svarsruta.
 - **Tråd: ämnen och svar** (beslut 2026-12-21, som Facebook/Azure DevOps):
   - Ett inlägg på toppnivå är ett **ämne**; svar läggs under ämnet (`case_events.parent_event_id`). **En nivå** – inga svar på svar.
   - **Senaste aktivitet överst:** ett nytt svar flyttar upp ämnet. Rutan för en ny diskussion ligger överst; varje ämne har en egen Svara-ruta. Svaren under ett ämne visas äldst först. Bara inlägg och svar styr ordningen, inte löst/öppnat.
@@ -62,7 +62,7 @@
   - **Historik:** varje tidigare version sparas (`case_event_revisions`). Ändras inlägget inom **15 minuter** (fri rättningstid) ser bara författaren och administratören den tidigare versionen; efter det ser alla som ser inlägget historiken.
   - **Radera permanent:** bara administratören, med angiven orsak – texten tas bort även ur historiken och ur kopior (`topic_origin`), och åtgärden skrivs i `audit_log`. Används för t.ex. felaktigt delade personuppgifter.
 - **Anmäl inlägg** (beslut 2026-12-21): den som ser ett inlägg (utom sitt eget) kan anmäla det med en orsak (`event_reports`). Administratören i ärendets ägarorganisation får då se **just det inlägget, inte ärendet**, under *Anmälningar* (syns i sidhuvudet när något väntar), och kan ta bort det, radera det permanent eller avvisa anmälan. Allt loggas i `audit_log`. När anmälan är hanterad har administratören ingen åtkomst längre. Den som anmäler ser att inlägget är anmält; andra deltagare ser inte vem som anmält.
-- Höger 30 %: underärenden, status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, bilagor.
+- Höger 30 %: status (`open`/`waiting`/`resolved`/`closed`), ägare, ansvarig, deltagare, synlighet för underärenden, GitHub-kort, projektfält, filer (flyttade hit 2026-12-21).
 - Sökväg (breadcrumb) överst: `Projekt X › Delprojekt Y › Ärendet`. Överordnade ärenden jag saknar åtkomst till visas bara med rubrik, utan länk till innehåll.
 - Projekt (`kind = 'project'`) öppnas som standard i en list-/tavelvy över underärendena; tråd och dokument ligger på egna flikar. Samma data, annan presentation.
 - Skapa underärende: skriv rubrik + Enter – inget formulär.

@@ -4,14 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import {
-  buildCaseTree, normalizeCaseTitle, type TreeNode,
-} from "@orbicase/shared";
+import { compareDue, normalizeCaseTitle } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
-import { Card, PAGE, StatusBadge } from "@/components/ui";
+import { Card, DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { Attributes } from "./attributes";
 import { Description } from "./description";
 import { Files } from "./files";
@@ -42,7 +40,7 @@ export function CaseView() {
       )}
 
       {c && (
-        // Left ~70 %: title and thread. Right ~30 %: status, participants, subcases (3.B).
+        // Left ~70 %: title, description, subcases, thread. Right ~30 %: details, people, files (3.B, 2026-12-21).
         <div className="mt-3 grid gap-4 lg:grid-cols-[7fr_3fr]">
           <div className="min-w-0 space-y-4">
             <Card>
@@ -56,7 +54,11 @@ export function CaseView() {
               </p>
             </Card>
             <Description key={c.id} caseId={c.id} initial={c.description_json} />
-            <Files caseId={c.id} />
+            {c.depth < 5 ? (
+              <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
+            ) : (
+              <Card><p className="text-sm text-zinc-500">{t("case.maxDepth")}</p></Card>
+            )}
             <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
           </div>
 
@@ -65,11 +67,7 @@ export function CaseView() {
               <Attributes c={c} />
             </Card>
             <People caseId={c.id} />
-            {c.depth < 5 ? (
-              <Subcases parentId={c.id} parentAncestors={c.ancestor_ids} />
-            ) : (
-              <Card><p className="text-sm text-zinc-500">{t("case.maxDepth")}</p></Card>
-            )}
+            <Files caseId={c.id} />
           </aside>
         </div>
       )}
@@ -101,16 +99,40 @@ type Sub = NonNullable<ReturnType<typeof useSubcases>["data"]>[number];
 
 const isDone = (status: string) => status === "resolved" || status === "closed";
 
-/** All subcases on all levels that I have access to, whatever my role (3.A, decision 2026-12-21). */
+// Open first by nearest deadline (none last), finished last – the same order as the inbox.
+function bySchedule(a: Sub, b: Sub) {
+  if (isDone(a.status) !== isDone(b.status)) return isDone(a.status) ? 1 : -1;
+  // Same deadline → oldest first (compareDue puts the later "activity" first, so the dates are swapped).
+  return compareDue(a.due_date, b.created_at, b.due_date, a.created_at);
+}
+
+const GRID = "grid grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4rem_6.5rem] items-center gap-x-3";
+
+/**
+ * Subcases (decision 2026-12-21): a flat table of the direct subcases with deadline and time left.
+ * A subcase with subcases of its own can be expanded; everything below it is then listed flat
+ * (one indent, the path as a label), not as a deeper tree. All levels I have access to, whatever my role.
+ */
 function Subcases({ parentId, parentAncestors }: { parentId: string; parentAncestors: string[] }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const subs = useSubcases(parentId);
   const create = useCreateSubcase(parentId, parentId, parentAncestors);
   const [title, setTitle] = useState("");
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const rows = subs.data ?? [];
-  const tree = buildCaseTree(parentId, rows);
+  const titleOf = new Map(rows.map((r) => [r.id, r.title]));
+  const direct = rows.filter((r) => r.parent_case_id === parentId).sort(bySchedule);
+  const below = (id: string) => rows.filter((r) => r.ancestor_ids.includes(id));
   const done = rows.filter((r) => isDone(r.status)).length;
+
+  function toggle(id: string) {
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -122,10 +144,36 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
 
   return (
     <Card title={t("case.subcases")} meta={rows.length > 0 ? t("case.subcasesDone", { done, total: rows.length }) : null}>
-      {tree.length > 0 && (
-        <ul className="-mx-4 -mt-4 mb-3 border-b border-zinc-100 py-1">
-          {tree.map((n) => <SubcaseNode key={n.item.id} node={n} level={0} />)}
-        </ul>
+      {direct.length > 0 && (
+        <div className="-mx-4 -mt-4 mb-3 border-b border-zinc-200 text-sm">
+          <div className={`${GRID} border-b border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-500`}>
+            <span />
+            <span>{t("case.colCase")}</span>
+            <span className="text-right">{t("case.dueDate")}</span>
+            <span className="text-right">{t("case.remainingShort")}</span>
+            <span className="text-right">{t("case.status")}</span>
+          </div>
+          <ul className="divide-y divide-zinc-100">
+            {direct.map((r) => {
+              const sub = below(r.id);
+              const isOpen = open.has(r.id);
+              return (
+                <li key={r.id}>
+                  <SubRow r={r} count={sub.length} doneCount={sub.filter((x) => isDone(x.status)).length} isOpen={isOpen} onToggle={() => toggle(r.id)} />
+                  {isOpen && sub.length > 0 && (
+                    <ul className="divide-y divide-zinc-100 border-t border-zinc-100 bg-zinc-50">
+                      {[...sub].sort(bySchedule).map((x) => {
+                        // The levels between the expanded subcase and this one, as a label.
+                        const between = x.ancestor_ids.slice(x.ancestor_ids.indexOf(r.id) + 1).map((id) => titleOf.get(id)).filter(Boolean);
+                        return <li key={x.id}><SubRow r={x} label={between.join(" › ")} nested /></li>;
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       <form onSubmit={onSubmit}>
@@ -137,34 +185,43 @@ function Subcases({ parentId, parentAncestors }: { parentId: string; parentAnces
           className="w-full rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm outline-none focus:border-solid focus:border-zinc-900"
         />
       </form>
+      {subs.isError && <p className="mt-1 text-sm text-red-600">{errorText(subs.error)}</p>}
       {create.isError && <p className="mt-1 text-sm text-red-600">{t("case.createFailed", { detail: errorText(create.error) })}</p>}
     </Card>
   );
 }
 
-function SubcaseNode({ node, level }: { node: TreeNode<Sub>; level: number }) {
+function SubRow({ r, count = 0, doneCount = 0, isOpen = false, onToggle, label, nested = false }: {
+  r: Sub; count?: number; doneCount?: number; isOpen?: boolean; onToggle?: () => void; label?: string; nested?: boolean;
+}) {
   const { t } = useTranslation();
-  const r = node.item;
+  const finished = isDone(r.status);
+  const format = useFormat();
+  const hours = r.remaining_minutes ? format.hours(r.remaining_minutes) : "";
   return (
-    <li>
-      <Link
-        href={`/cases/${r.id}`}
-        className="flex items-center gap-3 py-1.5 pr-3 hover:bg-zinc-50"
-        style={{ paddingLeft: 12 + level * 20 }}
-      >
-        <span className="text-zinc-300">{level > 0 ? "└" : "•"}</span>
-        <span className={`min-w-0 flex-1 truncate ${isDone(r.status) ? "text-zinc-400 line-through" : ""}`}>{r.title}</span>
-        {node.children.length > 0 && (
-          <span className="text-xs text-zinc-400">
-            {node.children.filter((c) => isDone(c.item.status)).length}/{node.children.length}
-          </span>
-        )}
-        {r.kind === "project" && <span className="text-xs text-zinc-500">{t("common.project")}</span>}
-        <StatusBadge status={r.status} kind={r.kind} />
+    <div className={`${GRID} px-3 py-2 hover:bg-zinc-100 ${finished ? "text-zinc-400" : ""}`}>
+      {count > 0 ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          title={isOpen ? t("case.collapse") : t("case.expand")}
+          className="h-5 w-5 rounded text-xs text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900"
+        >
+          {isOpen ? "▾" : "▸"}
+        </button>
+      ) : <span />}
+      <Link href={`/cases/${r.id}`} className={`flex min-w-0 items-center gap-2 ${nested ? "pl-4" : ""}`}>
+        <span className="min-w-0 truncate">
+          {label && <span className="mr-1 text-xs text-zinc-500">{label} ›</span>}
+          <span className={`hover:underline ${finished ? "line-through" : ""}`}>{r.title}</span>
+        </span>
+        {count > 0 && <span className="shrink-0 text-xs text-zinc-400">{doneCount}/{count}</span>}
+        {r.kind === "project" && <span className="shrink-0 text-xs text-zinc-500">{t("common.project")}</span>}
       </Link>
-      {node.children.length > 0 && (
-        <ul>{node.children.map((c) => <SubcaseNode key={c.item.id} node={c} level={level + 1} />)}</ul>
-      )}
-    </li>
+      <DueDate date={finished ? null : r.due_date} className="text-right text-xs" />
+      <span className="text-right text-xs text-zinc-600">{!finished && hours ? t("case.hoursValue", { hours }) : ""}</span>
+      <span className="text-right"><StatusBadge status={r.status} kind={r.kind} /></span>
+    </div>
   );
 }

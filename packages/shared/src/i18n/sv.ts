@@ -101,6 +101,11 @@ export const sv = {
     subcases: "Underärenden",
     subcasesDone: "{{done}}/{{total}} klara",
     newSubcase: "Nytt underärende – skriv en rubrik och tryck Enter",
+    colCase: "Ärende",
+    remainingShort: "Tid kvar",
+    hoursValue: "{{hours}} h",
+    expand: "Visa underärendena",
+    collapse: "Dölj underärendena",
     createFailed: "Kunde inte skapa: {{detail}}",
   },
   people: {

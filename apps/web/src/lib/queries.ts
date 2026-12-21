@@ -135,7 +135,7 @@ export function useSubcases(parentId: string) {
     queryFn: async () => {
       const { data, error } = await getSupabase()
         .from("cases")
-        .select("id, parent_case_id, ancestor_ids, title, kind, status, assignee_id, due_date, access_mode, created_at")
+        .select("id, parent_case_id, ancestor_ids, title, kind, status, assignee_id, due_date, remaining_minutes, access_mode, created_at")
         .contains("ancestor_ids", [parentId])
         .order("created_at", { ascending: true })
         .limit(2000);
@@ -171,7 +171,7 @@ export function useCreateSubcase(rootId: string, parentId: string, parentAncesto
       const previous = qc.getQueryData<Sub[]>(subcasesKey(rootId));
       const optimistic: Sub = {
         id, parent_case_id: parentId, ancestor_ids: [...parentAncestors, parentId], title, kind: "case",
-        status: "open", assignee_id: null, due_date: null, access_mode: "inherit", created_at: new Date().toISOString(),
+        status: "open", assignee_id: null, due_date: null, remaining_minutes: null, access_mode: "inherit", created_at: new Date().toISOString(),
       };
       qc.setQueryData<Sub[]>(subcasesKey(rootId), (old) => [...(old ?? []), optimistic]);
       return { previous };

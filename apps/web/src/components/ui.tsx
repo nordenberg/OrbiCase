@@ -2,7 +2,8 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { statusKey } from "@orbicase/shared";
+import { statusKey, todayIso } from "@orbicase/shared";
+import { useFormat } from "@/lib/i18n";
 
 // Shared building blocks for the look of every page (decision 2026-12-21): white cards on a
 // grey background, each part with its own heading bar, and status as a coloured label.
@@ -92,3 +93,17 @@ export function BarButton({ children, ...rest }: HTMLAttributes<HTMLButtonElemen
  * right-hand links line up. Change the width here only.
  */
 export const PAGE = "mx-auto w-full max-w-6xl px-4";
+
+/**
+ * A deadline (YYYY-MM-DD): red when passed, amber today, otherwise grey – colour means something.
+ * Used in the inbox and the subcase list.
+ */
+export function DueDate({ date, className = "" }: { date: string | null; className?: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  if (!date) return <span className={className} />;
+  const today = todayIso();
+  const tone = date < today ? "font-medium text-red-700" : date === today ? "font-medium text-amber-700" : "text-zinc-600";
+  const title = date < today ? t("inbox.overdue") : date === today ? t("inbox.dueToday") : undefined;
+  return <span className={`${className} ${tone}`} title={title}>{format.date(date)}</span>;
+}

@@ -102,6 +102,11 @@ export const en: Messages = {
     subcases: "Subcases",
     subcasesDone: "{{done}}/{{total}} done",
     newSubcase: "New subcase – type a title and press Enter",
+    colCase: "Case",
+    remainingShort: "Time left",
+    hoursValue: "{{hours}} h",
+    expand: "Show the subcases",
+    collapse: "Hide the subcases",
     createFailed: "Could not create: {{detail}}",
   },
   people: {

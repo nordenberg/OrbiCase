@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle, todayIso,
+  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle,
   type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
-import { PAGE, StatusBadge } from "@/components/ui";
+import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/lib/queries";
 
@@ -272,7 +272,7 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
           )}
         </span>
         <StatusBadge status={row.case_status} kind={row.case_kind} />
-        <Due date={row.due_date} />
+        <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{format.relative(row.last_activity_at)}</span>
       </Link>
       <button
@@ -329,17 +329,6 @@ function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort)
       <span className="mr-3 w-20 shrink-0" />
     </li>
   );
-}
-
-/** The deadline: red when passed, amber today (colour means something, 9). */
-function Due({ date }: { date: string | null }) {
-  const { t } = useTranslation();
-  const format = useFormat();
-  if (!date) return <span className="w-20 shrink-0" />;
-  const today = todayIso();
-  const tone = date < today ? "font-medium text-red-700" : date === today ? "font-medium text-amber-700" : "text-zinc-600";
-  const title = date < today ? t("inbox.overdue") : date === today ? t("inbox.dueToday") : undefined;
-  return <span className={`w-20 shrink-0 text-right text-xs ${tone}`} title={title}>{format.date(date)}</span>;
 }
 
 function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {

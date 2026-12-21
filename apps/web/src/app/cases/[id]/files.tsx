@@ -53,10 +53,6 @@ export function Files({ caseId }: { caseId: string }) {
       meta={rows.length > 0 ? `(${rows.length})` : null}
       actions={
         <>
-          <label className="flex items-center gap-1.5 text-zinc-500">
-            <input type="checkbox" checked={includeThread} onChange={(e) => setIncludeThread(e.target.checked)} />
-            {t("files.includeThread")}
-          </label>
           <BarButton onClick={() => input.current?.click()} disabled={upload.isPending}>
             {upload.isPending ? t("files.uploading") : t("files.add")}
           </BarButton>
@@ -67,27 +63,33 @@ export function Files({ caseId }: { caseId: string }) {
       onDrop={onDrop}
       className={dragging ? "border-blue-400 ring-2 ring-blue-200" : ""}
     >
+      <label className="mb-3 flex items-center gap-1.5 text-xs text-zinc-500">
+        <input type="checkbox" checked={includeThread} onChange={(e) => setIncludeThread(e.target.checked)} />
+        {t("files.includeThread")}
+      </label>
       {files.isSuccess && rows.length === 0 && <p className="text-sm text-zinc-400">{t("files.empty")}</p>}
       {files.isError && <p className="text-sm text-red-600">{errorText(files.error)}</p>}
 
       {rows.length > 0 && (
-        <ul className="-my-2 divide-y divide-zinc-100">
+        <ul className="-mb-2 divide-y divide-zinc-100 border-t border-zinc-100">
           {rows.map((f) => (
             <li key={f.file_id} className="group flex items-center gap-3 py-2 text-sm">
               <span className="w-10 shrink-0 rounded bg-zinc-100 px-1 py-0.5 text-center text-[10px] uppercase text-zinc-500">
                 {extension(f.file_name)}
               </span>
-              <button
-                onClick={() => openCaseFile(f.storage_path, f.file_name).catch(setOpenError)}
-                className="min-w-0 flex-1 truncate text-left text-blue-700 hover:underline"
-                title={f.file_name}
-              >
-                {f.file_name}
-              </button>
-              <span className="shrink-0 text-xs text-zinc-400">
-                {f.source === "thread" && `${t("files.fromThread")} · `}
-                {f.source === "description" && `${t("files.fromDescription")} · `}
-                {nameOf(f.added_by)} · {format.relative(f.created_at)} · {format.fileSize(f.size_bytes)}
+              <span className="min-w-0 flex-1">
+                <button
+                  onClick={() => openCaseFile(f.storage_path, f.file_name).catch(setOpenError)}
+                  className="block max-w-full truncate text-left text-blue-700 hover:underline"
+                  title={f.file_name}
+                >
+                  {f.file_name}
+                </button>
+                <span className="block truncate text-xs text-zinc-400">
+                  {f.source === "thread" && `${t("files.fromThread")} · `}
+                  {f.source === "description" && `${t("files.fromDescription")} · `}
+                  {nameOf(f.added_by)} · {format.relative(f.created_at)} · {format.fileSize(f.size_bytes)}
+                </span>
               </span>
               {f.source !== "thread" && (f.added_by === me || iAmOwner) && (
                 <button
