@@ -45,6 +45,16 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [ ] Jobb som raderar filer med `marked_for_deletion_at` (och reservationer som aldrig blev klara) ur Storage – i workern eller som schemalagt jobb.
 - [ ] Röda dagar i `add_working_days` när `holidays` finns.
 
+**Härdning (analys 2026-12-21)** – snabbhet, säkerhet och proffsighet före fler funktioner
+- [ ] **Inkorgen sorteras och bläddras i databasen** (fel i dag: appen hämtar 200 rader efter senaste aktivitet och sorterar på deadline i webbläsaren, så ett ärende med nära deadline kan saknas). Index `(user_id, inbox_state, due_date)`.
+- [ ] Tråden: visa inlägg som statisk text (editor bara vid redigering), bläddra bakåt i långa trådar i stället för att hämta 1 000 händelser.
+- [ ] Lasttest med syntetisk data (t.ex. 100 000 ärenden, 10 000 användare, 1 miljon inlägg) med mål i siffror; körs om vid större ändringar.
+- [ ] Säkerhetshuvuden (CSP, HSTS, frame-ancestors), begränsning av försök (inbjudningar, inloggningslänkar), bevakning av beroenden (Dependabot/npm audit), Sentry.
+- [ ] Fullständig behörighetsmatris i pgTAP: varje tabell/funktion × roll (ägare, deltagare, gäst, admin, utomstående) – vad man ser och inte ser.
+- [ ] CI på GitHub (testerna körs vid varje push).
+- [ ] **Separata miljöer (utveckling/test/skarp) – beslut 2026-12-21: väntar till version 1.0** medan funktionerna fortfarande uppfinns. Tills dess skyddar `pnpm db:check` (provkör och ångrar) och databasen innehåller bara testdata. Måste vara klart **innan första användare utöver produktägaren lägger in riktig data** (senast inför piloten); den skarpa miljön med betalplan för backup/PITR.
+- [ ] Före första pilotkund: extern säkerhetsgranskning (penetrationstest), virusskanning av filer, tvåstegsinloggning/passkeys.
+
 **Kvar av ärendemodellen**
 - [ ] Sammanställning per underträd på inkorgsraden (`subtree_total`/`_done`/`_waiting`/`_overdue`/`_next_due` finns som kolumner men räknas inte än). Räkna inkrementellt (+1/−1 per status) i workern i stället för att räkna om hela underträdet.
 - [ ] `project_settings` (fältinställningar) och `case_external_links` (GitHub).
