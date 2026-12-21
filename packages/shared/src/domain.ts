@@ -33,6 +33,8 @@ export function normalizeCaseTitle(input: string): string | null {
 // The inbox's two views (3.A, decision 2026-12-21) – same rows, different order.
 // ----------------------------------------------------------------------------
 export type InboxView = "list" | "project";
+/** How the inbox is sorted: nearest deadline (default) or latest activity. Chosen by clicking the column. */
+export type InboxSort = "due" | "activity";
 
 /**
  * Inbox order (decision 2026-12-21): nearest deadline first, cases without a deadline last;
@@ -47,9 +49,12 @@ export function compareDue(aDue: string | null, aActivity: string, bDue: string 
   return bActivity.localeCompare(aActivity);
 }
 
-/** The list view: flat, nearest deadline first. */
-export function inboxList(rows: InboxItem[]): InboxItem[] {
-  return [...rows].sort((a, b) => compareDue(a.due_date, a.last_activity_at, b.due_date, b.last_activity_at));
+/** The list view: flat, nearest deadline first (or latest activity first). */
+export function inboxList(rows: InboxItem[], sort: InboxSort = "due"): InboxItem[] {
+  return [...rows].sort((a, b) =>
+    sort === "activity"
+      ? b.last_activity_at.localeCompare(a.last_activity_at)
+      : compareDue(a.due_date, a.last_activity_at, b.due_date, b.last_activity_at));
 }
 
 /** Today as YYYY-MM-DD in the browser's time zone (to mark overdue deadlines). */
@@ -74,8 +79,8 @@ export type InboxNode = {
   nextDue: string | null;
 };
 
-/** The project view: one tree per root case. Groups and siblings sort by the nearest deadline in them. */
-export function inboxProjectTree(rows: InboxItem[]): InboxNode[] {
+/** The project view: one tree per root case. Groups and siblings sort by the nearest deadline in them (or latest activity). */
+export function inboxProjectTree(rows: InboxItem[], sort: InboxSort = "due"): InboxNode[] {
   const nodes = new Map<string, InboxNode>();
   const roots: InboxNode[] = [];
   const node = (id: string, title: string | null, parent: InboxNode | null): InboxNode => {
@@ -101,7 +106,10 @@ export function inboxProjectTree(rows: InboxItem[]): InboxNode[] {
     n.title = row.case_title ?? n.title;
   }
 
-  const byDue = (a: InboxNode, b: InboxNode) => compareDue(a.nextDue, a.lastActivityAt, b.nextDue, b.lastActivityAt);
+  const byDue = (a: InboxNode, b: InboxNode) =>
+    sort === "activity"
+      ? b.lastActivityAt.localeCompare(a.lastActivityAt)
+      : compareDue(a.nextDue, a.lastActivityAt, b.nextDue, b.lastActivityAt);
   const finish = (n: InboxNode) => {
     n.children.forEach(finish);
     n.children.sort(byDue);

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
   flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle, todayIso,
-  type InboxItem, type InboxNode, type InboxView,
+  type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
 import { PAGE, StatusBadge } from "@/components/ui";
@@ -15,30 +15,32 @@ import { useCreateCase, useInbox, useUpdateInboxItem, type InboxTab } from "@/li
 
 const UNDO_MS = 6000;
 
-// The chosen view is kept in the browser so it stays until next time.
-const VIEW_KEY = "orbicase.inboxView";
-const viewListeners = new Set<() => void>();
-function readView(): InboxView {
-  return localStorage.getItem(VIEW_KEY) === "project" ? "project" : "list";
+// The chosen view and sort order are kept in the browser so they stay until next time.
+const listeners = new Set<() => void>();
+function storedChoice<T extends string>(key: string, values: readonly T[], fallback: T) {
+  const read = (): T => {
+    const v = localStorage.getItem(key);
+    return values.includes(v as T) ? (v as T) : fallback;
+  };
+  return {
+    write(v: T) {
+      localStorage.setItem(key, v);
+      listeners.forEach((l) => l());
+    },
+    use: () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, read, () => fallback),
+  };
 }
-function writeView(v: InboxView) {
-  localStorage.setItem(VIEW_KEY, v);
-  viewListeners.forEach((l) => l());
-}
-function useInboxView(): InboxView {
-  return useSyncExternalStore(
-    (l) => { viewListeners.add(l); return () => viewListeners.delete(l); },
-    readView,
-    () => "list",
-  );
-}
+const viewChoice = storedChoice<InboxView>("orbicase.inboxView", ["list", "project"], "list");
+const sortChoice = storedChoice<InboxSort>("orbicase.inboxSort", ["due", "activity"], "due");
+const writeView = viewChoice.write;
 
 export default function InboxPage() {
   const router = useRouter();
   const { t } = useTranslation();
   const errorText = useErrorText();
   const [tab, setTab] = useState<InboxTab>("inbox");
-  const view = useInboxView();
+  const view = viewChoice.use();
+  const sort = sortChoice.use();
   const inbox = useInbox(tab);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();
@@ -49,8 +51,8 @@ export default function InboxPage() {
 
   // Two views – same rows (3.A). rows = the rows in display order, for J/K.
   const data = inbox.data ?? [];
-  const tree = view === "project" ? inboxProjectTree(data) : [];
-  const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data);
+  const tree = view === "project" ? inboxProjectTree(data, sort) : [];
+  const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data, sort);
   const selected = Math.min(selectedRaw, Math.max(rows.length - 1, 0));
   const selectedId = rows[selected]?.case_id;
   const select = (row: InboxItem) => setSelected(rows.indexOf(row));
@@ -167,10 +169,10 @@ export default function InboxPage() {
           </p>
         )}
 
-        {/* The list view: flat, nearest deadline first (none last), the path as a label. */}
+        {/* The list view: flat, nearest deadline first (none last) or latest activity first, the path as a label. */}
         {view === "list" && rows.length > 0 && (
           <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
-            <ColumnHeads />
+            <ColumnHeads sort={sort} onSort={(v) => { sortChoice.write(v); setSelected(0); }} />
             {rows.map((row) => (
               <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
             ))}
@@ -182,7 +184,7 @@ export default function InboxPage() {
           <div className="space-y-3">
             {tree.map((root) => (
               <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
-                {root === tree[0] && <ColumnHeads />}
+                {root === tree[0] && <ColumnHeads sort={sort} onSort={(v) => { sortChoice.write(v); setSelected(0); }} />}
                 <TreeRows node={root} level={0} rowProps={rowProps} />
               </ul>
             ))}
@@ -271,13 +273,24 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
 }
 
 // Columns on the right: deadline | latest activity | (done button). Fixed widths so they line up.
-function ColumnHeads() {
+function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort) => void }) {
   const { t } = useTranslation();
+  const head = (key: InboxSort, label: string, width: string) => (
+    <button
+      type="button"
+      onClick={() => onSort(key)}
+      aria-pressed={sort === key}
+      title={t("inbox.sortBy", { column: label })}
+      className={`${width} shrink-0 text-right hover:text-zinc-900 ${sort === key ? "font-semibold text-zinc-900" : ""}`}
+    >
+      {label}{sort === key ? " ↓" : ""}
+    </button>
+  );
   return (
     <li className="flex items-center bg-zinc-50 py-1.5 text-xs font-medium text-zinc-500">
       <span className="flex flex-1 items-center justify-end gap-3 pr-4">
-        <span className="w-20 shrink-0 text-right">{t("inbox.deadline")} ↑</span>
-        <span className="w-16 shrink-0 text-right">{t("inbox.lastActivity")}</span>
+        {head("due", t("inbox.deadline"), "w-20")}
+        {head("activity", t("inbox.lastActivity"), "w-16")}
       </span>
       <span className="mr-3 w-20 shrink-0" />
     </li>

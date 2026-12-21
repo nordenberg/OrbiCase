@@ -52,6 +52,7 @@ export const sv = {
     lastActivity: "Senast",
     overdue: "Deadline har passerat",
     dueToday: "Deadline i dag",
+    sortBy: "Sortera på {{column}}",
     newCase: "Nytt ärende – skriv en rubrik och tryck Enter",
     doneIntro:
       "Ärenden du har markerat som klara. De ligger kvar för övriga deltagare och kommer tillbaka till din inkorg av sig själva om något nytt händer.",
