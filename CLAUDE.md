@@ -7,7 +7,7 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 > ⚠️ **Ärendemodellen i avsnitt 3 är delvis införd.** `0001`–`0013` innehåller regioner, organisationer, ärendeträdet, åtkomst (`case_access`, lägen, urklickning), inkorgen, händelser/tråd (ämnen, redigering, anmälan) och språk, med pgTAP-tester i `supabase/tests/`. Kvar: filer, resursplanering, för-inkorg, inbjudningar, revisionslogg för åtkomst, Realtime-behörighet och flytten av fan-out till `apps/worker` via en enda leveransfunktion (se att göra-listan i avsnitt 4). De ursprungliga migrationerna ligger i `docs/arkiv/` som underlag och körs aldrig. Där specen och migrationerna skiljer sig gäller specen.
 
 ## Läge just nu
-- **Nästa arbete:** första skivan och tråden i ärendevyn är byggda. Inbjudningar är byggda (kräver `SUPABASE_SECRET_KEY` i `apps/web/.env.local` för personer utan konto). Nästa: utskick via worker med en enda leveransfunktion – så kopplas regionerna på på ett ställe (avsnitt 4). Utveckling: `pnpm dev`, `pnpm db:check` (provkör migrationer + tester utan att spara), `pnpm db:push`, `pnpm db:test`, `pnpm db:types`. Ingen Docker: utvecklingsdatabasen är Supabase-projektet i `.env`.
+- **Nästa arbete:** första skivan och tråden i ärendevyn är byggda. Inbjudningar är byggda (kräver `SUPABASE_SECRET_KEY` i `apps/web/.env.local` för personer utan konto). All leverans till inkorgar går via `deliver_inbox` (regionerna och workern kopplas på där). Workern väntar på beslut om drift (avsnitt 4). Utveckling: `pnpm dev`, `pnpm db:check` (provkör migrationer + tester utan att spara), `pnpm db:push`, `pnpm db:test`, `pnpm db:types`. Ingen Docker: utvecklingsdatabasen är Supabase-projektet i `.env`.
 - **Drift:** bara EU (`eu-north-1`). Datamodellen är förberedd för fler regioner, men relä, katalogsynk och US-projektet byggs först när en betalande kund kräver USA (avsnitt 6).
 - **Uppskjutet till efter första pilotfeedbacken:** tidpooler (avsnitt 3.H.4).
 - **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3). Se avsnitt 5.
@@ -78,6 +78,7 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 - Delad logik (validering, domänregler, typer) ligger i `packages/shared`, aldrig duplicerad i webb/app/worker.
 - Nya tabeller: RLS på från start, policies med `(select auth.uid())`, och ett pgTAP-test per policy.
 - Triggers bara för konsistens i samma transaktion + köa jobb. Fan-out hör hemma i `apps/worker`.
+- **Skriv aldrig direkt i `user_inbox_items`** för andra användare: gå via `deliver_inbox()` (testet `10_deliver_inbox.sql` larmar annars).
 - Realtid: Broadcast på privata kanaler, aldrig `postgres_changes` för användardata.
 - Ingen affärslogik som bara finns i klienten.
 - **Engelska** i kod, databas, kommentarer, tester och commit-meddelanden. Specen (`docs/spec`) och CLAUDE.md skrivs på svenska tills vidare.

@@ -358,6 +358,9 @@ isOneToOne: false
 "all_regions":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"apply_inbox":
+{ Args: { "p_cases": (string)[],"p_kind": string,"p_payload": Json,"p_users": (string)[] }; Returns: undefined
+                           },
 "can_contribute":
 { Args: { "target_case_id": string }; Returns: boolean
                            },
@@ -388,6 +391,9 @@ isOneToOne: false
                            },
 "delete_event":
 { Args: { "p_event": string }; Returns: undefined
+                           },
+"deliver_inbox":
+{ Args: { "p_cases": (string)[],"p_kind": string,"p_payload"?: Json,"p_users": (string)[] }; Returns: undefined
                            },
 "dismiss_reports":
 { Args: { "p_event": string }; Returns: undefined
@@ -432,6 +438,9 @@ isOneToOne: false
               "author_name": string,"content_text": string,"edited_at": string,"event_id": string,"first_reported_at": string,"org_name": string,"reports": Json,"written_at": string
             }[]
                            },
+"participants_of":
+{ Args: { "p_cases": (string)[] }; Returns: (string)[]
+                           },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
                            },
@@ -454,7 +463,7 @@ isOneToOne: false
 { Args: { "p_case": string,"p_email": string }; Returns: string
                            },
 "sync_inbox_rows":
-{ Args: { "p_case_ids": (string)[] }; Returns: undefined
+{ Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
                            },
 "topic_to_subcase":
 { Args: { "p_title": string,"p_topic": string }; Returns: string

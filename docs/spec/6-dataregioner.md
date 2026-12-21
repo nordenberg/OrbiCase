@@ -28,7 +28,7 @@ Samma princip som e-post: adressen säger var ärendet finns, **ingen central ka
 
 ### Synkning
 - *(Flyttas till `apps/worker` enligt avsnitt 2, princip 2 – logiken nedan är densamma, men körs i TypeScript i stället för i triggers.)*
-- Triggers anropar `deliver_to_user(user_id, kind, payload)`. Samma region → tillämpas direkt med `apply_region_message`. Annan region → rad i `region_outbox` (text strippas).
+- Triggers anropar `deliver_inbox(users, cases, kind, payload)` (finns sedan `0015`). Samma region → tillämpas direkt med `apply_inbox`. Annan region → rad i `region_outbox` (text strippas) – den grenen byggs när USA öppnas.
 - Katalogändringar går via `broadcast_region_message` till alla regioner.
 - Regionrelä i `apps/worker` (utkast i `docs/arkiv/region-relay.ts`): ett schemalagt pg-boss-jobb var 5:e sekund skickar utkorgen i id-ordning till andra regionens worker; mottagaren tillämpar batchen med `apply_region_batch` (idempotent per källa + id). Ingen service role-nyckel lämnar sitt projekt; regionerna autentiserar med `RELAY_SECRET`.
 - Fel i en batch stoppar leveransen till den regionen (ordningen bevaras). Larma på `region_outbox.attempts > 3`.
