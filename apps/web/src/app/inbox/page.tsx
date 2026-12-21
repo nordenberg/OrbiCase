@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle,
+  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle, todayIso,
   type InboxItem, type InboxNode, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
@@ -167,9 +167,10 @@ export default function InboxPage() {
           </p>
         )}
 
-        {/* The list view: flat, latest activity first, the path as a label. */}
+        {/* The list view: flat, nearest deadline first (none last), the path as a label. */}
         {view === "list" && rows.length > 0 && (
           <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
+            <ColumnHeads />
             {rows.map((row) => (
               <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
             ))}
@@ -181,6 +182,7 @@ export default function InboxPage() {
           <div className="space-y-3">
             {tree.map((root) => (
               <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
+                {root === tree[0] && <ColumnHeads />}
                 <TreeRows node={root} level={0} rowProps={rowProps} />
               </ul>
             ))}
@@ -254,17 +256,43 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
           )}
         </span>
         <StatusBadge status={row.case_status} kind={row.case_kind} />
+        <Due date={row.due_date} />
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{format.relative(row.last_activity_at)}</span>
       </Link>
       <button
         onClick={onToggleDone}
         title={isDone ? t("inbox.backToInbox") : t("inbox.markDone")}
-        className="mr-3 shrink-0 rounded-md px-2 py-1 text-xs text-zinc-500 opacity-0 hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100"
+        className="mr-3 w-20 shrink-0 rounded-md px-2 py-1 text-xs text-zinc-500 opacity-0 hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100"
       >
         {isDone ? t("inbox.backButton") : t("inbox.doneButton")}
       </button>
     </li>
   );
+}
+
+// Columns on the right: deadline | latest activity | (done button). Fixed widths so they line up.
+function ColumnHeads() {
+  const { t } = useTranslation();
+  return (
+    <li className="flex items-center bg-zinc-50 py-1.5 text-xs font-medium text-zinc-500">
+      <span className="flex flex-1 items-center justify-end gap-3 pr-4">
+        <span className="w-20 shrink-0 text-right">{t("inbox.deadline")} ↑</span>
+        <span className="w-16 shrink-0 text-right">{t("inbox.lastActivity")}</span>
+      </span>
+      <span className="mr-3 w-20 shrink-0" />
+    </li>
+  );
+}
+
+/** The deadline: red when passed, amber today (colour means something, 9). */
+function Due({ date }: { date: string | null }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  if (!date) return <span className="w-20 shrink-0" />;
+  const today = todayIso();
+  const tone = date < today ? "font-medium text-red-700" : date === today ? "font-medium text-amber-700" : "text-zinc-600";
+  const title = date < today ? t("inbox.overdue") : date === today ? t("inbox.dueToday") : undefined;
+  return <span className={`w-20 shrink-0 text-right text-xs ${tone}`} title={title}>{format.date(date)}</span>;
 }
 
 function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {

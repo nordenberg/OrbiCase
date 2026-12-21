@@ -49,6 +49,10 @@ export const en: Messages = {
     view: "View",
     viewList: "List",
     viewProject: "Projects",
+    deadline: "Deadline",
+    lastActivity: "Latest",
+    overdue: "The deadline has passed",
+    dueToday: "Due today",
     newCase: "New case – type a title and press Enter",
     doneIntro:
       "Cases you have marked as done. They remain for the other participants and come back to your inbox by themselves when something new happens.",

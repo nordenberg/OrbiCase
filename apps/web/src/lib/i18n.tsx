@@ -72,7 +72,9 @@ export function useFormat() {
       while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
       return `${new Intl.NumberFormat(tag, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)} ${units[i]}`;
     },
-    date: (iso: string) => new Date(iso).toLocaleDateString(tag, { day: "numeric", month: "short" }),
+    // A date-only value (YYYY-MM-DD) is a calendar day, not UTC midnight: read it in local time.
+    date: (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00`) : new Date(iso))
+      .toLocaleDateString(tag, { day: "numeric", month: "short" }),
     dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),
     dateTimeLong: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "medium", timeStyle: "short" }),
     relative: (iso: string) => {

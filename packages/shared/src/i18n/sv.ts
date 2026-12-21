@@ -48,6 +48,10 @@ export const sv = {
     view: "Vy",
     viewList: "Lista",
     viewProject: "Projekt",
+    deadline: "Deadline",
+    lastActivity: "Senast",
+    overdue: "Deadline har passerat",
+    dueToday: "Deadline i dag",
     newCase: "Nytt ärende – skriv en rubrik och tryck Enter",
     doneIntro:
       "Ärenden du har markerat som klara. De ligger kvar för övriga deltagare och kommer tillbaka till din inkorg av sig själva om något nytt händer.",

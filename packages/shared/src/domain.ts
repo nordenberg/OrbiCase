@@ -34,12 +34,28 @@ export function normalizeCaseTitle(input: string): string | null {
 // ----------------------------------------------------------------------------
 export type InboxView = "list" | "project";
 
-const byActivity = (a: { last_activity_at: string }, b: { last_activity_at: string }) =>
-  b.last_activity_at.localeCompare(a.last_activity_at);
+/**
+ * Inbox order (decision 2026-12-21): nearest deadline first, cases without a deadline last;
+ * the same deadline → latest activity first. Dates are ISO strings (YYYY-MM-DD), so they compare as text.
+ */
+export function compareDue(aDue: string | null, aActivity: string, bDue: string | null, bActivity: string) {
+  if (aDue !== bDue) {
+    if (!aDue) return 1;
+    if (!bDue) return -1;
+    return aDue.localeCompare(bDue);
+  }
+  return bActivity.localeCompare(aActivity);
+}
 
-/** The list view: flat, latest activity first. */
+/** The list view: flat, nearest deadline first. */
 export function inboxList(rows: InboxItem[]): InboxItem[] {
-  return [...rows].sort(byActivity);
+  return [...rows].sort((a, b) => compareDue(a.due_date, a.last_activity_at, b.due_date, b.last_activity_at));
+}
+
+/** Today as YYYY-MM-DD in the browser's time zone (to mark overdue deadlines). */
+export function todayIso(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
 /**
@@ -52,18 +68,20 @@ export type InboxNode = {
   title: string | null;
   row: InboxItem | null;
   children: InboxNode[];
-  /** Latest activity in the node or below it – drives the sorting. */
+  /** Latest activity in the node or below it. */
   lastActivityAt: string;
+  /** Nearest deadline in the node or below it – drives the sorting (null: none). */
+  nextDue: string | null;
 };
 
-/** The project view: one tree per root case. Groups and siblings sort by latest activity. */
+/** The project view: one tree per root case. Groups and siblings sort by the nearest deadline in them. */
 export function inboxProjectTree(rows: InboxItem[]): InboxNode[] {
   const nodes = new Map<string, InboxNode>();
   const roots: InboxNode[] = [];
   const node = (id: string, title: string | null, parent: InboxNode | null): InboxNode => {
     let n = nodes.get(id);
     if (!n) {
-      n = { id, title, row: null, children: [], lastActivityAt: "" };
+      n = { id, title, row: null, children: [], lastActivityAt: "", nextDue: null };
       nodes.set(id, n);
       (parent ? parent.children : roots).push(n);
     }
@@ -83,15 +101,17 @@ export function inboxProjectTree(rows: InboxItem[]): InboxNode[] {
     n.title = row.case_title ?? n.title;
   }
 
-  const finish = (n: InboxNode): string => {
-    const own = n.row?.last_activity_at ?? "";
-    const sub = n.children.map(finish);
-    n.children.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
-    n.lastActivityAt = [own, ...sub].reduce((a, b) => (b > a ? b : a), "");
-    return n.lastActivityAt;
+  const byDue = (a: InboxNode, b: InboxNode) => compareDue(a.nextDue, a.lastActivityAt, b.nextDue, b.lastActivityAt);
+  const finish = (n: InboxNode) => {
+    n.children.forEach(finish);
+    n.children.sort(byDue);
+    n.lastActivityAt = [n.row?.last_activity_at ?? "", ...n.children.map((c) => c.lastActivityAt)]
+      .reduce((a, b) => (b > a ? b : a), "");
+    n.nextDue = [n.row?.due_date ?? null, ...n.children.map((c) => c.nextDue)]
+      .reduce<string | null>((a, b) => (b && (!a || b < a) ? b : a), null);
   };
   roots.forEach(finish);
-  return roots.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+  return roots.sort(byDue);
 }
 
 /** The rows in the order shown in the project view (for J/K). Intermediate headings are skipped. */
