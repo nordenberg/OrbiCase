@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { resolveLocale } from "@orbicase/shared";
 import { browserLanguages, I18nProvider, setLocale, takePendingChoice } from "@/lib/i18n";
+import { useLiveInbox } from "@/lib/live";
 import { useMe, useMyLocale, useSaveLocale } from "@/lib/queries";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -14,6 +15,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
         <LocaleSync />
+        <LiveInbox />
         {children}
       </I18nProvider>
     </QueryClientProvider>
@@ -39,5 +41,11 @@ function LocaleSync() {
     // Only when the saved values change, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mine]);
+  return null;
+}
+
+/** The inbox stays up to date on every page while signed in. */
+function LiveInbox() {
+  useLiveInbox(useMe().data);
   return null;
 }

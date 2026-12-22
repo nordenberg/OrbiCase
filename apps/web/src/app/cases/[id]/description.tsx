@@ -51,7 +51,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
   const [uploadError, setUploadError] = useState<unknown>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<Editor | null>(null);
-  const lastSaved = useRef(JSON.stringify(initial ?? null));
+  const lastSaved = useRef(sameJson(initial ?? null));
 
   function save() {
     const editor = editorRef.current;
@@ -59,7 +59,7 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const doc = editor.isEmpty ? null : (editor.getJSON() as Json);
-    const json = JSON.stringify(doc);
+    const json = sameJson(doc);
     if (json === lastSaved.current) return setStatus("saved");
     setStatus("saving");
     update.mutate(
@@ -128,6 +128,16 @@ export function Description({ caseId, initial }: { caseId: string; initial: Json
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  // Someone else saved (live update): take their text – unless I am writing, then mine wins
+  // and is saved over it (one writer at a time until collaborative editing, section 2).
+  useEffect(() => {
+    if (!editor) return;
+    const json = sameJson(initial ?? null);
+    if (json === lastSaved.current || editor.isFocused || timer.current) return;
+    editor.commands.setContent((initial as object | null) ?? "", { emitUpdate: false });
+    lastSaved.current = json;
+  }, [editor, initial]);
 
   useEffect(() => {
     editor?.setEditable(canEdit);
@@ -467,4 +477,12 @@ function sortChecklist(editor: Editor, itemPos: number | undefined) {
     }
     editor.view.dispatch(tr);
   });
+}
+
+/** JSON with sorted keys: the database (jsonb) does not keep key order, so plain JSON.stringify would differ. */
+function sameJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v);
 }

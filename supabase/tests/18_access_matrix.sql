@@ -44,7 +44,7 @@ exception when others then
 end $$;
 -- What the signed-in user sees of the fixture, as one line.
 create function pg_temp.view() returns text language sql as $$
-    select format('cases:%s messages:%s topics:%s people:%s files:%s storage:%s others_inbox:%s org_members:%s audit:%s reports:%s',
+    select format('cases:%s messages:%s topics:%s people:%s files:%s storage:%s others_inbox:%s org_members:%s audit:%s reports:%s live:%s others_live:%s',
         (select count(*) from cases where title like 'M-%'),
         (select count(*) from case_events where event_type = 'message' and case_id = '00000000-0000-0000-0000-0000000c1801'),
         (select count(*) from case_topics where case_id = '00000000-0000-0000-0000-0000000c1801'),
@@ -54,7 +54,12 @@ create function pg_temp.view() returns text language sql as $$
         (select count(*) from user_inbox_items where user_id <> (select auth.uid())),
         (select count(*) from organization_members where org_id = '00000000-0000-0000-0000-0000000018f1'),
         (select case when exists (select 1 from audit_log where org_id = '00000000-0000-0000-0000-0000000018f1') then 'yes' else 'no' end),
-        (select count(*) from event_reports where case_id = '00000000-0000-0000-0000-0000000c1801'));
+        (select count(*) from event_reports where case_id = '00000000-0000-0000-0000-0000000c1801'),
+        -- Live channels: checked against fixed ids, not through the tables (RLS would hide them anyway)
+        (select count(*) from (values ('00000000-0000-0000-0000-0000000c1801'::uuid), ('00000000-0000-0000-0000-0000000c1802'),
+             ('00000000-0000-0000-0000-0000000c1803'), ('00000000-0000-0000-0000-0000000c1804')) v(id) where can_listen('case:' || v.id)),
+        (select count(*) from (values ('00000000-0000-0000-0000-0000000018a1'::uuid), ('00000000-0000-0000-0000-0000000018a2'::uuid), ('00000000-0000-0000-0000-0000000018a3'::uuid), ('00000000-0000-0000-0000-0000000018b1'::uuid), ('00000000-0000-0000-0000-0000000018b2'::uuid), ('00000000-0000-0000-0000-0000000018c1'::uuid)) u(id)
+          where u.id <> (select auth.uid()) and can_listen('user:' || u.id)));
 $$;
 grant execute on function pg_temp.try(text), pg_temp.upload(uuid, text, text, text), pg_temp.view(), pg_temp.file_count()
     to authenticated, anon;
@@ -107,27 +112,27 @@ select report_event('00000000-0000-0000-0000-0000000e1801', 'Olämpligt');
 -- What each person sees
 -- ---------------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-0000000018a3');
-select is(pg_temp.view(), 'cases:4 messages:3 topics:2 people:3 files:2 storage:2 others_inbox:0 org_members:3 audit:no reports:0',
+select is(pg_temp.view(), 'cases:4 messages:3 topics:2 people:3 files:2 storage:2 others_inbox:0 org_members:3 audit:no reports:0 live:4 others_live:0',
     'Olle (owner): the whole tree, both topics and both files');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000018b1');
-select is(pg_temp.view(), 'cases:3 messages:3 topics:2 people:3 files:2 storage:2 others_inbox:0 org_members:0 audit:no reports:0',
+select is(pg_temp.view(), 'cases:3 messages:3 topics:2 people:3 files:2 storage:2 others_inbox:0 org_members:0 audit:no reports:0 live:3 others_live:0',
     'Pia (participant): not the owners-only subcase; the private topic sent to her');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000018b2');
-select is(pg_temp.view(), 'cases:2 messages:1 topics:1 people:3 files:1 storage:1 others_inbox:0 org_members:0 audit:no reports:1',
+select is(pg_temp.view(), 'cases:2 messages:1 topics:1 people:3 files:1 storage:1 others_inbox:0 org_members:0 audit:no reports:1 live:2 others_live:0',
     'Gus (guest): not H, not X where he is clicked out, not the private topic or its file; his own report');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000018a2');
-select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:3 audit:no reports:0',
+select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:3 audit:no reports:0 live:0 others_live:0',
     'Maja (colleague, not in the case): nothing of the case');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000018a1');
-select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:3 audit:yes reports:1',
+select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:3 audit:yes reports:1 live:0 others_live:0',
     'Adam (org admin, not in the case): no content – only the audit log and the report');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000018c1');
-select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:0 audit:no reports:0',
+select is(pg_temp.view(), 'cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:0 audit:no reports:0 live:0 others_live:0',
     'Ute (another organization): nothing at all');
 
 -- ---------------------------------------------------------------------------

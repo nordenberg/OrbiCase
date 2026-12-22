@@ -67,7 +67,7 @@ select results_eq(
     $$ select p.proname::text collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
        order by 1 $$,
-    $$ values ('all_have_case_access'), ('begin_upload'), ('can_contribute'), ('can_read_file'), ('can_see_event'),
+    $$ values ('all_have_case_access'), ('begin_upload'), ('can_contribute'), ('can_listen'), ('can_read_file'), ('can_see_event'),
               ('can_see_revision'), ('can_write_file'), ('case_breadcrumb'), ('case_files'), ('case_people'),
               ('current_origin'), ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'),
               ('event_case_admin'), ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('is_case_owner'),

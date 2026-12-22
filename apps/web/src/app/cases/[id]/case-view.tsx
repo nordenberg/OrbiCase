@@ -9,6 +9,7 @@ import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useBreadcrumb, useCase, useCreateSubcase, useMe, useSubcaseAssignees, useSubcases, useUpdateInboxItem,
 } from "@/lib/queries";
+import { useLiveCase } from "@/lib/live";
 import { Card, DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { Attributes } from "./attributes";
 import { Description } from "./description";
@@ -28,6 +29,9 @@ export function CaseView() {
   useEffect(() => {
     if (c) markRead({ case_id: c.id, is_unread: false });
   }, [c, markRead]);
+
+  // Live: others' changes show up by themselves; something new in the thread while I look at it is read.
+  useLiveCase(id, () => markRead({ case_id: id, is_unread: false }));
 
   return (
     <main className={`${PAGE} py-6`}>
