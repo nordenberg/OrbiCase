@@ -67,15 +67,16 @@ select results_eq(
     $$ select p.proname::text collate "default" from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
        order by 1 $$,
-    $$ values ('all_have_case_access'), ('availability'), ('begin_upload'), ('can_contribute'), ('can_listen'),
+    $$ values ('accept_engagement'), ('all_have_case_access'), ('availability'), ('begin_upload'), ('can_contribute'), ('can_listen'),
               ('can_manage_availability'), ('can_read_file'), ('can_see_event'), ('can_see_revision'),
               ('can_write_file'), ('case_breadcrumb'), ('case_files'), ('case_people'), ('current_origin'),
-              ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'), ('event_case_admin'),
+              ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'), ('engagements_for'), ('event_case_admin'),
               ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('is_case_owner'), ('is_org_member'),
               ('my_locale'), ('my_personal_org_id'), ('my_planning_orgs'), ('note_invite_attempt'),
-              ('open_report_count'), ('open_reports'), ('post_message'), ('purge_event'), ('remove_attachment'),
-              ('remove_days_off'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
-              ('search_cases'), ('search_posts'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'),
+              ('open_report_count'), ('open_reports'), ('planning_load'), ('planning_people'), ('planning_time'),
+              ('post_message'), ('purge_event'), ('remove_attachment'),
+              ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
+              ('save_engagement'), ('search_cases'), ('search_posts'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'),
               ('set_topic_resolved'), ('set_work_cycle'), ('start_planning_trial'), ('subcase_assignees'),
               ('suggest_invite_role'), ('topic_to_subcase') $$,
     'Only the reviewed SECURITY DEFINER functions are callable');

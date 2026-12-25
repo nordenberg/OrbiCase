@@ -1,190 +1,229 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  addDays, DEFAULT_DAY_MINUTES, groupRanges, hoursField, isoWeek, MAX_CYCLE_WEEKS, mondayOf, OFF_KINDS, parseHours,
-  todayIso, type OffKind,
+  addDays, DEFAULT_DAY_MINUTES, FREE_POOL, groupRanges, isoWeek, mondayOf, OFF_KINDS, parseHours, todayIso, type OffKind,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "@/components/planning/cycle-grid";
+import { EngagementsCard } from "@/components/planning/engagements";
+import { LoadCard, TeamCard, WEEKS_AHEAD } from "@/components/planning/load";
 import { BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useAvailability, useDaysOff, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, useWorkCycle,
-  type AvailabilityDay, type PlanningOrg,
+  useAvailability, useDaysOff, useEngagements, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, usePlanningPeople,
+  useWorkCycle, type AvailabilityDay, type PlanningOrg,
 } from "@/lib/queries";
 
-const INPUT = "rounded-md border border-zinc-300 px-2 py-1 text-sm";
-const WEEKS_AHEAD = 6;
-
 /**
- * Resource planning, part 1 (3.H.1, decision 2026-12-25): my available time – a repeating cycle,
- * holidays and days off of my home organization, my own days off. Paid plans or a trial.
+ * Resource planning (3.H): my time – a repeating cycle, my own organization's holidays and days,
+ * my days off – engagements with customers, and my load placed as late as possible. Admins plan
+ * their organization's people (?user=) and see consultants' engagement time (?user=&org=).
+ * Paid plans or a trial; checked in the database.
  */
 export default function PlanningPage() {
-  const { t } = useTranslation();
-  const errorText = useErrorText();
-  const format = useFormat();
-  const me = useMe().data;
-  const orgs = useMyPlanningOrgs(me);
-  const change = usePlanningChange();
-  const home = orgs.data?.find((o) => o.is_home);
-  const withPlanning = orgs.data?.filter((o) => o.has_planning) ?? [];
-
   return (
     <>
       <AppHeader />
       <main className={`${PAGE} py-6`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-xl font-semibold">{t("planning.title")}</h1>
-          {home && !isPaid(home) && home.trial_ends_at && (
-            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800">
-              {t("planning.trialUntil", { date: format.date(home.trial_ends_at) })}
-            </span>
-          )}
-        </div>
-        {orgs.isPending && <p className="mt-4 text-sm text-zinc-500">{t("common.loading")}</p>}
-        {orgs.isError && <p className="mt-4 text-sm text-red-600">{errorText(orgs.error)}</p>}
-
-        {orgs.isSuccess && !home && (
-          <Card className="mt-4">
-            <p className="text-sm font-medium">{t("planning.notIncluded")}</p>
-            <p className="mt-1 text-sm text-zinc-500">{t("planning.notIncludedHelp")}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {orgs.data.filter((o) => o.can_start_trial).map((o) => (
-                <button
-                  key={o.id}
-                  disabled={change.isPending}
-                  onClick={() => change.mutate({ op: "trial", org: o.id })}
-                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50"
-                >
-                  {t("planning.tryFor", { org: o.org_type === "personal" ? t("common.you") : o.name })}
-                </button>
-              ))}
-            </div>
-            {!orgs.data.some((o) => o.can_start_trial) && <p className="mt-2 text-sm text-zinc-500">{t("planning.askAdmin")}</p>}
-            {change.isError && <p className="mt-2 text-sm text-red-600">{errorText(change.error)}</p>}
-          </Card>
-        )}
-
-        {home && me && (
-          <>
-            {withPlanning.length > 1 && (
-              <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
-                {t("planning.homeOrg")}
-                <select value={home.id} onChange={(e) => change.mutate({ op: "home", org: e.target.value })} className={INPUT}>
-                  {withPlanning.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
-              </label>
-            )}
-            <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
-              <div className="min-w-0 space-y-4">
-                <Schedule me={me} />
-                <MyDaysOff me={me} />
-                {home.is_admin && home.org_type === "business" && <OrgDays org={home} />}
-              </div>
-              <WeeksAhead me={me} />
-            </div>
-          </>
-        )}
+        <Suspense fallback={null}>
+          <Planning />
+        </Suspense>
       </main>
     </>
   );
 }
 
-const isPaid = (o: PlanningOrg) => ["personal_plus", "growth", "scale", "enterprise"].includes(o.plan_tier);
-
-// ---------------------------------------------------------------------------
-
-function Schedule({ me }: { me: string }) {
-  const { t } = useTranslation();
-  const q = useWorkCycle(me);
-  if (!q.data) return <Card title={t("planning.schedule")} />;
-  // Remount when the saved schedule changes, so the form starts from it.
-  return <ScheduleForm key={JSON.stringify(q.data)} me={me} saved={q.data} />;
+function Planning() {
+  const params = useSearchParams();
+  const me = useMe().data;
+  const orgs = useMyPlanningOrgs(me);
+  const user = params.get("user");
+  const org = params.get("org");
+  if (!me || !orgs.data) return <Status q={orgs} />;
+  if (user && user !== me) {
+    return org ? <CustomerView user={user} org={orgs.data.find((o) => o.id === org)} /> : <MemberView user={user} orgs={orgs.data} />;
+  }
+  return <MyPlanning me={me} orgs={orgs.data} />;
 }
 
-function ScheduleForm({ me, saved }: { me: string; saved: NonNullable<ReturnType<typeof useWorkCycle>["data"]> }) {
+function Status({ q }: { q: { isPending: boolean; error: { message?: string } | null } }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  if (q.error) return <p className="text-sm text-red-600">{errorText(q.error)}</p>;
+  return <p className="text-sm text-zinc-500">{t("common.loading")}</p>;
+}
+
+const isPaid = (o: PlanningOrg) => ["personal_plus", "growth", "scale", "enterprise"].includes(o.plan_tier);
+
+/** Pool names: the free time, or the customer of an engagement. */
+function usePoolName(user: string) {
+  const { t } = useTranslation();
+  const engagements = useEngagements({ user });
+  return useCallback(
+    (pool: string) => (pool === FREE_POOL ? t("planning.freeTime") : engagements.data?.find((e) => e.org_id === pool)?.org_name ?? "…"),
+    [engagements.data, t],
+  );
+}
+
+function MyPlanning({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
   const change = usePlanningChange();
-  const initialWeeks = saved.cycle?.weeks ?? 1;
-  const [weeks, setWeeks] = useState(initialWeeks);
-  const [week1, setWeek1] = useState(saved.cycle?.week1_start ?? mondayOf(todayIso()));
-  const [cells, setCells] = useState<string[][]>(() =>
-    Array.from({ length: MAX_CYCLE_WEEKS }, (_, w) =>
-      Array.from({ length: 7 }, (_, d) => {
-        const row = saved.days.find((x) => x.week_no === w + 1 && x.weekday === d + 1);
-        const minutes = row ? row.minutes : saved.cycle ? (w < initialWeeks ? 0 : DEFAULT_DAY_MINUTES[d]!) : DEFAULT_DAY_MINUTES[d]!;
-        return hoursField(minutes, format.decimal);
-      })),
+  const own = orgs.find((o) => o.is_home);
+  const included = Boolean(own?.has_planning);
+  const customers = orgs.filter((o) => o.org_type === "business" && !o.is_home).map((o) => ({ id: o.id, name: o.name }));
+  const teams = orgs.filter((o) => o.is_admin && o.has_planning && o.org_type === "business");
+  const poolName = usePoolName(me);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t("planning.title")}</h1>
+        {own && included && !isPaid(own) && own.trial_ends_at && (
+          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800">
+            {t("planning.trialUntil", { date: format.date(own.trial_ends_at) })}
+          </span>
+        )}
+      </div>
+      {orgs.length > 1 && own && (
+        <div className="mt-3 text-sm text-zinc-600">
+          <label className="flex flex-wrap items-center gap-2">
+            {t("planning.ownOrg")}
+            <select value={own.id} onChange={(e) => change.mutate({ op: "home", org: e.target.value })} className={INPUT}>
+              {orgs.map((o) => <option key={o.id} value={o.id}>{o.org_type === "personal" ? t("common.you") : o.name}</option>)}
+            </select>
+          </label>
+          <p className="mt-1 max-w-3xl text-xs text-zinc-500">{t("planning.ownOrgHelp")}</p>
+        </div>
+      )}
+
+      {!included && (
+        <Card className="mt-4">
+          <p className="text-sm font-medium">{t("planning.notIncluded")}</p>
+          <p className="mt-1 text-sm text-zinc-500">{t("planning.notIncludedHelp")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {orgs.filter((o) => o.can_start_trial).map((o) => (
+              <button
+                key={o.id}
+                disabled={change.isPending}
+                onClick={() => change.mutate({ op: "trial", org: o.id })}
+                className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50"
+              >
+                {t("planning.tryFor", { org: o.org_type === "personal" ? t("common.you") : o.name })}
+              </button>
+            ))}
+          </div>
+          {!orgs.some((o) => o.can_start_trial) && <p className="mt-2 text-sm text-zinc-500">{t("planning.askAdmin")}</p>}
+          {change.isError && <p className="mt-2 text-sm text-red-600">{errorText(change.error)}</p>}
+        </Card>
+      )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="min-w-0 space-y-4">
+          {included && <LoadCard user={me} poolName={poolName} />}
+          {(included || customers.length > 0) && <EngagementsCard user={me} customers={customers} />}
+          {teams.map((o) => <TeamCard key={o.id} org={o} me={me} />)}
+          {included && <Schedule user={me} />}
+          {included && <MyDaysOff user={me} />}
+          {own && included && own.is_admin && own.org_type === "business" && <OrgDays org={own} />}
+        </div>
+        {included && <WeeksAhead user={me} />}
+      </div>
+    </>
   );
-  const parsed = cells.slice(0, weeks).map((row) => row.map(parseHours));
-  const invalid = parsed.some((row) => row.some((m) => m === null));
-  const weekdays = Array.from({ length: 7 }, (_, d) => format.weekday(addDays("2026-01-05", d))); // a Monday
+}
+
+/** An admin of the person's own organization plans the whole: schedule, days off, engagements, load. */
+function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
+  const { t } = useTranslation();
+  const own = orgs.find((o) => o.is_admin && o.has_planning && o.org_type === "business");
+  const people = usePlanningPeople(own?.id);
+  const name = people.data?.find((p) => p.user_id === user)?.display_name ?? "";
+  const poolName = usePoolName(user);
+  return (
+    <>
+      <BackLink />
+      <h1 className="mt-1 text-xl font-semibold">{t("planning.planFor", { name })}</h1>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="min-w-0 space-y-4">
+          <LoadCard user={user} poolName={poolName} />
+          <EngagementsCard user={user} />
+          <Schedule user={user} />
+          <MyDaysOff user={user} />
+        </div>
+        <WeeksAhead user={user} />
+      </div>
+    </>
+  );
+}
+
+/** A customer's admin: the consultant's time in the engagement with us, and our cases in it. Nothing else. */
+function CustomerView({ user, org }: { user: string; org: PlanningOrg | undefined }) {
+  const { t } = useTranslation();
+  const engagements = useEngagements({ user, org: org?.id }, Boolean(org));
+  const name = engagements.data?.[0]?.user_name ?? "";
+  const poolName = useCallback((pool: string) => (pool === org?.id ? org.name : t("planning.freeTime")), [org, t]);
+  if (!org) return <BackLink />;
+  return (
+    <>
+      <BackLink />
+      <h1 className="mt-1 text-xl font-semibold">{t("planning.planForAt", { name, org: org.name })}</h1>
+      <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <LoadCard user={user} org={org.id} poolName={poolName} />
+        <EngagementsCard user={user} org={org.id} />
+      </div>
+    </>
+  );
+}
+
+function BackLink() {
+  const { t } = useTranslation();
+  return <Link href="/planning" className="text-sm text-zinc-500 hover:underline">← {t("planning.back")}</Link>;
+}
+
+// ---------------------------------------------------------------------------
+
+function Schedule({ user }: { user: string }) {
+  const { t } = useTranslation();
+  const q = useWorkCycle(user);
+  if (!q.data) return <Card title={t("planning.schedule")} />;
+  // Remount when the saved schedule changes, so the form starts from it.
+  return <ScheduleForm key={JSON.stringify(q.data)} user={user} saved={q.data} />;
+}
+
+function ScheduleForm({ user, saved }: { user: string; saved: NonNullable<ReturnType<typeof useWorkCycle>["data"]> }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
+  const change = usePlanningChange();
+  const [cycle, setCycle] = useState<CycleValue>(() => {
+    const weeks = saved.cycle?.weeks ?? 1;
+    return cycleValue(weeks, saved.cycle?.week1_start ?? mondayOf(todayIso()), (w, d) => {
+      const row = saved.days.find((x) => x.week_no === w + 1 && x.weekday === d + 1);
+      return row ? row.minutes : saved.cycle && w < weeks ? 0 : DEFAULT_DAY_MINUTES[d]!;
+    }, format.decimal);
+  });
+  const minutes = cycleMinutes(cycle);
 
   function save(e: FormEvent) {
     e.preventDefault();
-    if (invalid) return;
-    change.mutate({ op: "cycle", user: me, weeks, week1Start: mondayOf(week1), minutes: parsed.flat() as number[] });
+    if (!minutes) return;
+    change.mutate({ op: "cycle", user, weeks: cycle.weeks, week1Start: mondayOf(cycle.week1), minutes });
   }
 
   return (
     <Card title={t("planning.schedule")}>
       <p className="text-sm text-zinc-500">{t("planning.scheduleHelp")}</p>
       <form onSubmit={save} className="mt-3">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">
-            {t("planning.cycleWeeks")}
-            <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className={INPUT}>
-              {Array.from({ length: MAX_CYCLE_WEEKS }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>{t("planning.weeksOption", { count: n })}</option>
-              ))}
-            </select>
-          </label>
-          {weeks > 1 && (
-            <label className="flex items-center gap-2">
-              {t("planning.week1Starts")}
-              <input type="date" value={week1} onChange={(e) => e.target.value && setWeek1(mondayOf(e.target.value))} className={INPUT} />
-            </label>
-          )}
-        </div>
-        <div className="mt-3 overflow-x-auto">
-          <table className="text-sm">
-            <thead>
-              <tr className="text-xs text-zinc-500">
-                <th className="pr-3 text-left font-normal" />
-                {weekdays.map((d) => <th key={d} className="px-1 text-center font-normal">{d}</th>)}
-                <th className="pl-3 text-right font-normal">{t("planning.available")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cells.slice(0, weeks).map((row, w) => (
-                <tr key={w}>
-                  <td className="whitespace-nowrap pr-3 text-xs text-zinc-500">{weeks > 1 ? t("planning.weekN", { n: w + 1 }) : ""}</td>
-                  {row.map((v, d) => (
-                    <td key={d} className="px-1 py-0.5">
-                      <input
-                        value={v}
-                        inputMode="decimal"
-                        aria-label={`${t("planning.weekN", { n: w + 1 })} ${weekdays[d]}`}
-                        onChange={(e) => setCells((c) => c.map((r, i) => (i === w ? r.map((x, j) => (j === d ? e.target.value : x)) : r)))}
-                        className={`w-12 rounded border px-1 py-0.5 text-right ${parseHours(v) === null ? "border-red-400 bg-red-50" : "border-zinc-300"}`}
-                      />
-                    </td>
-                  ))}
-                  <td className="pl-3 text-right tabular-nums text-zinc-600">
-                    {format.hours((parsed[w] ?? []).reduce<number>((s, m) => s + (m ?? 0), 0))} h
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {invalid && <p className="mt-2 text-sm text-red-600">{t("planning.invalidHours")}</p>}
+        <CycleGrid value={cycle} onChange={setCycle} />
+        {!minutes && <p className="mt-2 text-sm text-red-600">{t("planning.invalidHours")}</p>}
         <div className="mt-3 flex items-center gap-3">
-          <button type="submit" disabled={invalid || change.isPending} className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50">
+          <button type="submit" disabled={!minutes || change.isPending} className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50">
             {t("planning.save")}
           </button>
           {change.isSuccess && <span className="text-sm text-emerald-700">{t("planning.saved")}</span>}
@@ -197,12 +236,12 @@ function ScheduleForm({ me, saved }: { me: string; saved: NonNullable<ReturnType
 
 // ---------------------------------------------------------------------------
 
-function MyDaysOff({ me }: { me: string }) {
+function MyDaysOff({ user }: { user: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
   const today = todayIso();
-  const days = useDaysOff(me, today);
+  const days = useDaysOff(user, today);
   const change = usePlanningChange();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -220,7 +259,7 @@ function MyDaysOff({ me }: { me: string }) {
     e.preventDefault();
     if (leftMinutes === null || !from) return;
     const end = to && to >= from ? to : from;
-    change.mutate({ op: "daysOff", user: me, from, to: end, minutes: leftMinutes, kind, note },
+    change.mutate({ op: "daysOff", user, from, to: end, minutes: leftMinutes, kind, note },
       { onSuccess: () => setNote("") });
   }
 
@@ -261,7 +300,7 @@ function MyDaysOff({ me }: { me: string }) {
               </span>
               {r.first.note && <span className="ml-2 text-xs text-zinc-500">· {r.first.note}</span>}
             </span>
-            <button onClick={() => change.mutate({ op: "removeDaysOff", user: me, from: r.from, to: r.to })}
+            <button onClick={() => change.mutate({ op: "removeDaysOff", user, from: r.from, to: r.to })}
               className="text-xs text-zinc-500 hover:text-red-700">{t("planning.remove")}</button>
           </li>
         ))}
@@ -349,13 +388,13 @@ function OrgDays({ org }: { org: PlanningOrg }) {
 
 // ---------------------------------------------------------------------------
 
-function WeeksAhead({ me }: { me: string }) {
+function WeeksAhead({ user }: { user: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
   const start = mondayOf(todayIso());
   const end = addDays(start, WEEKS_AHEAD * 7 - 1);
-  const q = useAvailability(me, start, end);
+  const q = useAvailability(user, start, end);
   const weeks = useMemo(() => {
     const out: AvailabilityDay[][] = [];
     for (const d of q.data ?? []) {

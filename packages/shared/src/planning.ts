@@ -119,3 +119,72 @@ export function scheduleAsLateAsPossible(capacity: readonly CapacityDay[], work:
   }
   return { byDay, overbooked, free };
 }
+
+// ---------------------------------------------------------------------------
+// Pools: free time and engagements (3.H.1, 0031)
+// ---------------------------------------------------------------------------
+
+/** The free time (the own organization, private cases, customers without an engagement). */
+export const FREE_POOL = "";
+
+/** planning_time(): a pool's time on a day. org_id null = free time. */
+export type PoolDay = { day: string; org_id: string | null; effective: number; minutes: number; wanted: number | null };
+/** planning_load(): open work and the pool it is planned in (pool_org null = free time). */
+export type PoolWork = {
+  case_id: string; pool_org: string | null; due_date: string | null; start_date: string | null;
+  remaining_minutes: number; priority: number | null;
+};
+
+export type PoolPlan = Schedule & {
+  /** Effective minutes per day. */
+  capacity: Map<string, number>;
+  /** Minutes per day an engagement asks for but does not get (the day is overcommitted). */
+  short: Map<string, number>;
+  /** Cases without a deadline: not planned. */
+  undated: string[];
+};
+
+/** Plans each pool on its own: its cases, as late as possible, in its effective time. */
+export function planByPool(time: readonly PoolDay[], work: readonly PoolWork[], today: string): Map<string, PoolPlan> {
+  const pools = new Map<string, { days: CapacityDay[]; short: Map<string, number>; work: PlannedWork[]; undated: string[] }>();
+  const pool = (key: string) => {
+    let p = pools.get(key);
+    if (!p) pools.set(key, (p = { days: [], short: new Map(), work: [], undated: [] }));
+    return p;
+  };
+  for (const d of time) {
+    const p = pool(d.org_id ?? FREE_POOL);
+    p.days.push({ day: d.day, minutes: d.effective });
+    if (d.wanted !== null && d.wanted > d.minutes) p.short.set(d.day, d.wanted - d.minutes);
+  }
+  for (const w of work) {
+    const p = pool(w.pool_org ?? FREE_POOL);
+    if (w.due_date) p.work.push({ id: w.case_id, due: w.due_date, remaining: w.remaining_minutes, start: w.start_date, priority: w.priority });
+    else p.undated.push(w.case_id);
+  }
+  const out = new Map<string, PoolPlan>();
+  for (const [key, p] of pools) {
+    out.set(key, {
+      ...scheduleAsLateAsPossible(p.days, p.work, today),
+      capacity: new Map(p.days.map((d) => [d.day, Math.max(0, d.minutes)])),
+      short: p.short,
+      undated: p.undated,
+    });
+  }
+  return out;
+}
+
+/** Booked minutes on one day of a plan. */
+export function bookedOn(plan: Schedule, day: string): number {
+  let sum = 0;
+  for (const m of plan.byDay.get(day)?.values() ?? []) sum += m;
+  return sum;
+}
+
+/** The planning range: from today until the latest deadline (at least `weeks` weeks, at most 400 days). */
+export function planningRange(today: string, work: readonly { due_date: string | null }[], weeks: number): { from: string; to: string } {
+  const min = addDays(mondayOf(today), weeks * 7 - 1);
+  const latest = work.reduce((m, w) => (w.due_date && w.due_date > m ? w.due_date : m), min);
+  const max = addDays(today, 400);
+  return { from: today, to: latest > max ? max : latest };
+}

@@ -896,7 +896,11 @@ type PlanningChange =
   | { op: "daysOff"; user: string; from: string; to: string; minutes: number; kind: string; note: string }
   | { op: "removeDaysOff"; user: string; from: string; to: string }
   | { op: "orgDaysOff"; org: string; from: string; to: string; minutes: number; label: string }
-  | { op: "removeOrgDaysOff"; org: string; from: string; to: string };
+  | { op: "removeOrgDaysOff"; org: string; from: string; to: string }
+  | { op: "saveEngagement"; id: string | null; user: string | null; org: string | null; starts: string; ends: string | null;
+      weeks: number; week1Start: string; minutes: number[] }
+  | { op: "acceptEngagement"; id: string }
+  | { op: "removeEngagement"; id: string };
 
 export function usePlanningChange() {
   const qc = useQueryClient();
@@ -910,13 +914,85 @@ export function usePlanningChange() {
         : c.op === "daysOff" ? await s.rpc("set_days_off", { p_user: c.user, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_kind: c.kind, p_note: c.note })
         : c.op === "removeDaysOff" ? await s.rpc("remove_days_off", { p_user: c.user, p_from: c.from, p_to: c.to })
         : c.op === "orgDaysOff" ? await s.rpc("set_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_label: c.label })
-        : await s.rpc("remove_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to });
+        : c.op === "removeOrgDaysOff" ? await s.rpc("remove_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to })
+        : c.op === "saveEngagement" ? await s.rpc("save_engagement", {
+            p_id: c.id as string, p_user: c.user as string, p_org: c.org as string, p_starts: c.starts,
+            p_ends: c.ends as string, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
+        : c.op === "acceptEngagement" ? await s.rpc("accept_engagement", { p_id: c.id })
+        : await s.rpc("remove_engagement", { p_id: c.id });
       if (error) throw error;
     },
     onSuccess: () => {
-      for (const key of ["planningOrgs", "availability", "workCycle", "daysOff", "orgDaysOff"]) {
+      for (const key of ["planningOrgs", "availability", "workCycle", "daysOff", "orgDaysOff", "planningTime", "planningLoad",
+        "engagements", "planningPeople"]) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Own organization and engagements (0031, 3.H.1): time per pool, load, people.
+// The generated types say "never null"; these say what the functions actually return.
+// ---------------------------------------------------------------------------
+export type Engagement = Omit<Database["public"]["Functions"]["engagements_for"]["Returns"][number], "ends_on" | "accepted_at" | "user_name"> & {
+  ends_on: string | null; accepted_at: string | null; user_name: string | null; my_side: "person" | "org" | "both";
+};
+export type PlanningTimeRow = Omit<Database["public"]["Functions"]["planning_time"]["Returns"][number], "org_id" | "engagement_id" | "wanted"> & {
+  org_id: string | null; engagement_id: string | null; wanted: number | null;
+};
+export type PlanningLoadRow = Omit<Database["public"]["Functions"]["planning_load"]["Returns"][number], "title" | "pool_org" | "due_date" | "start_date" | "priority"> & {
+  title: string | null; pool_org: string | null; due_date: string | null; start_date: string | null; priority: number | null;
+};
+export type PlanningPerson = Omit<Database["public"]["Functions"]["planning_people"]["Returns"][number], "display_name"> & { display_name: string | null };
+
+/** org = a customer looking at its own engagement time; without = the person's side. */
+export function usePlanningTime(user: string | null | undefined, from: string, to: string, org?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["planningTime", user, from, to, org ?? null],
+    enabled: Boolean(user) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("planning_time",
+        { p_user: user!, p_from: from, p_to: to, ...(org ? { p_org: org } : {}) });
+      if (error) throw error;
+      return (data ?? []) as PlanningTimeRow[];
+    },
+  });
+}
+
+export function usePlanningLoad(user: string | null | undefined, org?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["planningLoad", user, org ?? null],
+    enabled: Boolean(user) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("planning_load", { p_user: user!, ...(org ? { p_org: org } : {}) });
+      if (error) throw error;
+      return (data ?? []) as PlanningLoadRow[];
+    },
+  });
+}
+
+export function useEngagements(filter: { user?: string | null; org?: string | null }, enabled = true) {
+  return useQuery({
+    queryKey: ["engagements", filter.user ?? null, filter.org ?? null],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("engagements_for", {
+        ...(filter.user ? { p_user: filter.user } : {}), ...(filter.org ? { p_org: filter.org } : {}) });
+      if (error) throw error;
+      return (data ?? []) as Engagement[];
+    },
+  });
+}
+
+export function usePlanningPeople(org: string | null | undefined) {
+  return useQuery({
+    queryKey: ["planningPeople", org],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("planning_people", { p_org: org! });
+      if (error) throw error;
+      return (data ?? []) as PlanningPerson[];
     },
   });
 }

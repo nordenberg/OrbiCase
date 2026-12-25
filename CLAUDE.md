@@ -17,7 +17,7 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 - **Global inkorg:** en JOIN-fri rad per ärende jag är direkt inblandad i; två vyer av samma rader – lista (vad är nytt) och projektvy (träd per huvudärende); flera e-postidentiteter på samma konto.
 - **Åtkomst:** arv från överordnat ärende som standard, lägen `inherit`/`org`/`owners`, urklickning, ägare ovanför ser alltid.
 - **E-postbrygga:** externa utan konto deltar via e-post (vilande konto); okända avsändare hamnar i för-inkorgen.
-- **Resursplanering:** tillgänglighet dag för dag × effektivitetsfaktor, kvarvarande tid läggs så sent som möjligt före deadline (överbokning = rött).
+- **Resursplanering:** tillgänglighet dag för dag × effektivitetsfaktor, kvarvarande tid läggs så sent som möjligt före deadline (överbokning = rött). En egen organisation planerar helheten; kunder får tid via uppdrag (dagar/timmar under en period, godkänt av båda) och ser bara den.
 
 ## Specen – var finns vad
 Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnittsnumren används som hänvisningar i hela specen.

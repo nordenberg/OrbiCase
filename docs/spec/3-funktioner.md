@@ -195,7 +195,18 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 
 **Betalfunktion** (beslut 2026-12-25): resursplaneringen ingår i de betalda planerna (Personal Plus, Growth, Scale, Enterprise) och kan provas gratis i 30 dagar, en gång per organisation (en administratör startar; för en privatperson den egna arbetsytan). Utan plan syns ingen planering – bara en hänvisning. Spärren sitter i databasen (`org_has_planning`). Betalning (Stripe) är inte byggd; planen sätts tills vidare för hand (`organizations.plan_tier`).
 
-**Hemorganisation:** den betalande organisation personen är medlem i (företag före den egna arbetsytan; har hen flera väljer hen själv). Dess helgdagskalender och lediga dagar gäller. Personen själv och hemorganisationens administratörer får ändra hens schema och lediga dagar.
+**Egen organisation och kundorganisationer** (beslut 2026-12-25, ersätter "hemorganisation = den som betalar"; byggt i `0031`):
+- Varje person har **en egen organisation**: arbetsgivaren eller den egna firman (för en frilans den privata arbetsytan). Personen väljer den; standard är ett betalande företag, annars den privata arbetsytan (`own_org`). Dess helgdagskalender och lediga dagar gäller. Personen själv och den egna organisationens administratörer ser och ändrar hela planeringen: schema, lediga dagar, alla uppdrag. Planeringen ingår om den egna organisationen har en betald plan eller provperiod.
+- Alla andra organisationer personen tillhör är **kunder**. En kund ser bara personens tid i sitt eget uppdrag och sina egna ärenden i den tiden, aldrig andra kunder, hela schemat eller varför en dag saknar tid. Titlar visas bara för ärenden man får läsa.
+- Admin i en organisation ser vilka medlemmar som har en annan egen organisation (så att ingen tyst kan dölja sin planering för arbetsgivaren).
+
+**Uppdrag** (`engagements`): reserverar en del av en persons tid för en kund under en period (från–till eller tills vidare).
+- Timmar per veckodag i en cykel på 1–12 veckor, som schemat. Delar av dagar fungerar: 4 h för en kund och 4 h för en annan samma dag.
+- Föreslås av ena sidan (personen eller den egna organisationens admin – eller kundens admin) och **godkänns av den andra**. En ändring behöver godkännas igen. Båda sidor kan avsluta. Personens egen planering räknar godkända uppdrag och sådana personens sida föreslagit; kunden ser bara godkända.
+- Ett uppdrag kräver att personen är medlem i kunden och att kunden inte är personens egen organisation. Två uppdrag med samma kund får inte överlappa.
+- **Tiden per dag:** personens tillgängliga tid fördelas först på uppdragen (i den ordning de gjordes), resten är **övrig tid**. Kundens stängda dagar och helgdagar gäller bara uppdragets timmar (de blir övrig tid). Personens lediga dagar gäller allt. Vill uppdragen ha mer än dagen har visas en varning (`planning_time`).
+- **Belastning:** ärenden i en kund med uppdrag planeras i uppdragets tid; alla andra (egna organisationen, privata, kunder utan uppdrag) i den övriga tiden. Varje del planeras så sent som möjligt (3.H.3) för sig. Slutar uppdraget före deadline blir resten överbokning.
+- Betalning: kunden ser sin vy om kunden har planering; personen ser sin helhet om den egna organisationen har det.
 
 **1. Tillgänglighet dag för dag** (byggt i `0030`, sidan `/planning`)
 - **Schema som cykel:** 1–12 veckor som upprepas, timmar per veckodag och vecka (`work_cycles`, `work_cycle_days`) – deltid, varannan fredag ledig, rullande scheman. Vecka 1 börjar en vald måndag; cykeln räknas även bakåt. Inget schema = mån–fre 8 h.
@@ -236,7 +247,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - **Behörighet:** projektets ägare ändrar poolens storlek; den ansvariga får minska sin egen pool och redigera innehållet.
 - **När projektet stängs** stängs poolerna; kvarvarande tid visas som ej förbrukad reservation i uppföljningen.
 
-**5. Planeringsvy**
+**5. Planeringsvy** (första versionen byggd 2026-12-25 på `/planning`: kortet Team per organisation man administrerar, Belastning per person och del)
 - Rutnät: personer × veckor (växla till dagar). Cell = belastning per projekt (ärenden + tidpooler) mot effektiv kapacitet, grön/gul/röd.
 - Projektkoll per projekt: projektets uppskattning (`remaining_minutes` på projektet) jämfört med planerat = ärendenas kvarvarande tid i underträdet + tidpooler. Varning: `⚠️ A: 24 h ej fördelade` eller `Ärendena överstiger projektets uppskattning`.
 - Avstämning: påminnelse till projektets ägare varje vecka (oftare nära deadline) – "Hur mycket är kvar i A?" + översyn av poolerna.

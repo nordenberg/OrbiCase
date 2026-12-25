@@ -69,8 +69,9 @@ select is(pg_temp.try($$ select start_planning_trial((select id from my_planning
 select pg_temp.login('00000000-0000-0000-0000-0000000022a1');
 select is(pg_temp.try($$ select start_planning_trial('00000000-0000-0000-0000-0000000022f2') $$), 'forbidden',
     'Only an admin can start a trial for an organization');
-select is(pg_temp.try($$ select set_home_org('00000000-0000-0000-0000-0000000022f2') $$), 'forbidden',
-    'A home organization must have planning');
+select is(pg_temp.try($$ select set_home_org('00000000-0000-0000-0000-0000000022f2') $$), 'ok',
+    'Any organization I belong to can be my own (0031) – without planning there I have none');
+select set_home_org(null);
 select is((select name from my_planning_orgs() where is_home), 'Firma22', 'The paying organization is the home');
 
 -- ---------------------------------------------------------------------------

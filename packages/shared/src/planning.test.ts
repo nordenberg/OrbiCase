@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible } from "./planning";
+import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange } from "./planning";
 
 describe("dates", () => {
   it("adds days across months and years", () => {
@@ -105,5 +105,38 @@ describe("scheduleAsLateAsPossible", () => {
     expect(day(s, "2026-04-01", "a")).toBe(0);
     expect(s.overbooked.get("a")).toBe(180);
     expect(s.free.get("2026-04-01")).toBe(360);
+  });
+});
+
+describe("planByPool", () => {
+  const time = ["2026-03-30", "2026-03-31"].flatMap((day) => [
+    { day, org_id: null, minutes: 240, effective: 120, wanted: null },
+    { day, org_id: "A", minutes: 240, effective: 120, wanted: day === "2026-03-31" ? 360 : 240 },
+  ]);
+  const work = [
+    { case_id: "a1", pool_org: "A", due_date: "2026-03-31", start_date: null, remaining_minutes: 300, priority: null },
+    { case_id: "f1", pool_org: null, due_date: "2026-03-31", start_date: null, remaining_minutes: 60, priority: null },
+    { case_id: "f2", pool_org: null, due_date: null, start_date: null, remaining_minutes: 60, priority: null },
+  ];
+  const plans = planByPool(time, work, "2026-03-30");
+
+  it("plans each case only in its own pool's time", () => {
+    const a = plans.get("A")!;
+    expect(bookedOn(a, "2026-03-31")).toBe(120);
+    expect(bookedOn(a, "2026-03-30")).toBe(120);
+    expect(a.overbooked.get("a1")).toBe(60);
+    const free = plans.get(FREE_POOL)!;
+    expect(bookedOn(free, "2026-03-31")).toBe(60);
+    expect(free.overbooked.size).toBe(0);
+  });
+
+  it("keeps cases without a deadline and overcommitted days apart", () => {
+    expect(plans.get(FREE_POOL)!.undated).toEqual(["f2"]);
+    expect(plans.get("A")!.short.get("2026-03-31")).toBe(120);
+  });
+
+  it("plans from today to the latest deadline, at least the shown weeks", () => {
+    expect(planningRange("2026-03-31", [{ due_date: null }], 2)).toEqual({ from: "2026-03-31", to: "2026-04-12" });
+    expect(planningRange("2026-03-31", [{ due_date: "2026-06-01" }], 2).to).toBe("2026-06-01");
   });
 });

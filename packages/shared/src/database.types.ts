@@ -221,6 +221,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"engagements": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "engagements_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_reports": {
                   Row: {
                     "case_id": string,"created_at": string,"event_id": string,"handled_at": string | null,"handled_by": string | null,"id": string,"org_id": string,"reason": string,"reported_by": string,"status": string
@@ -561,7 +581,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "add_working_days":
+            "accept_engagement":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"add_working_days":
 { Args: { "p_days": number,"p_from": string }; Returns: string
                            },
 "admin_of_reported_event":
@@ -580,6 +603,11 @@ isOneToOne: false
 { Args: { "p_case": string,"p_event": string,"p_files": (string)[] }; Returns: undefined
                            },
 "availability":
+{ Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: {
+              "day": string,"effective": number,"holiday_code": string,"minutes": number,"off_kind": string,"off_note": string,"org_label": string,"reason": string,"scheduled": number
+            }[]
+                           },
+"availability_days":
 { Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: {
               "day": string,"effective": number,"holiday_code": string,"minutes": number,"off_kind": string,"off_note": string,"org_label": string,"reason": string,"scheduled": number
             }[]
@@ -628,6 +656,9 @@ isOneToOne: false
 "case_search_tsv":
 { Args: { "p_description": Json,"p_title": string }; Returns: unknown
                            },
+"check_planning_access":
+{ Args: { "p_org": string,"p_user": string }; Returns: undefined
+                           },
 "close_reports":
 { Args: { "p_event": string,"p_status": string }; Returns: undefined
                            },
@@ -651,6 +682,14 @@ isOneToOne: false
                            },
 "edit_event":
 { Args: { "p_event": string,"p_files"?: (string)[],"p_json"?: Json,"p_text": string }; Returns: undefined
+                           },
+"engagement_counts":
+{ Args: { "e": Omit<Database["public"]['Tables']["engagements"]['Row'], Database["public"]['Tables']["engagements"]['ComputedFields']>,"p_org": string }; Returns: boolean
+                           },
+"engagements_for":
+{ Args: { "p_org"?: string,"p_user"?: string }; Returns: {
+              "accepted_at": string,"can_accept": boolean,"ends_on": string,"id": string,"minutes": (number)[],"my_side": string,"org_id": string,"org_name": string,"proposed_side": string,"starts_on": string,"user_id": string,"user_name": string,"week1_start": string,"weeks": number
+            }[]
                            },
 "erase_user":
 { Args: { "p_user": string }; Returns: undefined
@@ -681,6 +720,9 @@ isOneToOne: false
                            },
 "is_org_member":
 { Args: { "min_role"?: string,"target_org_id": string }; Returns: boolean
+                           },
+"is_person_side":
+{ Args: { "p_user": string }; Returns: boolean
                            },
 "live_notify":
 { Args: { "p_part": string,"p_topic": string }; Returns: undefined
@@ -735,11 +777,29 @@ isOneToOne: false
 "org_has_planning":
 { Args: { "p_org": string }; Returns: boolean
                            },
+"own_org":
+{ Args: { "p_user": string }; Returns: string
+                           },
 "participants_of":
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
                            },
+"planning_load":
+{ Args: { "p_org"?: string,"p_user": string }; Returns: {
+              "case_id": string,"due_date": string,"owner_org_id": string,"pool_org": string,"priority": number,"remaining_minutes": number,"start_date": string,"title": string
+            }[]
+                           },
 "planning_org":
 { Args: { "p_user": string }; Returns: string
+                           },
+"planning_people":
+{ Args: { "p_org": string }; Returns: {
+              "display_name": string,"is_own": boolean,"role": string,"user_id": string
+            }[]
+                           },
+"planning_time":
+{ Args: { "p_from": string,"p_org"?: string,"p_to": string,"p_user": string }; Returns: {
+              "day": string,"effective": number,"engagement_id": string,"minutes": number,"org_id": string,"wanted": number
+            }[]
                            },
 "post_message":
 { Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_json"?: Json,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
@@ -756,6 +816,9 @@ isOneToOne: false
 "remove_days_off":
 { Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: undefined
                            },
+"remove_engagement":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "remove_org_days_off":
 { Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: undefined
                            },
@@ -764,6 +827,9 @@ isOneToOne: false
                            },
 "report_event":
 { Args: { "p_event": string,"p_reason": string }; Returns: undefined
+                           },
+"save_engagement":
+{ Args: { "p_ends": string,"p_id": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "save_revision":
 { Args: { "e": Omit<Database["public"]['Tables']["case_events"]['Row'], Database["public"]['Tables']["case_events"]['ComputedFields']>,"p_change": string }; Returns: undefined
