@@ -4,18 +4,20 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  addDays, bookedOn, FREE_POOL, isoWeek, mondayOf, planByPool, planningRange, todayIso, type PoolPlan,
+  addDays, FREE_POOL, freeBy, mondayOf, planByPool, planningRange, todayIso, type PoolPlan,
 } from "@orbicase/shared";
 import { BarButton, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useEngagements, usePlanningLoad, usePlanningPeople, usePlanningTime, type PlanningLoadRow, type PlanningOrg,
+  useEngagements, usePlanningLoad, usePlanningPeople, usePlanningTime, type PlanningOrg,
 } from "@/lib/queries";
 import { EngagementForm, EngagementStatus } from "./engagements";
 
 export const WEEKS_AHEAD = 6;
+const FREE_DAYS = 14; // "free the coming two weeks"
+const MAX_ROWS = 25;
 
-/** A person's plan: their open work placed as late as possible, per pool (free time, engagements). */
+/** A person's plan per pool (free time, engagements): margins per deadline and free time. */
 function usePlan(user: string, org: string | null) {
   const today = todayIso();
   const load = usePlanningLoad(user, org);
@@ -28,51 +30,30 @@ function usePlan(user: string, org: string | null) {
   return { plans, load: load.data ?? [], error: load.error ?? time.error, today };
 }
 
-type WeekCell = { start: string; booked: number; capacity: number; over: number };
-
-/** Booked, capacity and overbooking per week; a case's overbooking counts in its deadline's week (overdue: this week). */
-function weekCells(plans: PoolPlan[], load: PlanningLoadRow[], today: string): WeekCell[] {
-  const due = new Map(load.map((l) => [l.case_id, l.due_date]));
-  const first = mondayOf(today);
-  return Array.from({ length: WEEKS_AHEAD }, (_, i) => {
-    const start = addDays(first, i * 7);
-    const end = addDays(start, 6);
-    let booked = 0, capacity = 0, over = 0;
-    for (const p of plans) {
-      for (let d = 0; d < 7; d++) {
-        const day = addDays(start, d);
-        booked += bookedOn(p, day);
-        capacity += p.capacity.get(day) ?? 0;
-      }
-      for (const [id, m] of p.overbooked) {
-        const dd = due.get(id);
-        if (dd && dd <= end && (dd >= start || i === 0)) over += m;
-      }
-    }
-    return { start, booked, capacity, over };
-  });
+/** The first deadline that does not hold (over the given pools) and the free time the coming two weeks. */
+function summary(plans: PoolPlan[], today: string) {
+  const short = plans.flatMap((p) => p.margins.filter((r) => r.margin < 0)).sort((x, y) => (x.day < y.day ? -1 : 1))[0] ?? null;
+  const free = plans.reduce((sum, p) => sum + freeBy(p, addDays(today, FREE_DAYS - 1)), 0);
+  return { short, free };
 }
 
-function cellStyle(c: WeekCell): string {
-  if (c.over > 0) return "bg-red-50 text-red-800 ring-red-200";
-  if (c.capacity > 0 && c.booked >= c.capacity * 0.9) return "bg-amber-50 text-amber-900 ring-amber-200";
-  return "bg-zinc-50 text-zinc-700 ring-zinc-200";
-}
-
-function Cell({ c }: { c: WeekCell }) {
+function Summary({ plans, today }: { plans: PoolPlan[]; today: string }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const { short, free } = summary(plans, today);
   return (
-    <span title={c.over ? t("planning.overbookedItem", { hours: format.hours(c.over) }) : undefined}
-      className={`inline-block min-w-16 rounded px-1.5 py-0.5 text-center text-xs tabular-nums ring-1 ring-inset ${cellStyle(c)}`}>
-      {t("planning.bookedOf", { booked: format.hours(c.booked), capacity: format.hours(c.capacity) })}
+    <span className="text-sm">
+      {short
+        ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hours(-short.margin), date: format.date(short.day) })}</span>
+        : <span className="font-medium text-emerald-700">{t("planning.allFits")}</span>}
+      <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hours(free) })}</span>
     </span>
   );
 }
 
 /**
- * The load card: per week and pool, booked against effective time; below it what does not fit
- * before its deadline (red) and what has no deadline. `org` = a customer's view of its engagement.
+ * The load card: for every deadline, the time from today up to it minus the remaining time in
+ * everything due by then, per pool. With org: a customer's view of its engagement.
  */
 export function LoadCard({ user, org = null, poolName }: { user: string; org?: string | null; poolName: (pool: string) => string }) {
   const { t } = useTranslation();
@@ -83,78 +64,79 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
     () => [...(plans?.keys() ?? [])].sort((a, b) => (a === FREE_POOL ? -1 : b === FREE_POOL ? 1 : poolName(a).localeCompare(poolName(b)))),
     [plans, poolName],
   );
-  const cells = useMemo(
-    () => new Map(pools.map((p) => [p, weekCells([plans!.get(p)!], load, today)])),
-    [pools, plans, load, today],
-  );
   const byId = new Map(load.map((l) => [l.case_id, l]));
-  const over = plans ? [...plans.entries()].flatMap(([pool, p]) => [...p.overbooked].map(([id, m]) => ({ pool, id, m }))) : [];
   const undated = plans ? [...plans.values()].flatMap((p) => p.undated) : [];
   const horizon = addDays(mondayOf(today), WEEKS_AHEAD * 7 - 1);
-  const short = plans
-    ? [...plans.entries()].map(([pool, p]) => ({
-        pool, m: [...p.short].filter(([d]) => d <= horizon).reduce((s, [, m]) => s + m, 0),
-      })).filter((x) => x.m > 0)
-    : [];
 
   return (
     <Card title={t("planning.load")} padding="none">
       <p className="px-4 pt-3 text-sm text-zinc-500">{t("planning.loadHelp")}</p>
       {error && <p className="px-4 py-2 text-sm text-red-600">{errorText(error)}</p>}
-      {plans && (
-        <div className="overflow-x-auto px-4 py-3">
-          <table className="text-sm">
-            <thead>
-              <tr className="text-xs text-zinc-500">
-                <th className="pr-3 text-left font-normal" />
-                {pools.map((p) => <th key={p} className="px-1 text-left font-normal">{poolName(p)}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: WEEKS_AHEAD }, (_, i) => (
-                <tr key={i}>
-                  <td className="whitespace-nowrap pr-3 text-xs font-medium">
-                    {t("planning.weekHeading", { week: isoWeek(addDays(mondayOf(today), i * 7)) })}
-                  </td>
-                  {pools.map((p) => <td key={p} className="px-1 py-0.5"><Cell c={cells.get(p)![i]!} /></td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {short.map((s) => (
-        <p key={s.pool} className="px-4 pb-2 text-xs text-amber-900">
-          {t("planning.short", { pool: poolName(s.pool), hours: format.hours(s.m) })}
-        </p>
-      ))}
-      {over.length > 0 && (
-        <div className="border-t border-zinc-200 px-4 py-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-red-800">{t("planning.overbooked")}</h3>
-          <ul className="mt-1 space-y-1 text-sm">
-            {over.map(({ pool, id, m }) => {
-              const c = byId.get(id);
-              return (
-                <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  {c?.title ? <Link href={`/cases/${id}`} className="hover:underline">{c.title}</Link>
-                    : <span className="text-zinc-500">{t("planning.hiddenCase")}</span>}
-                  <span className="text-xs text-zinc-600">
-                    {pools.length > 1 && `${poolName(pool)} · `}
-                    {c?.due_date && t("planning.dueOn", { date: format.date(c.due_date) })} ·{" "}
-                    <span className="font-medium text-red-700">{t("planning.overbookedItem", { hours: format.hours(m) })}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-      {plans && (
+      {plans && pools.length > 0 && <div className="px-4 pt-2"><Summary plans={[...plans.values()]} today={today} /></div>}
+      {plans && pools.map((pool) => {
+        const plan = plans.get(pool)!;
+        const short = [...plan.short].filter(([d]) => d <= horizon).reduce((sum, [, m]) => sum + m, 0);
+        return (
+          <section key={pool} className="px-4 py-3">
+            {(pools.length > 1 || org) && (
+              <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-700">
+                {poolName(pool)}
+                {pools.length > 1 && <span className="font-normal normal-case tracking-normal"><Summary plans={[plan]} today={today} /></span>}
+              </h3>
+            )}
+            {short > 0 && <p className="mt-1 text-xs text-amber-900">{t("planning.short", { pool: poolName(pool), hours: format.hours(short) })}</p>}
+            {plan.margins.length === 0
+              ? <p className="mt-1 text-sm text-zinc-500">{t("planning.nothingPlanned")}</p>
+              : (
+                <div className="mt-1 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-xs text-zinc-500">
+                        <th className="py-1 pr-3 text-left font-normal">{t("planning.deadline")}</th>
+                        <th className="py-1 pr-3 text-left font-normal">{t("planning.cases")}</th>
+                        <th className="py-1 pl-3 text-right font-normal">{t("planning.availableToDay")}</th>
+                        <th className="py-1 pl-3 text-right font-normal">{t("planning.dueToDay")}</th>
+                        <th className="py-1 pl-3 text-right font-normal">{t("planning.margin")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100">
+                      {plan.margins.slice(0, MAX_ROWS).map((r) => (
+                        <tr key={r.day} className="align-top">
+                          <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">{format.weekday(r.day)} {format.date(r.day)}</td>
+                          <td className="py-1.5 pr-3">
+                            {r.cases.map((id) => {
+                              const c = byId.get(id);
+                              return (
+                                <div key={id} className="flex justify-between gap-2">
+                                  {c?.title ? <Link href={`/cases/${id}`} className="hover:underline">{c.title}</Link>
+                                    : <span className="text-zinc-500">{t("planning.hiddenCase")}</span>}
+                                  <span className="shrink-0 text-xs tabular-nums text-zinc-500">{format.hours(c?.remaining_minutes ?? 0)} h</span>
+                                </div>
+                              );
+                            })}
+                          </td>
+                          <td className="py-1.5 pl-3 text-right tabular-nums text-zinc-600">{format.hours(r.available)} h</td>
+                          <td className="py-1.5 pl-3 text-right tabular-nums text-zinc-600">{format.hours(r.due)} h</td>
+                          <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${r.margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                            {r.margin < 0 ? "−" : "+"}{format.hours(Math.abs(r.margin))} h
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {plan.margins.length > MAX_ROWS && (
+                    <p className="mt-1 text-xs text-zinc-500">{t("planning.moreRows", { count: plan.margins.length - MAX_ROWS })}</p>
+                  )}
+                </div>
+              )}
+          </section>
+        );
+      })}
+      {plans && undated.length > 0 && (
         <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500">
-          {load.every((l) => !l.due_date) && <>{t("planning.nothingPlanned")} </>}
-          {undated.length > 0 && t("planning.undated", {
+          {t("planning.undated", {
             count: undated.length,
-            hours: format.hours(undated.reduce((s, id) => s + (byId.get(id)?.remaining_minutes ?? 0), 0)),
+            hours: format.hours(undated.reduce((sum, id) => sum + (byId.get(id)?.remaining_minutes ?? 0), 0)),
           })}
         </p>
       )}
@@ -165,9 +147,9 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
 // ---------------------------------------------------------------------------
 
 /**
- * The team of an organization I administer: people × weeks. People who plan here are shown with
- * all their time; consultants with an engagement with their engagement's time; others can be
- * offered an engagement.
+ * The team of an organization I administer: per person the first deadline that does not hold and
+ * the free time the coming two weeks. People who plan here are shown with all their time;
+ * consultants with an engagement with its time; others can be offered an engagement.
  */
 export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
   const { t } = useTranslation();
@@ -175,7 +157,6 @@ export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
   const people = usePlanningPeople(org.id);
   const engagements = useEngagements({ org: org.id });
   const [proposing, setProposing] = useState<string | null>(null);
-  const first = mondayOf(todayIso());
 
   return (
     <Card title={t("planning.team")} meta={org.name} padding="none">
@@ -183,14 +164,6 @@ export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
       {(people.error || engagements.error) && <p className="px-4 py-2 text-sm text-red-600">{errorText(people.error ?? engagements.error)}</p>}
       <div className="overflow-x-auto px-4 py-3">
         <table className="w-full text-sm">
-          <thead>
-            <tr className="text-xs text-zinc-500">
-              <th className="pr-3 text-left font-normal" />
-              {Array.from({ length: WEEKS_AHEAD }, (_, i) => (
-                <th key={i} className="px-1 text-left font-normal">{t("planning.weekHeading", { week: isoWeek(addDays(first, i * 7)) })}</th>
-              ))}
-            </tr>
-          </thead>
           <tbody className="divide-y divide-zinc-100">
             {people.data?.length === 0 && <tr><td className="py-2 text-zinc-500">{t("planning.noPeople")}</td></tr>}
             {people.data?.map((p) => {
@@ -202,11 +175,12 @@ export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
                   <td className="whitespace-nowrap py-1.5 pr-3">
                     {p.is_own || active ? <Link href={href} className="font-medium hover:underline">{p.display_name}</Link>
                       : <span className="font-medium">{p.display_name}</span>}
+                    {!p.is_own && active && <span className="ml-2 text-xs text-zinc-500">{t("planning.engagementTime")}</span>}
                   </td>
                   {p.is_own || active
                     ? <TeamRow user={p.user_id} org={p.is_own ? null : org.id} />
                     : (
-                      <td colSpan={WEEKS_AHEAD} className="py-1.5 text-xs text-zinc-500">
+                      <td className="py-1.5 text-xs text-zinc-500">
                         <span className="mr-2">{t("planning.otherOwn")}</span>
                         {own[0] ? <EngagementStatus e={own[0]} />
                           : proposing !== p.user_id && <BarButton onClick={() => setProposing(p.user_id)}>{t("planning.proposeEngagement")}</BarButton>}
@@ -227,14 +201,7 @@ export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
 
 function TeamRow({ user, org }: { user: string; org: string | null }) {
   const errorText = useErrorText();
-  const { plans, load, error, today } = usePlan(user, org);
-  const cells = useMemo(() => (plans ? weekCells([...plans.values()], load, today) : null), [plans, load, today]);
-  if (error) return <td colSpan={WEEKS_AHEAD} className="py-1.5 text-xs text-red-600">{errorText(error)}</td>;
-  return (
-    <>
-      {Array.from({ length: WEEKS_AHEAD }, (_, i) => (
-        <td key={i} className="px-1 py-1.5">{cells ? <Cell c={cells[i]!} /> : null}</td>
-      ))}
-    </>
-  );
+  const { plans, error, today } = usePlan(user, org);
+  if (error) return <td className="py-1.5 text-xs text-red-600">{errorText(error)}</td>;
+  return <td className="py-1.5">{plans && <Summary plans={[...plans.values()]} today={today} />}</td>;
 }

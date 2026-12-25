@@ -227,7 +227,9 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 - `cases.start_date` (frivilligt) är tidigaste dag: inget läggs före det.
 - Räcker inte tiden mellan idag (eller startdatum) och deadline blir resten **överbokning** – rött. Ärenden vars deadline passerat är överbokning med hela sin kvarvarande tid.
 - Ärenden utan deadline räknas inte in i kapaciteten (visas separat som "utan deadline").
-- Uträkningen: `scheduleAsLateAsPossible` i `packages/shared/src/planning.ts`, samma i webb, app och worker.
+- **Belastning visas som marginal per deadline** (beslut 2026-12-25, ersätter bokat per vecka, som var missvisande): för varje dag något har deadline = tillgänglig effektiv tid från idag till och med dagen − kvarvarande tid i alla ärenden med deadline senast den dagen. Minus = rött, "Fattas 5 h till fre 15 jan". Passerade deadlines räknas från idag. Räknas per del (varje uppdrag för sig, övrig tid för sig).
+- **Ledig tid till ett datum** = det som är kvar före dagen när allt lagts så sent som möjligt – den minsta marginalen från dagen och framåt, så att nytt arbete aldrig tränger ut senare deadlines (startdatum räknas in). Svarar på "hinner jag ett nytt ärende med deadline X?". Teamvyn visar per person första deadline som inte hinns och ledig tid de närmaste två veckorna.
+- Uträkningen: `scheduleAsLateAsPossible` och `deadlineMargins` i `packages/shared/src/planning.ts`, samma i webb, app och worker.
 
 **4. Tidpooler** – reserverad tid per person i ett projekt
 > **Byggs efter första pilotfeedbacken**, när Excel-kunden använt tillgänglighet, faktor, utspridning och planeringsvy några veckor och vi vet att pooler behövs. Designen nedan står fast; kolumnen `is_time_pool`, indexet och deadlinetriggern läggs till då.

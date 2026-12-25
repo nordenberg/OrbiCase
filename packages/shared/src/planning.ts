@@ -142,6 +142,8 @@ export type PoolPlan = Schedule & {
   short: Map<string, number>;
   /** Cases without a deadline: not planned. */
   undated: string[];
+  /** One row per deadline: is there time for everything due by then? */
+  margins: MarginRow[];
 };
 
 /** Plans each pool on its own: its cases, as late as possible, in its effective time. */
@@ -164,11 +166,13 @@ export function planByPool(time: readonly PoolDay[], work: readonly PoolWork[], 
   }
   const out = new Map<string, PoolPlan>();
   for (const [key, p] of pools) {
+    const schedule = scheduleAsLateAsPossible(p.days, p.work, today);
     out.set(key, {
-      ...scheduleAsLateAsPossible(p.days, p.work, today),
+      ...schedule,
       capacity: new Map(p.days.map((d) => [d.day, Math.max(0, d.minutes)])),
       short: p.short,
       undated: p.undated,
+      margins: deadlineMargins(p.days, p.work, schedule, today),
     });
   }
   return out;
@@ -187,4 +191,59 @@ export function planningRange(today: string, work: readonly { due_date: string |
   const latest = work.reduce((m, w) => (w.due_date && w.due_date > m ? w.due_date : m), min);
   const max = addDays(today, 400);
   return { from: today, to: latest > max ? max : latest };
+}
+
+// ---------------------------------------------------------------------------
+// Margin per deadline (3.H.3, decision 2026-12-25)
+// ---------------------------------------------------------------------------
+
+export type MarginRow = {
+  /** A day something is due (a passed deadline counts as today). */
+  day: string;
+  /** Cases due that day. */
+  cases: string[];
+  /** Effective minutes from today up to and including the day. */
+  available: number;
+  /** Remaining minutes in all cases due by the day. */
+  due: number;
+  /** available − due: below 0 = that much does not fit by the day. */
+  margin: number;
+  /** Minutes still free by the day once everything is in place: room for new work due then. */
+  free: number;
+};
+
+/**
+ * For every deadline: the time available from today up to that day minus the remaining time in
+ * every case due by then. Free = what is left before the day after all work is placed as late as
+ * possible – the smallest margin from that day on, so new work due then never pushes later work
+ * out (start dates included).
+ */
+export function deadlineMargins(capacity: readonly CapacityDay[], work: readonly PlannedWork[], schedule: Schedule, today: string): MarginRow[] {
+  const byDay = new Map<string, string[]>();
+  const remaining = new Map<string, number>();
+  for (const w of work) {
+    if (w.remaining <= 0) continue;
+    const day = w.due < today ? today : w.due;
+    byDay.set(day, [...(byDay.get(day) ?? []), w.id]);
+    remaining.set(day, (remaining.get(day) ?? 0) + w.remaining);
+  }
+  const caps = [...capacity].filter((c) => c.day >= today).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const rows: MarginRow[] = [];
+  let available = 0, due = 0, free = 0, i = 0;
+  for (const day of [...byDay.keys()].sort()) {
+    for (; i < caps.length && caps[i]!.day <= day; i++) {
+      available += Math.max(0, caps[i]!.minutes);
+      free += schedule.free.get(caps[i]!.day) ?? 0;
+    }
+    due += remaining.get(day)!;
+    rows.push({ day, cases: byDay.get(day)!, available, due, margin: available - due, free });
+  }
+  return rows;
+}
+
+/** Free minutes by a day (inclusive): room for new work due then. */
+export function freeBy(plan: Schedule, day: string): number {
+  let sum = 0;
+  for (const [d, m] of plan.free) if (d <= day) sum += m;
+  return sum;
 }

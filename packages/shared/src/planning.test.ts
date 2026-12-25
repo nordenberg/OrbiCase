@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange } from "./planning";
+import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange, deadlineMargins } from "./planning";
 
 describe("dates", () => {
   it("adds days across months and years", () => {
@@ -138,5 +138,36 @@ describe("planByPool", () => {
   it("plans from today to the latest deadline, at least the shown weeks", () => {
     expect(planningRange("2026-03-31", [{ due_date: null }], 2)).toEqual({ from: "2026-03-31", to: "2026-04-12" });
     expect(planningRange("2026-03-31", [{ due_date: "2026-06-01" }], 2).to).toBe("2026-06-01");
+  });
+});
+
+describe("deadlineMargins", () => {
+  // Monday–Friday 6 h a day from Monday 2026-03-30, and the next Monday–Tuesday
+  const days = ["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06", "2026-04-07"]
+    .map((day, i) => ({ day, minutes: i === 5 || i === 6 ? 0 : 360 }));
+  const work = [
+    { id: "A", due: "2026-04-01", remaining: 600 },
+    { id: "B", due: "2026-04-03", remaining: 1500 },
+    { id: "C", due: "2026-04-07", remaining: 240 },
+  ];
+  const rows = deadlineMargins(days, work, scheduleAsLateAsPossible(days, work, "2026-03-30"), "2026-03-30");
+
+  it("subtracts everything due by each deadline from the time up to it", () => {
+    expect(rows.map((r) => [r.day, r.available, r.due, r.margin])).toEqual([
+      ["2026-04-01", 1080, 600, 480],
+      ["2026-04-03", 1800, 2100, -300],
+      ["2026-04-07", 2520, 2340, 180],
+    ]);
+  });
+
+  it("free time by a day never counts time later deadlines need", () => {
+    expect(rows[0]!.free).toBe(0);      // Wednesday's 8 h are needed for Friday
+    expect(rows[2]!.free).toBe(480);    // C needs 4 of Monday–Tuesday's 12 h
+  });
+
+  it("a passed deadline counts from today", () => {
+    const r = deadlineMargins(days, [{ id: "X", due: "2026-03-20", remaining: 60 }],
+      scheduleAsLateAsPossible(days, [{ id: "X", due: "2026-03-20", remaining: 60 }], "2026-03-30"), "2026-03-30");
+    expect(r).toEqual([{ day: "2026-03-30", cases: ["X"], available: 360, due: 60, margin: 300, free: 360 }]);
   });
 });
