@@ -75,6 +75,10 @@ export function useFormat() {
     // A date-only value (YYYY-MM-DD) is a calendar day, not UTC midnight: read it in local time.
     date: (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00`) : new Date(iso))
       .toLocaleDateString(tag, { day: "numeric", month: "short" }),
+    /** Short weekday of a calendar day: "mån" / "Mon". */
+    weekday: (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString(tag, { weekday: "short" }),
+    /** The decimal separator of the user's language, for number fields. */
+    decimal: ((1.5).toLocaleString(tag).includes(",") ? "," : ".") as "," | ".",
     /** Minutes as hours in the user's number format (1,5 / 1.5). */
     hours: (minutes: number) => (minutes / 60).toLocaleString(tag, { maximumFractionDigits: 1 }),
     dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),

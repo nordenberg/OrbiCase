@@ -33,6 +33,9 @@ export function AppHeader({ search = true }: { search?: boolean } = {}) {
             </Link>
           )}
           <LanguagePicker tone="dark" />
+          <Link href="/planning" className="text-zinc-300 hover:text-white">
+            {t("header.planning")}
+          </Link>
           <Link href="/settings" className="text-zinc-300 hover:text-white">
             {t("header.settings")}
           </Link>
@@ -92,7 +95,10 @@ function HeaderSearch() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const q = input.current?.value.trim() ?? "";
-    if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
+    if (!q || !input.current) return;
+    input.current.value = ""; // the search page shows it; an old word here would only confuse
+    input.current.blur();
+    router.push(`/search?q=${encodeURIComponent(q)}`);
   }
   return (
     <form role="search" onSubmit={submit}>

@@ -28,19 +28,30 @@ function SearchView() {
   const format = useFormat();
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const urlQ = params.get("q") ?? "";
+  const [q, setQ] = useState(urlQ);
+  const [debounced, setDebounced] = useState(urlQ);
   const input = useRef<HTMLInputElement>(null);
 
+  // The address is the truth. Next keeps this page alive when one leaves it, so a new search from
+  // the header (or back/forward) comes back here with the old text: take the address's instead.
+  const [seenUrl, setSeenUrl] = useState(urlQ);
+  if (urlQ !== seenUrl) {
+    setSeenUrl(urlQ);
+    if (urlQ !== q.trim()) {
+      setQ(urlQ);
+      setDebounced(urlQ);
+    }
+  }
+
   // Search a moment after typing stops; the address follows (replace: no history entry per letter).
-  const [debounced, setDebounced] = useState(q);
   useEffect(() => {
     const id = setTimeout(() => {
       setDebounced(q);
-      const url = q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search";
-      router.replace(url, { scroll: false });
+      if (q.trim() !== urlQ) router.replace(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search", { scroll: false });
     }, 250);
     return () => clearTimeout(id);
-  }, [q, router]);
+  }, [q, urlQ, router]);
   useEffect(() => input.current?.focus(), []);
 
   const search = useSearch(debounced);

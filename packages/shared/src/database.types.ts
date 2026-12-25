@@ -253,6 +253,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"holidays": {
+                  Row: {
+                    "calendar_code": string,"code": string,"day": string,"is_eve": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calendar_code": string,"code": string,"day": string,"is_eve"?: boolean
+                  }
+                  Update: {
+                    "calendar_code"?: string,"code"?: string,"day"?: string,"is_eve"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notifications": {
                   Row: {
                     "actor_id": string | null,"attempts": number,"case_id": string,"created_at": string,"event_id": string | null,"id": number,"kind": string,"last_attempt_at": string | null,"sent_at": string | null,"skipped_at": string | null,"user_id": string
@@ -305,6 +319,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"org_days_off": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"day": string,"label": string | null,"minutes": number,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"day": string,"label"?: string | null,"minutes"?: number,"org_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"day"?: string,"label"?: string | null,"minutes"?: number,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_days_off_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organization_members": {
                   Row: {
                     "org_id": string,"role": string,"user_id": string
@@ -327,14 +361,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"locale": string,"name": string,"org_type": string,"plan_tier": string,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
+                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"locale": string,"name": string,"org_type": string,"plan_tier": string,"planning_trial_ends_at": string | null,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Relationships: [
                     {
@@ -419,6 +453,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_days_off": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"day": string,"kind": string,"minutes": number,"note": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"day": string,"kind"?: string,"minutes"?: number,"note"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"day"?: string,"kind"?: string,"minutes"?: number,"note"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_identities": {
                   Row: {
                     "color_hex": string,"created_at": string,"email": string,"id": string,"identity_type": string,"is_verified": boolean,"label": string,"user_id": string
@@ -455,14 +503,54 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "display_name": string | null,"focus_factor": number,"locale": string | null,"notify_mode": string,"updated_at": string,"user_id": string
+                    "display_name": string | null,"focus_factor": number,"home_org_id": string | null,"locale": string | null,"notify_mode": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id": string
+                    "display_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id"?: string
+                    "display_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_preferences_home_org_id_fkey"
+      columns: ["home_org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_cycle_days": {
+                  Row: {
+                    "minutes": number,"user_id": string,"week_no": number,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "minutes": number,"user_id": string,"week_no": number,"weekday": number
+                  }
+                  Update: {
+                    "minutes"?: number,"user_id"?: string,"week_no"?: number,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_cycle_days_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "work_cycles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"work_cycles": {
+                  Row: {
+                    "updated_at": string,"updated_by": string | null,"user_id": string,"week1_start": string,"weeks": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "updated_at"?: string,"updated_by"?: string | null,"user_id": string,"week1_start": string,"weeks"?: number
+                  }
+                  Update: {
+                    "updated_at"?: string,"updated_by"?: string | null,"user_id"?: string,"week1_start"?: string,"weeks"?: number
                   }
                   Relationships: [
                     
@@ -491,6 +579,11 @@ isOneToOne: false
 "attach_uploads":
 { Args: { "p_case": string,"p_event": string,"p_files": (string)[] }; Returns: undefined
                            },
+"availability":
+{ Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: {
+              "day": string,"effective": number,"holiday_code": string,"minutes": number,"off_kind": string,"off_note": string,"org_label": string,"reason": string,"scheduled": number
+            }[]
+                           },
 "begin_upload":
 { Args: { "p_case": string,"p_mime": string,"p_name": string,"p_size": number,"p_source"?: string }; Returns: {
               "file_id": string,"storage_path": string
@@ -501,6 +594,9 @@ isOneToOne: false
                            },
 "can_listen":
 { Args: { "p_topic": string }; Returns: boolean
+                           },
+"can_manage_availability":
+{ Args: { "p_user": string }; Returns: boolean
                            },
 "can_read_file":
 { Args: { "p_path": string }; Returns: boolean
@@ -603,6 +699,11 @@ isOneToOne: false
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"my_planning_orgs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "can_start_trial": boolean,"has_planning": boolean,"holiday_calendar": string,"id": string,"is_admin": boolean,"is_home": boolean,"name": string,"org_type": string,"plan_tier": string,"trial_ends_at": string
+            }[]
+                           },
 "note_invite_attempt":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -631,8 +732,14 @@ isOneToOne: false
               "author_name": string,"content_text": string,"edited_at": string,"event_id": string,"first_reported_at": string,"org_name": string,"reports": Json,"written_at": string
             }[]
                            },
+"org_has_planning":
+{ Args: { "p_org": string }; Returns: boolean
+                           },
 "participants_of":
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
+                           },
+"planning_org":
+{ Args: { "p_user": string }; Returns: string
                            },
 "post_message":
 { Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_json"?: Json,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
@@ -646,6 +753,12 @@ isOneToOne: false
 "remove_attachment":
 { Args: { "p_case": string,"p_file": string }; Returns: undefined
                            },
+"remove_days_off":
+{ Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: undefined
+                           },
+"remove_org_days_off":
+{ Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: undefined
+                           },
 "remove_participant":
 { Args: { "p_case": string,"p_user": string }; Returns: undefined
                            },
@@ -654,6 +767,11 @@ isOneToOne: false
                            },
 "save_revision":
 { Args: { "e": Omit<Database["public"]['Tables']["case_events"]['Row'], Database["public"]['Tables']["case_events"]['ComputedFields']>,"p_change": string }; Returns: undefined
+                           },
+"se_holidays":
+{ Args: { "p_year": number }; Returns: {
+              "code": string,"day": string,"is_eve": boolean
+            }[]
                            },
 "search_cases":
 { Args: { "p_limit"?: number,"p_q": string }; Returns: {
@@ -668,8 +786,23 @@ isOneToOne: false
 "search_query":
 { Args: { "p_q": string }; Returns: unknown
                            },
+"set_days_off":
+{ Args: { "p_from": string,"p_kind": string,"p_minutes": number,"p_note": string,"p_to": string,"p_user": string }; Returns: undefined
+                           },
+"set_home_org":
+{ Args: { "p_org": string }; Returns: undefined
+                           },
+"set_org_days_off":
+{ Args: { "p_from": string,"p_label": string,"p_minutes": number,"p_org": string,"p_to": string }; Returns: undefined
+                           },
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined
+                           },
+"set_work_cycle":
+{ Args: { "p_minutes": (number)[],"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: undefined
+                           },
+"start_planning_trial":
+{ Args: { "p_org": string }; Returns: string
                            },
 "subcase_assignees":
 { Args: { "p_case": string }; Returns: {

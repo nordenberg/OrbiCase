@@ -193,11 +193,16 @@ Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, inne
 ### H. Resursplanering (`/planning`)
 Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadlines nås utan att någon överbelastas. Ingen tidrapportering i v1.
 
-**1. Tillgänglighet dag för dag** (ersätter `user_preferences.weekly_capacity_minutes`)
-- Grundschema per person: `user_work_schedule (user_id, weekday 1–7, minutes)`, standard 480 min mån–fre. Deltid = lägre minuter.
-- Undantag per datum: `user_availability_exceptions (user_id, date, minutes, reason)` – semester, sjukdom, föräldraledighet, halvdag. Senare hämtas frånvaro automatiskt från Outlook-kalendern via Microsoft Graph (avsnitt 8).
-- Röda dagar: `holidays (calendar_code, date, name)` + `organizations.holiday_calendar` (standard `SE`). Referensdata, samma i alla regioner.
-- Tillgänglig tid en dag = grundschema − undantag − röda dagar.
+**Betalfunktion** (beslut 2026-12-25): resursplaneringen ingår i de betalda planerna (Personal Plus, Growth, Scale, Enterprise) och kan provas gratis i 30 dagar, en gång per organisation (en administratör startar; för en privatperson den egna arbetsytan). Utan plan syns ingen planering – bara en hänvisning. Spärren sitter i databasen (`org_has_planning`). Betalning (Stripe) är inte byggd; planen sätts tills vidare för hand (`organizations.plan_tier`).
+
+**Hemorganisation:** den betalande organisation personen är medlem i (företag före den egna arbetsytan; har hen flera väljer hen själv). Dess helgdagskalender och lediga dagar gäller. Personen själv och hemorganisationens administratörer får ändra hens schema och lediga dagar.
+
+**1. Tillgänglighet dag för dag** (byggt i `0030`, sidan `/planning`)
+- **Schema som cykel:** 1–12 veckor som upprepas, timmar per veckodag och vecka (`work_cycles`, `work_cycle_days`) – deltid, varannan fredag ledig, rullande scheman. Vecka 1 börjar en vald måndag; cykeln räknas även bakåt. Inget schema = mån–fre 8 h.
+- **Helgdagar:** `holidays (calendar_code, day, code)` + `organizations.holiday_calendar` (standard `SE`), beräknade 2020–2050. Julafton, midsommarafton och nyårsafton räknas som lediga. Namnen översätts i appen. Även standarddeadlines (idag + 2 arbetsdagar) hoppar nu över helgdagar.
+- **Organisationens dagar** (`org_days_off`, admin): stängt, kortare dag, eller öppet som vanligt på en helgdag.
+- **Personens dagar** (`user_days_off`): semester, sjuk, föräldraledig, tjänstledig, annat – hela dagen eller timmar kvar, med anteckning. Senare hämtas frånvaro från Outlook via Microsoft Graph (avsnitt 8).
+- **En dag** = cykelns timmar → 0 på helgdag om inte organisationen säger annat → högst organisationens dag → högst personens dag. `availability(person, från, till)` ger det dag för dag med orsak.
 
 **2. Effektivitetsfaktor**
 - `user_preferences.focus_factor`, standard 0,70 (Scrum focus factor).

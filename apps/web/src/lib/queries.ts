@@ -814,3 +814,109 @@ export function useSearch(q: string) {
     placeholderData: (previous) => previous, // keep the last results while typing
   });
 }
+
+// ---------------------------------------------------------------------------
+// Resource planning: availability (0030, 3.H.1). Paid plans or a trial; checked in the database.
+// ---------------------------------------------------------------------------
+export type PlanningOrg = Database["public"]["Functions"]["my_planning_orgs"]["Returns"][number];
+export type AvailabilityDay = Database["public"]["Functions"]["availability"]["Returns"][number];
+
+export function useMyPlanningOrgs(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["planningOrgs", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_planning_orgs");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useAvailability(user: string | null | undefined, from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: ["availability", user, from, to],
+    enabled: Boolean(user) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("availability", { p_user: user!, p_from: from, p_to: to });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useWorkCycle(user: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["workCycle", user],
+    enabled: Boolean(user) && enabled,
+    queryFn: async () => {
+      const supabase = getSupabase();
+      const [cycle, days] = await Promise.all([
+        supabase.from("work_cycles").select("weeks, week1_start").eq("user_id", user!).maybeSingle(),
+        supabase.from("work_cycle_days").select("week_no, weekday, minutes").eq("user_id", user!),
+      ]);
+      if (cycle.error) throw cycle.error;
+      if (days.error) throw days.error;
+      return { cycle: cycle.data, days: days.data ?? [] };
+    },
+  });
+}
+
+export function useDaysOff(user: string | null | undefined, from: string, enabled = true) {
+  return useQuery({
+    queryKey: ["daysOff", user, from],
+    enabled: Boolean(user) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("user_days_off")
+        .select("day, minutes, kind, note").eq("user_id", user!).gte("day", from).order("day");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useOrgDaysOff(org: string | null | undefined, from: string) {
+  return useQuery({
+    queryKey: ["orgDaysOff", org, from],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("org_days_off")
+        .select("day, minutes, label").eq("org_id", org!).gte("day", from).order("day");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** One mutation for every planning change; afterwards everything planning-related is fetched again. */
+type PlanningChange =
+  | { op: "trial"; org: string }
+  | { op: "home"; org: string | null }
+  | { op: "cycle"; user: string; weeks: number; week1Start: string; minutes: number[] }
+  | { op: "daysOff"; user: string; from: string; to: string; minutes: number; kind: string; note: string }
+  | { op: "removeDaysOff"; user: string; from: string; to: string }
+  | { op: "orgDaysOff"; org: string; from: string; to: string; minutes: number; label: string }
+  | { op: "removeOrgDaysOff"; org: string; from: string; to: string };
+
+export function usePlanningChange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (c: PlanningChange) => {
+      const s = getSupabase();
+      const { error } =
+        c.op === "trial" ? await s.rpc("start_planning_trial", { p_org: c.org })
+        : c.op === "home" ? await s.rpc("set_home_org", { p_org: c.org as string })
+        : c.op === "cycle" ? await s.rpc("set_work_cycle", { p_user: c.user, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
+        : c.op === "daysOff" ? await s.rpc("set_days_off", { p_user: c.user, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_kind: c.kind, p_note: c.note })
+        : c.op === "removeDaysOff" ? await s.rpc("remove_days_off", { p_user: c.user, p_from: c.from, p_to: c.to })
+        : c.op === "orgDaysOff" ? await s.rpc("set_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_label: c.label })
+        : await s.rpc("remove_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      for (const key of ["planningOrgs", "availability", "workCycle", "daysOff", "orgDaysOff"]) {
+        void qc.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+}
