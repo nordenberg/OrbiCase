@@ -144,7 +144,7 @@ export type PoolPlan = Schedule & {
   undated: string[];
   /** One row per deadline: is there time for everything due by then? */
   margins: MarginRow[];
-  /** Minutes per case that do not fit before its deadline. */
+  /** Minutes short in all by each case's deadline (cases due when the margin is below zero). */
   missing: Map<string, number>;
 };
 
@@ -177,7 +177,7 @@ export function planByPool(time: readonly PoolDay[], work: readonly PoolWork[], 
       margins: deadlineMargins(p.days, p.work, schedule, today),
       missing: new Map(),
     });
-    out.get(key)!.missing = missingByCase(out.get(key)!.margins, p.work);
+    out.get(key)!.missing = shortByDeadline(out.get(key)!.margins);
   }
   return out;
 }
@@ -256,29 +256,13 @@ export function freeBy(plan: Schedule, day: string): number {
 }
 
 /**
- * Which cases do not make it, and by how much: walking the deadlines in order, what a deadline
- * lacks beyond what earlier deadlines already lack belongs to the cases due that day – the least
- * important first (the most important is done first), then the largest. Adds up to the worst
- * margin, so "10 h (−2)" in the list matches the planning.
+ * What is short in all by each case's deadline (decision 2026-12-26): the margin of its deadline
+ * when below zero – everything due by then counts, so it matches the summary ("−4" on the case
+ * due 8 Jan when 4 h are short in all by 8 Jan).
  */
-export function missingByCase(margins: readonly MarginRow[], work: readonly PlannedWork[]): Map<string, number> {
-  const byId = new Map(work.map((w) => [w.id, w]));
-  const rank = (p: number | null | undefined) => p ?? 4;
+export function shortByDeadline(margins: readonly MarginRow[]): Map<string, number> {
   const out = new Map<string, number>();
-  let missing = 0;
-  for (const r of margins) {
-    let lack = -r.margin - missing;
-    if (lack <= 0) continue;
-    missing += lack;
-    const cases = r.cases.map((id) => byId.get(id)!).filter(Boolean)
-      .sort((a, b) => rank(b.priority) - rank(a.priority) || b.remaining - a.remaining || (a.id < b.id ? -1 : 1));
-    for (const c of cases) {
-      if (lack <= 0) break;
-      const take = Math.min(lack, c.remaining);
-      out.set(c.id, take);
-      lack -= take;
-    }
-  }
+  for (const r of margins) if (r.margin < 0) for (const id of r.cases) out.set(id, -r.margin);
   return out;
 }
 

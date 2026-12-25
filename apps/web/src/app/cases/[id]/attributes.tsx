@@ -147,17 +147,13 @@ function DeadlineMargin({ caseId, me }: { caseId: string; me: string }) {
   const format = useFormat();
   const orgs = useMyPlanningOrgs(me);
   const { plans } = usePlan(me, null, Boolean(orgs.data?.find((o) => o.is_home)?.has_planning));
-  const plan = [...(plans?.values() ?? [])].find((p) => p.margins.some((r) => r.cases.includes(caseId)));
-  const row = plan?.margins.find((r) => r.cases.includes(caseId));
-  if (!plan || !row) return null;
-  const own = plan.missing.get(caseId) ?? 0;
+  const row = [...(plans?.values() ?? [])].flatMap((p) => p.margins).find((r) => r.cases.includes(caseId));
+  if (!row) return null;
   return (
     <p className={`-mt-2 pl-[7rem] text-xs ${row.margin < 0 ? "text-red-700" : "text-emerald-700"}`} title={t("planning.loadHelp")}>
       {row.margin >= 0
         ? t("planning.caseSpare", { hours: format.hoursDown(row.margin) })
-        : own > 0
-          ? t("planning.caseShortOwn", { own: format.hoursUp(own), total: format.hoursUp(-row.margin) })
-          : t("planning.caseShortEarlier", { total: format.hoursUp(-row.margin) })}
+        : t("planning.caseShort", { hours: format.hoursUp(-row.margin) })}
     </p>
   );
 }
