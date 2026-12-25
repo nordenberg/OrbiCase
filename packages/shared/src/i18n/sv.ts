@@ -104,6 +104,7 @@ export const sv = {
     availableToDay: "Tillgängligt",
     dueToDay: "Kvar i ärenden",
     margin: "Marginal",
+    workdaysLeft: "Arbetsdagar kvar",
     spareUntil: "{{hours}} h till godo fram till {{date}}",
     caseSpare: "{{hours}} h till godo till deadline",
     caseShort: "Fattas {{hours}} h till deadline",

@@ -208,6 +208,8 @@ export type MarginRow = {
   cases: string[];
   /** Effective minutes from today up to and including the day. */
   available: number;
+  /** Days with time from today up to and including the day (workdays left). */
+  workdays: number;
   /** Remaining minutes in all cases due by the day. */
   due: number;
   /** available − due: below 0 = that much does not fit by the day. */
@@ -233,14 +235,15 @@ export function deadlineMargins(capacity: readonly CapacityDay[], work: readonly
   }
   const caps = [...capacity].filter((c) => c.day >= today).sort((a, b) => (a.day < b.day ? -1 : 1));
   const rows: MarginRow[] = [];
-  let available = 0, due = 0, free = 0, i = 0;
+  let available = 0, due = 0, free = 0, workdays = 0, i = 0;
   for (const day of [...byDay.keys()].sort()) {
     for (; i < caps.length && caps[i]!.day <= day; i++) {
       available += Math.max(0, caps[i]!.minutes);
+      if (caps[i]!.minutes > 0) workdays++;
       free += schedule.free.get(caps[i]!.day) ?? 0;
     }
     due += remaining.get(day)!;
-    rows.push({ day, cases: byDay.get(day)!, available, due, margin: available - due, free });
+    rows.push({ day, cases: byDay.get(day)!, available, workdays, due, margin: available - due, free });
   }
   return rows;
 }

@@ -160,6 +160,10 @@ describe("deadlineMargins", () => {
     ]);
   });
 
+  it("counts the workdays left, not weekends", () => {
+    expect(rows.map((r) => r.workdays)).toEqual([3, 5, 7]);
+  });
+
   it("free time by a day never counts time later deadlines need", () => {
     expect(rows[0]!.free).toBe(0);      // Wednesday's 8 h are needed for Friday
     expect(rows[2]!.free).toBe(480);    // C needs 4 of Monday–Tuesday's 12 h
@@ -168,7 +172,7 @@ describe("deadlineMargins", () => {
   it("a passed deadline counts from today", () => {
     const r = deadlineMargins(days, [{ id: "X", due: "2026-03-20", remaining: 60 }],
       scheduleAsLateAsPossible(days, [{ id: "X", due: "2026-03-20", remaining: 60 }], "2026-03-30"), "2026-03-30");
-    expect(r).toEqual([{ day: "2026-03-30", cases: ["X"], available: 360, due: 60, margin: 300, free: 360 }]);
+    expect(r).toEqual([{ day: "2026-03-30", cases: ["X"], available: 360, workdays: 1, due: 60, margin: 300, free: 360 }]);
   });
 });
 
@@ -191,9 +195,9 @@ describe("missingByCase and lowestMargin", () => {
 
   it("does not blame later cases for what an earlier deadline already lacks", () => {
     const margins = [
-      { day: "d1", cases: ["A"], available: 0, due: 0, margin: -120, free: 0 },
-      { day: "d2", cases: ["B"], available: 0, due: 0, margin: -60, free: 0 },
-      { day: "d3", cases: ["C"], available: 0, due: 0, margin: -180, free: 0 },
+      { day: "d1", cases: ["A"], available: 0, workdays: 0, due: 0, margin: -120, free: 0 },
+      { day: "d2", cases: ["B"], available: 0, workdays: 0, due: 0, margin: -60, free: 0 },
+      { day: "d3", cases: ["C"], available: 0, workdays: 0, due: 0, margin: -180, free: 0 },
     ];
     const work = [{ id: "A", due: "d1", remaining: 500 }, { id: "B", due: "d2", remaining: 500 }, { id: "C", due: "d3", remaining: 500 }];
     expect([...missingByCase(margins, work)]).toEqual([["A", 120], ["C", 60]]);

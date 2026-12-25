@@ -105,6 +105,7 @@ export const en: Messages = {
     availableToDay: "Available",
     dueToDay: "Left in cases",
     margin: "Margin",
+    workdaysLeft: "Workdays left",
     spareUntil: "{{hours}} h to spare until {{date}}",
     caseSpare: "{{hours}} h to spare until the deadline",
     caseShort: "{{hours}} h short by the deadline",

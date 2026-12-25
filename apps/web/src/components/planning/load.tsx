@@ -84,6 +84,7 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
                     <thead>
                       <tr className="text-xs text-zinc-500">
                         <th className="py-1 pr-6 text-left font-normal">{t("planning.deadline")}</th>
+                        <th className="py-1 pr-6 text-right font-normal">{t("planning.workdaysLeft")}</th>
                         <th className="py-1 text-right font-normal">{t("planning.margin")}</th>
                       </tr>
                     </thead>
@@ -91,6 +92,7 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
                       {plan.margins.slice(0, MAX_ROWS).map((r) => (
                         <tr key={r.day}>
                           <td className="whitespace-nowrap py-1 pr-6 tabular-nums">{format.weekday(r.day)} {format.date(r.day)}</td>
+                          <td className="py-1 pr-6 text-right tabular-nums text-zinc-600">{r.workdays}</td>
                           <td className={`py-1 text-right font-medium tabular-nums ${r.margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
                             {r.margin < 0 ? `−${format.hoursUp(-r.margin)}` : `+${format.hoursDown(r.margin)}`} h
                           </td>
