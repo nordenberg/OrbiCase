@@ -37,6 +37,7 @@ export function Summary({ plans, today, showFree = true }: { plans: PoolPlan[]; 
         : low.margin < 0
           ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hoursUp(-low.margin), date: format.date(low.day) })}</span>
           : <span className="font-medium text-emerald-700">{t("planning.spareUntil", { hours: format.hoursDown(low.margin), date: format.date(low.day) })}</span>}
+      {low && <span className="ml-1 text-zinc-600">({t("planning.workdaysCount", { count: low.workdays })})</span>}
       {showFree && <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hoursDown(free) })}</span>}
     </span>
   );

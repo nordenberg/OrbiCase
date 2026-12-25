@@ -105,6 +105,8 @@ export const sv = {
     dueToDay: "Kvar i ärenden",
     margin: "Marginal",
     workdaysLeft: "Arbetsdagar kvar",
+    workdaysCount_one: "{{count}} arbetsdag",
+    workdaysCount_other: "{{count}} arbetsdagar",
     spareUntil: "{{hours}} h till godo fram till {{date}}",
     caseSpare: "{{hours}} h till godo till deadline",
     caseShort: "Fattas {{hours}} h till deadline",
