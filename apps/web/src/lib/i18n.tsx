@@ -81,6 +81,9 @@ export function useFormat() {
     decimal: ((1.5).toLocaleString(tag).includes(",") ? "," : ".") as "," | ".",
     /** Minutes as hours in the user's number format (1,5 / 1.5). */
     hours: (minutes: number) => (minutes / 60).toLocaleString(tag, { maximumFractionDigits: 1 }),
+    /** Whole hours for planning margins: what is short rounds up, what is to spare rounds down – never promise time that is not there. */
+    hoursUp: (minutes: number) => Math.ceil(minutes / 60 - 1e-9).toLocaleString(tag),
+    hoursDown: (minutes: number) => Math.floor(minutes / 60 + 1e-9).toLocaleString(tag),
     dateTime: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" }),
     dateTimeLong: (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "medium", timeStyle: "short" }),
     relative: (iso: string) => {

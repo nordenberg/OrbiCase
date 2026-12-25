@@ -35,16 +35,16 @@ export function Summary({ plans, today, showFree = true }: { plans: PoolPlan[]; 
       {!low
         ? <span className="text-zinc-600">{t("planning.nothingPlanned")}</span>
         : low.margin < 0
-          ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hours(-low.margin), date: format.date(low.day) })}</span>
-          : <span className="font-medium text-emerald-700">{t("planning.spareUntil", { hours: format.hours(low.margin), date: format.date(low.day) })}</span>}
-      {showFree && <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hours(free) })}</span>}
+          ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hoursUp(-low.margin), date: format.date(low.day) })}</span>
+          : <span className="font-medium text-emerald-700">{t("planning.spareUntil", { hours: format.hoursDown(low.margin), date: format.date(low.day) })}</span>}
+      {showFree && <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hoursDown(free) })}</span>}
     </span>
   );
 }
 
 /**
- * The load card: for every deadline, the time from today up to it minus the remaining time in
- * everything due by then, per pool. With org: a customer's view of its engagement.
+ * The load card: for every deadline, the margin – the time from today up to it minus the remaining
+ * time in everything due by then – per pool. With org: a customer's view of its engagement.
  */
 export function LoadCard({ user, org = null, poolName }: { user: string; org?: string | null; poolName: (pool: string) => string }) {
   const { t } = useTranslation();
@@ -75,41 +75,24 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
                 {pools.length > 1 && <span className="font-normal normal-case tracking-normal"><Summary plans={[plan]} today={today} /></span>}
               </h3>
             )}
-            {short > 0 && <p className="mt-1 text-xs text-amber-900">{t("planning.short", { pool: poolName(pool), hours: format.hours(short) })}</p>}
+            {short > 0 && <p className="mt-1 text-xs text-amber-900">{t("planning.short", { pool: poolName(pool), hours: format.hoursUp(short) })}</p>}
             {plan.margins.length === 0
               ? <p className="mt-1 text-sm text-zinc-500">{t("planning.nothingPlanned")}</p>
               : (
-                <div className="mt-1 overflow-x-auto">
-                  <table className="w-full text-sm">
+                <div className="mt-1">
+                  <table className="text-sm">
                     <thead>
                       <tr className="text-xs text-zinc-500">
-                        <th className="py-1 pr-3 text-left font-normal">{t("planning.deadline")}</th>
-                        <th className="py-1 pr-3 text-left font-normal">{t("planning.cases")}</th>
-                        <th className="py-1 pl-3 text-right font-normal">{t("planning.availableToDay")}</th>
-                        <th className="py-1 pl-3 text-right font-normal">{t("planning.dueToDay")}</th>
-                        <th className="py-1 pl-3 text-right font-normal">{t("planning.margin")}</th>
+                        <th className="py-1 pr-6 text-left font-normal">{t("planning.deadline")}</th>
+                        <th className="py-1 text-right font-normal">{t("planning.margin")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
                       {plan.margins.slice(0, MAX_ROWS).map((r) => (
-                        <tr key={r.day} className="align-top">
-                          <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">{format.weekday(r.day)} {format.date(r.day)}</td>
-                          <td className="py-1.5 pr-3">
-                            {r.cases.map((id) => {
-                              const c = byId.get(id);
-                              return (
-                                <div key={id} className="flex justify-between gap-2">
-                                  {c?.title ? <Link href={`/cases/${id}`} className="hover:underline">{c.title}</Link>
-                                    : <span className="text-zinc-500">{t("planning.hiddenCase")}</span>}
-                                  <RemainingHours minutes={c?.remaining_minutes ?? 0} missing={plan.missing.get(id) ?? 0} />
-                                </div>
-                              );
-                            })}
-                          </td>
-                          <td className="py-1.5 pl-3 text-right tabular-nums text-zinc-600">{format.hours(r.available)} h</td>
-                          <td className="py-1.5 pl-3 text-right tabular-nums text-zinc-600">{format.hours(r.due)} h</td>
-                          <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${r.margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                            {r.margin < 0 ? "−" : "+"}{format.hours(Math.abs(r.margin))} h
+                        <tr key={r.day}>
+                          <td className="whitespace-nowrap py-1 pr-6 tabular-nums">{format.weekday(r.day)} {format.date(r.day)}</td>
+                          <td className={`py-1 text-right font-medium tabular-nums ${r.margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                            {r.margin < 0 ? `−${format.hoursUp(-r.margin)}` : `+${format.hoursDown(r.margin)}`} h
                           </td>
                         </tr>
                       ))}
@@ -203,9 +186,9 @@ export function RemainingHours({ minutes, missing }: { minutes: number; missing:
   const format = useFormat();
   if (!missing) return <span className="shrink-0 text-xs tabular-nums text-zinc-600">{t("case.hoursValue", { hours: format.hours(minutes) })}</span>;
   return (
-    <span title={t("planning.missingHint", { hours: format.hours(missing) })}
+    <span title={t("planning.missingHint", { hours: format.hoursUp(missing) })}
       className="shrink-0 rounded bg-red-100 px-1 text-xs font-medium tabular-nums text-red-800">
-      {t("case.hoursValue", { hours: format.hours(minutes) })} (−{format.hours(missing)})
+      {t("case.hoursValue", { hours: format.hours(minutes) })} (−{format.hoursUp(missing)})
     </span>
   );
 }

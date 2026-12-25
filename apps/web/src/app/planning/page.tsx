@@ -416,7 +416,7 @@ function WeeksAhead({ user }: { user: string }) {
           return (
             <li key={days[0]!.day} className="px-4 py-2.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="font-medium">{t("planning.weekHeading", { week: isoWeek(days[0]!.day) })}</span>
+                <span className="font-medium">{t("planning.weekRange", { week: isoWeek(days[0]!.day), from: format.date(days[0]!.day), to: format.date(days[days.length - 1]!.day) })}</span>
                 <span className="tabular-nums text-zinc-600">
                   {t("planning.available")} {format.hours(available)} h · <span className="font-medium text-zinc-900">{t("planning.effective")} {format.hours(effective)} h</span>
                 </span>
@@ -428,7 +428,7 @@ function WeeksAhead({ user }: { user: string }) {
                     title={dayReason(t, d)}
                     className={`rounded px-0.5 py-1 ${d.reason ? "bg-amber-50 text-amber-900" : d.minutes === 0 ? "text-zinc-400" : "bg-zinc-50"}`}
                   >
-                    <div>{format.weekday(d.day)}</div>
+                    <div>{format.weekday(d.day)} {Number(d.day.slice(8))}</div>
                     <div className="tabular-nums">{d.minutes ? format.hours(d.minutes) : "–"}</div>
                   </div>
                 ))}

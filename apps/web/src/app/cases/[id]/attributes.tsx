@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, type CaseStatus } from "@orbicase/shared";
-import { useErrorText } from "@/lib/i18n";
-import { useCase, useMe, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useErrorText, useFormat } from "@/lib/i18n";
+import { usePlan } from "@/lib/planning";
+import { useCase, useMe, useMyPlanningOrgs, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -61,6 +62,7 @@ export function Attributes({ c }: { c: CaseRow }) {
           className={INPUT}
         />
       </Field>
+      {me && c.assignee_id === me && <DeadlineMargin caseId={c.id} me={me} />}
 
       {!isProject && (
         <Field label={t("case.remainingHours")}>
@@ -132,5 +134,26 @@ function HoursInput({ minutes, onSave }: { minutes: number | null; onSave: (m: n
       aria-invalid={parsed === undefined}
       className={`${INPUT} ${parsed === undefined ? "border-red-400" : ""}`}
     />
+  );
+}
+
+/**
+ * Under the deadline, for my own case: the margin up to its deadline – the time from today up to
+ * it minus everything due by then (3.H.3). Green with time to spare, red when it does not fit.
+ * Only with planning in my own organization; nothing for cases without deadline or time left.
+ */
+function DeadlineMargin({ caseId, me }: { caseId: string; me: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const orgs = useMyPlanningOrgs(me);
+  const { plans } = usePlan(me, null, Boolean(orgs.data?.find((o) => o.is_home)?.has_planning));
+  const row = [...(plans?.values() ?? [])].flatMap((p) => p.margins).find((r) => r.cases.includes(caseId));
+  if (!row) return null;
+  return (
+    <p className={`-mt-2 pl-[7rem] text-xs ${row.margin < 0 ? "text-red-700" : "text-emerald-700"}`} title={t("planning.loadHelp")}>
+      {row.margin < 0
+        ? t("planning.caseShort", { hours: format.hoursUp(-row.margin) })
+        : t("planning.caseSpare", { hours: format.hoursDown(row.margin) })}
+    </p>
   );
 }
