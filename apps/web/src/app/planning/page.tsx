@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  addDays, DEFAULT_DAY_MINUTES, FREE_POOL, groupRanges, isoWeek, mondayOf, OFF_KINDS, parseHours, todayIso, type OffKind,
+  addDays, DEFAULT_DAY_MINUTES, FREE_POOL, groupRanges, hoursField, isoWeek, mondayOf, OFF_KINDS, parseHours, todayIso, type OffKind,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
 import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "@/components/planning/cycle-grid";
@@ -405,6 +405,7 @@ function WeeksAhead({ user }: { user: string }) {
   }, [q.data, start]);
   const sample = q.data?.find((d) => d.minutes > 0);
   const factor = sample ? Math.round((sample.effective / sample.minutes) * 100) : 70;
+  const [open, setOpen] = useState<string | null>(null);
 
   return (
     <Card title={t("planning.weeksAhead")} padding="none">
@@ -423,16 +424,23 @@ function WeeksAhead({ user }: { user: string }) {
               </div>
               <div className="mt-1.5 grid grid-cols-7 gap-1 text-center text-xs">
                 {days.map((d) => (
-                  <div
+                  <button
                     key={d.day}
-                    title={dayReason(t, d)}
-                    className={`rounded px-0.5 py-1 ${d.reason ? "bg-amber-50 text-amber-900" : d.minutes === 0 ? "text-zinc-400" : "bg-zinc-50"}`}
+                    type="button"
+                    title={dayReason(t, d) || t("planning.adjustHint")}
+                    onClick={() => setOpen(open === d.day ? null : d.day)}
+                    className={`rounded px-0.5 py-1 hover:ring-1 hover:ring-zinc-400 ${open === d.day ? "ring-2 ring-zinc-900" : ""} ${
+                      d.reason === "adjusted" ? "bg-sky-100 font-medium text-sky-900"
+                        : d.reason ? "bg-amber-50 text-amber-900" : d.minutes === 0 ? "text-zinc-400" : "bg-zinc-50"}`}
                   >
                     <div>{format.weekday(d.day)} {Number(d.day.slice(8))}</div>
                     <div className="tabular-nums">{d.minutes ? format.hours(d.minutes) : "–"}</div>
-                  </div>
+                  </button>
                 ))}
               </div>
+              {open && days.some((d) => d.day === open) && (
+                <AdjustDay key={open} user={user} day={days.find((d) => d.day === open)!} onDone={() => setOpen(null)} />
+              )}
               {days.some((d) => d.reason) && (
                 <p className="mt-1 text-xs text-zinc-500">
                   {days.filter((d) => d.reason).map((d) => `${format.weekday(d.day)} ${dayReason(t, d)}`).join(" · ")}
@@ -447,7 +455,43 @@ function WeeksAhead({ user }: { user: string }) {
   );
 }
 
+/** Set one day's hours exactly – working late or leaving early; wins over schedule, holidays and days off. */
+function AdjustDay({ user, day, onDone }: { user: string; day: AvailabilityDay; onDone: () => void }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
+  const change = usePlanningChange();
+  const [value, setValue] = useState(hoursField(day.minutes, format.decimal));
+  const minutes = parseHours(value);
+  const adjusted = day.reason === "adjusted";
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (minutes === null) return;
+    change.mutate({ op: "adjustDay", user, day: day.day, minutes }, { onSuccess: onDone });
+  }
+
+  return (
+    <form onSubmit={save} className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-sm">
+      <span className="font-medium">{format.weekday(day.day)} {format.date(day.day)}</span>
+      <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" autoFocus aria-label={t("planning.adjustHours")}
+        className={`w-16 text-right ${INPUT} ${minutes === null ? "border-red-400 bg-red-50" : ""}`} />
+      <span className="text-xs text-zinc-500">h</span>
+      <BarButton type="submit" disabled={minutes === null || change.isPending}>{t("planning.adjustSave")}</BarButton>
+      {adjusted && (
+        <BarButton disabled={change.isPending} onClick={() => change.mutate({ op: "removeAdjustment", user, day: day.day }, { onSuccess: onDone })}>
+          {t("planning.adjustRemove", { hours: format.hours(day.scheduled) })}
+        </BarButton>
+      )}
+      <button type="button" onClick={onDone} className="text-xs text-zinc-500 hover:text-zinc-900">{t("planning.cancel")}</button>
+      <span className="w-full text-xs text-zinc-500">{t("planning.adjustHelp")}</span>
+      {change.isError && <span className="text-xs text-red-600">{errorText(change.error)}</span>}
+    </form>
+  );
+}
+
 function dayReason(t: ReturnType<typeof useTranslation>["t"], d: AvailabilityDay): string {
+  if (d.reason === "adjusted") return t("planning.adjusted");
   if (d.reason === "holiday" && d.holiday_code) return String(t(`holidays.${d.holiday_code}` as "holidays.christmas"));
   if (d.reason === "org") return d.org_label ?? t("planning.orgClosed");
   if (d.reason === "off") return [t(`offKinds.${(d.off_kind ?? "other") as OffKind}`), d.off_note].filter(Boolean).join(", ");

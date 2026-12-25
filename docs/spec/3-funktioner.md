@@ -213,7 +213,8 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 - **Helgdagar:** `holidays (calendar_code, day, code)` + `organizations.holiday_calendar` (standard `SE`), beräknade 2020–2050. Julafton, midsommarafton och nyårsafton räknas som lediga. Namnen översätts i appen. Även standarddeadlines (idag + 2 arbetsdagar) hoppar nu över helgdagar.
 - **Organisationens dagar** (`org_days_off`, admin): stängt, kortare dag, eller öppet som vanligt på en helgdag.
 - **Personens dagar** (`user_days_off`): semester, sjuk, föräldraledig, tjänstledig, annat – hela dagen eller timmar kvar, med anteckning. Senare hämtas frånvaro från Outlook via Microsoft Graph (avsnitt 8).
-- **En dag** = cykelns timmar → 0 på helgdag om inte organisationen säger annat → högst organisationens dag → högst personens dag. `availability(person, från, till)` ger det dag för dag med orsak.
+- **Justera en dag** (beslut 2026-12-26, `0032`): klicka på en dag i Kommande veckor och skriv dagens timmar, uppåt (jobba över, 12 h) eller nedåt. Justeringen gäller exakt den dagen, går före schema, helgdag, organisationens dagar och ledighet, ligger kvar när schemat görs om och kan tas bort. Visas blå ("Justerad"). Samma behörighet som lediga dagar.
+- **En dag** = cykelns timmar → 0 på helgdag om inte organisationen säger annat → högst organisationens dag → högst personens dag; en justering ersätter allt. `availability(person, från, till)` ger det dag för dag med orsak.
 
 **2. Effektivitetsfaktor**
 - `user_preferences.focus_factor`, standard 0,70 (Scrum focus factor).

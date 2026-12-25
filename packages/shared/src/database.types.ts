@@ -473,6 +473,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"user_day_adjustments": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"day": string,"minutes": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"day": string,"minutes": number,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"day"?: string,"minutes"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_days_off": {
                   Row: {
                     "created_at": string,"created_by": string | null,"day": string,"kind": string,"minutes": number,"note": string | null,"user_id": string
@@ -813,6 +827,9 @@ isOneToOne: false
 "remove_attachment":
 { Args: { "p_case": string,"p_file": string }; Returns: undefined
                            },
+"remove_day_adjustment":
+{ Args: { "p_day": string,"p_user": string }; Returns: undefined
+                           },
 "remove_days_off":
 { Args: { "p_from": string,"p_to": string,"p_user": string }; Returns: undefined
                            },
@@ -851,6 +868,9 @@ isOneToOne: false
                            },
 "search_query":
 { Args: { "p_q": string }; Returns: unknown
+                           },
+"set_day_adjustment":
+{ Args: { "p_day": string,"p_minutes": number,"p_user": string }; Returns: undefined
                            },
 "set_days_off":
 { Args: { "p_from": string,"p_kind": string,"p_minutes": number,"p_note": string,"p_to": string,"p_user": string }; Returns: undefined

@@ -901,6 +901,8 @@ type PlanningChange =
   | { op: "saveEngagement"; id: string | null; user: string | null; org: string | null; starts: string; ends: string | null;
       weeks: number; week1Start: string; minutes: number[] }
   | { op: "acceptEngagement"; id: string }
+  | { op: "adjustDay"; user: string; day: string; minutes: number }
+  | { op: "removeAdjustment"; user: string; day: string }
   | { op: "removeEngagement"; id: string };
 
 export function usePlanningChange() {
@@ -920,6 +922,8 @@ export function usePlanningChange() {
             p_id: c.id as string, p_user: c.user as string, p_org: c.org as string, p_starts: c.starts,
             p_ends: c.ends as string, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "acceptEngagement" ? await s.rpc("accept_engagement", { p_id: c.id })
+        : c.op === "adjustDay" ? await s.rpc("set_day_adjustment", { p_user: c.user, p_day: c.day, p_minutes: c.minutes })
+        : c.op === "removeAdjustment" ? await s.rpc("remove_day_adjustment", { p_user: c.user, p_day: c.day })
         : await s.rpc("remove_engagement", { p_id: c.id });
       if (error) throw error;
     },
