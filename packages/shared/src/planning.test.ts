@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange, deadlineMargins } from "./planning";
+import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange, deadlineMargins, missingByCase, lowestMargin } from "./planning";
 
 describe("dates", () => {
   it("adds days across months and years", () => {
@@ -169,5 +169,34 @@ describe("deadlineMargins", () => {
     const r = deadlineMargins(days, [{ id: "X", due: "2026-03-20", remaining: 60 }],
       scheduleAsLateAsPossible(days, [{ id: "X", due: "2026-03-20", remaining: 60 }], "2026-03-30"), "2026-03-30");
     expect(r).toEqual([{ day: "2026-03-30", cases: ["X"], available: 360, due: 60, margin: 300, free: 360 }]);
+  });
+});
+
+describe("missingByCase and lowestMargin", () => {
+  const days = ["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03"].map((day) => ({ day, minutes: 360 }));
+
+  it("gives what a deadline lacks to the cases due then, least important first", () => {
+    const work = [
+      { id: "A", due: "2026-04-01", remaining: 600 },
+      { id: "B", due: "2026-04-03", remaining: 1200, priority: 1 },
+      { id: "C", due: "2026-04-03", remaining: 300, priority: 3 },
+    ];
+    const plan = planByPool(days.map((d) => ({ day: d.day, org_id: null, minutes: d.minutes, effective: d.minutes, wanted: null })),
+      work.map((w) => ({ case_id: w.id, pool_org: null, due_date: w.due, start_date: null, remaining_minutes: w.remaining, priority: w.priority ?? null })),
+      "2026-03-30").get(FREE_POOL)!;
+    // Friday: 30 h available, 35 h due → 5 h short: C (prio 3) first, then B
+    expect([...plan.missing]).toEqual([["C", 300]]);
+    expect(lowestMargin(plan)).toMatchObject({ day: "2026-04-03", margin: -300 });
+  });
+
+  it("does not blame later cases for what an earlier deadline already lacks", () => {
+    const margins = [
+      { day: "d1", cases: ["A"], available: 0, due: 0, margin: -120, free: 0 },
+      { day: "d2", cases: ["B"], available: 0, due: 0, margin: -60, free: 0 },
+      { day: "d3", cases: ["C"], available: 0, due: 0, margin: -180, free: 0 },
+    ];
+    const work = [{ id: "A", due: "d1", remaining: 500 }, { id: "B", due: "d2", remaining: 500 }, { id: "C", due: "d3", remaining: 500 }];
+    expect([...missingByCase(margins, work)]).toEqual([["A", 120], ["C", 60]]);
+    expect(lowestMargin({ margins })?.day).toBe("d3");
   });
 });

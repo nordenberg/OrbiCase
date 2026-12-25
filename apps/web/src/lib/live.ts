@@ -98,6 +98,9 @@ export function useLiveCase(caseId: string, onThread?: () => void) {
 export function useLiveInbox(userId: string | null | undefined) {
   const qc = useQueryClient();
   useLiveChannel(userId ? userChannel(userId) : null, (parts) => {
-    if (parts.has("inbox")) void qc.invalidateQueries({ queryKey: ["inbox"] });
+    if (parts.has("inbox")) {
+      void qc.invalidateQueries({ queryKey: ["inbox"] });
+      void qc.invalidateQueries({ queryKey: ["planningLoad"] }); // deadlines and time left may have changed
+    }
   });
 }

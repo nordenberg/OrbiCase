@@ -144,6 +144,8 @@ export type PoolPlan = Schedule & {
   undated: string[];
   /** One row per deadline: is there time for everything due by then? */
   margins: MarginRow[];
+  /** Minutes per case that do not fit before its deadline. */
+  missing: Map<string, number>;
 };
 
 /** Plans each pool on its own: its cases, as late as possible, in its effective time. */
@@ -173,7 +175,9 @@ export function planByPool(time: readonly PoolDay[], work: readonly PoolWork[], 
       short: p.short,
       undated: p.undated,
       margins: deadlineMargins(p.days, p.work, schedule, today),
+      missing: new Map(),
     });
+    out.get(key)!.missing = missingByCase(out.get(key)!.margins, p.work);
   }
   return out;
 }
@@ -246,4 +250,38 @@ export function freeBy(plan: Schedule, day: string): number {
   let sum = 0;
   for (const [d, m] of plan.free) if (d <= day) sum += m;
   return sum;
+}
+
+/**
+ * Which cases do not make it, and by how much: walking the deadlines in order, what a deadline
+ * lacks beyond what earlier deadlines already lack belongs to the cases due that day – the least
+ * important first (the most important is done first), then the largest. Adds up to the worst
+ * margin, so "10 h (−2)" in the list matches the planning.
+ */
+export function missingByCase(margins: readonly MarginRow[], work: readonly PlannedWork[]): Map<string, number> {
+  const byId = new Map(work.map((w) => [w.id, w]));
+  const rank = (p: number | null | undefined) => p ?? 4;
+  const out = new Map<string, number>();
+  let missing = 0;
+  for (const r of margins) {
+    let lack = -r.margin - missing;
+    if (lack <= 0) continue;
+    missing += lack;
+    const cases = r.cases.map((id) => byId.get(id)!).filter(Boolean)
+      .sort((a, b) => rank(b.priority) - rank(a.priority) || b.remaining - a.remaining || (a.id < b.id ? -1 : 1));
+    for (const c of cases) {
+      if (lack <= 0) break;
+      const take = Math.min(lack, c.remaining);
+      out.set(c.id, take);
+      lack -= take;
+    }
+  }
+  return out;
+}
+
+/** The lowest margin of a plan and the day it falls on (the last such day): the room until then. */
+export function lowestMargin(plan: { margins: readonly MarginRow[] }): MarginRow | null {
+  let low: MarginRow | null = null;
+  for (const r of plan.margins) if (!low || r.margin <= low.margin) low = r;
+  return low;
 }

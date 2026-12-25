@@ -229,6 +229,7 @@ export function useUpdateCase(id: string) {
       qc.invalidateQueries({ queryKey: ["subcases"] });
       qc.invalidateQueries({ queryKey: ["inbox"] });
       qc.invalidateQueries({ queryKey: ["people", id] });
+      qc.invalidateQueries({ queryKey: ["planningLoad"] });
     },
   });
 }

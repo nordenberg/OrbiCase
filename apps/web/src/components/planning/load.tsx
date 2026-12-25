@@ -3,50 +3,41 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  addDays, FREE_POOL, freeBy, mondayOf, planByPool, planningRange, todayIso, type PoolPlan,
-} from "@orbicase/shared";
+import { addDays, FREE_POOL, freeBy, lowestMargin, mondayOf, type MarginRow, type PoolPlan } from "@orbicase/shared";
 import { BarButton, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import {
-  useEngagements, usePlanningLoad, usePlanningPeople, usePlanningTime, type PlanningOrg,
-} from "@/lib/queries";
+import { usePlan, WEEKS_AHEAD } from "@/lib/planning";
+import { useEngagements, usePlanningPeople, type PlanningOrg } from "@/lib/queries";
 import { EngagementForm, EngagementStatus } from "./engagements";
 
-export const WEEKS_AHEAD = 6;
+export { WEEKS_AHEAD } from "@/lib/planning";
 const FREE_DAYS = 14; // "free the coming two weeks"
 const MAX_ROWS = 25;
 
-/** A person's plan per pool (free time, engagements): margins per deadline and free time. */
-function usePlan(user: string, org: string | null) {
-  const today = todayIso();
-  const load = usePlanningLoad(user, org);
-  const range = planningRange(today, load.data ?? [], WEEKS_AHEAD);
-  const time = usePlanningTime(user, range.from, range.to, org, load.isSuccess);
-  const plans = useMemo(
-    () => (time.data && load.data ? planByPool(time.data, load.data, today) : null),
-    [time.data, load.data, today],
-  );
-  return { plans, load: load.data ?? [], error: load.error ?? time.error, today };
-}
-
-/** The first deadline that does not hold (over the given pools) and the free time the coming two weeks. */
+/** The lowest margin over the given pools (the day it falls on) and the free time the coming two weeks. */
 function summary(plans: PoolPlan[], today: string) {
-  const short = plans.flatMap((p) => p.margins.filter((r) => r.margin < 0)).sort((x, y) => (x.day < y.day ? -1 : 1))[0] ?? null;
+  let low: MarginRow | null = null;
+  for (const p of plans) {
+    const r = lowestMargin(p);
+    if (r && (!low || r.margin < low.margin)) low = r;
+  }
   const free = plans.reduce((sum, p) => sum + freeBy(p, addDays(today, FREE_DAYS - 1)), 0);
-  return { short, free };
+  return { low, free };
 }
 
-function Summary({ plans, today }: { plans: PoolPlan[]; today: string }) {
+/** "2,8 h to spare until 31 Dec" (green) or "5 h short by 15 Jan" (red); optionally the free time ahead. */
+export function Summary({ plans, today, showFree = true }: { plans: PoolPlan[]; today: string; showFree?: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const { short, free } = summary(plans, today);
+  const { low, free } = summary(plans, today);
   return (
     <span className="text-sm">
-      {short
-        ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hours(-short.margin), date: format.date(short.day) })}</span>
-        : <span className="font-medium text-emerald-700">{t("planning.allFits")}</span>}
-      <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hours(free) })}</span>
+      {!low
+        ? <span className="text-zinc-600">{t("planning.nothingPlanned")}</span>
+        : low.margin < 0
+          ? <span className="font-medium text-red-700">{t("planning.shortBy", { hours: format.hours(-low.margin), date: format.date(low.day) })}</span>
+          : <span className="font-medium text-emerald-700">{t("planning.spareUntil", { hours: format.hours(low.margin), date: format.date(low.day) })}</span>}
+      {showFree && <span className="ml-2 text-zinc-600">· {t("planning.freeNext", { hours: format.hours(free) })}</span>}
     </span>
   );
 }
@@ -110,7 +101,7 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
                                 <div key={id} className="flex justify-between gap-2">
                                   {c?.title ? <Link href={`/cases/${id}`} className="hover:underline">{c.title}</Link>
                                     : <span className="text-zinc-500">{t("planning.hiddenCase")}</span>}
-                                  <span className="shrink-0 text-xs tabular-nums text-zinc-500">{format.hours(c?.remaining_minutes ?? 0)} h</span>
+                                  <RemainingHours minutes={c?.remaining_minutes ?? 0} missing={plan.missing.get(id) ?? 0} />
                                 </div>
                               );
                             })}
@@ -204,4 +195,17 @@ function TeamRow({ user, org }: { user: string; org: string | null }) {
   const { plans, error, today } = usePlan(user, org);
   if (error) return <td className="py-1.5 text-xs text-red-600">{errorText(error)}</td>;
   return <td className="py-1.5">{plans && <Summary plans={[...plans.values()]} today={today} />}</td>;
+}
+
+/** Time left in a case, "10 h (−2)" on red when that much does not fit before its deadline. */
+export function RemainingHours({ minutes, missing }: { minutes: number; missing: number }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  if (!missing) return <span className="shrink-0 text-xs tabular-nums text-zinc-600">{t("case.hoursValue", { hours: format.hours(minutes) })}</span>;
+  return (
+    <span title={t("planning.missingHint", { hours: format.hours(missing) })}
+      className="shrink-0 rounded bg-red-100 px-1 text-xs font-medium tabular-nums text-red-800">
+      {t("case.hoursValue", { hours: format.hours(minutes) })} (−{format.hours(missing)})
+    </span>
+  );
 }

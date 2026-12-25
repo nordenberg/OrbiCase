@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -9,9 +9,13 @@ import {
   type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import { RemainingHours, Summary } from "@/components/planning/load";
 import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { useCreateCase, useInbox, useMe, useUpdateInboxItem, type InboxScope, type InboxTab } from "@/lib/queries";
+import { missingOf, usePlan } from "@/lib/planning";
+import {
+  useCreateCase, useInbox, useMe, useMyPlanningOrgs, useUpdateInboxItem, type InboxScope, type InboxTab,
+} from "@/lib/queries";
 
 const UNDO_MS = 6000;
 
@@ -45,6 +49,11 @@ export default function InboxPage() {
   const scope = scopeChoice.use();
   const me = useMe().data;
   const inbox = useInbox(tab, sort, scope, me);
+  // With planning: what does not fit before its deadline, and the lowest margin (3.H.3).
+  const planningOrgs = useMyPlanningOrgs(me);
+  const hasPlanning = Boolean(planningOrgs.data?.find((o) => o.is_home)?.has_planning);
+  const plan = usePlan(me, null, hasPlanning);
+  const missing = useMemo(() => missingOf(plan.plans), [plan.plans]);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
@@ -138,6 +147,7 @@ export default function InboxPage() {
     selected: row.case_id === selectedId,
     onSelect: () => select(row),
     onToggleDone: () => toggleDone(row),
+    missing: missing.get(row.case_id) ?? 0,
   });
 
   return (
@@ -161,6 +171,13 @@ export default function InboxPage() {
           </div>
         </div>
 
+        {tab === "inbox" && plan.plans && (
+          <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-600" title={t("planning.spareHelp")}>
+            <span>{t("inbox.myTime")}</span>
+            <Summary plans={[...plan.plans.values()]} today={plan.today} showFree={false} />
+            <Link href="/planning" className="text-xs text-zinc-500 hover:text-zinc-900 hover:underline">{t("inbox.toPlanning")}</Link>
+          </p>
+        )}
         {tab === "inbox" && (
           <form onSubmit={onCreate} className="mb-4">
             <input
@@ -232,7 +249,7 @@ export default function InboxPage() {
   );
 }
 
-type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void };
+type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void; missing: number };
 
 function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; rowProps: (r: InboxItem) => RowProps }) {
   const { t } = useTranslation();
@@ -261,7 +278,7 @@ function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; r
 const HEADING_ROW = "bg-zinc-100 font-semibold";
 const SELECTED_ROW = "bg-blue-50 shadow-[inset_3px_0_0_var(--color-blue-500)]";
 
-function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeading = false }: RowProps & { label: string; level: number; isHeading?: boolean }) {
+function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level, isHeading = false }: RowProps & { label: string; level: number; isHeading?: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const isDone = row.inbox_state === "done";
@@ -282,8 +299,10 @@ function InboxRow({ row, selected, onSelect, onToggleDone, label, level, isHeadi
         </span>
         <StatusBadge status={row.case_status} kind={row.case_kind} />
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
-        <span className="w-14 shrink-0 text-right text-xs text-zinc-600">
-          {row.assignee_id === row.user_id && row.my_remaining_minutes > 0 ? t("case.hoursValue", { hours: format.hours(row.my_remaining_minutes) }) : ""}
+        <span className="w-20 shrink-0 text-right">
+          {row.assignee_id === row.user_id && row.my_remaining_minutes > 0
+            ? <RemainingHours minutes={row.my_remaining_minutes} missing={missing} />
+            : ""}
         </span>
         <span className="w-16 shrink-0 text-right text-xs text-zinc-400">{format.relative(row.last_activity_at)}</span>
       </Link>
@@ -336,7 +355,7 @@ function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort)
     <li className="flex items-center bg-zinc-50 py-1.5 text-xs font-medium text-zinc-500">
       <span className="flex flex-1 items-center justify-end gap-3 pr-4">
         {head("due", t("inbox.deadline"), "w-20")}
-        <span className="w-14 shrink-0 text-right">{t("case.remainingShort")}</span>
+        <span className="w-20 shrink-0 text-right">{t("case.remainingShort")}</span>
         {head("activity", t("inbox.lastActivity"), "w-16")}
       </span>
       <span className="mr-3 w-20 shrink-0" />
