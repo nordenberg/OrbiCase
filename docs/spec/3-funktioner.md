@@ -170,7 +170,7 @@ Radering av en person (GDPR) kräver ingen läsning: personen anonymiseras, inne
 
 **Veckokapacitet**
 - Mätaren överst i inkorgen visar per ISO-vecka (Europe/Stockholm) min belastning mot min **effektiva kapacitet** enligt resursplaneringen (3.H). Röd vid överbokning; klick filtrerar inkorgen till veckan.
-- Belastning = öppna ärenden (alla nivåer, inklusive tidpooler – de är ärenden) där jag är ansvarig och som har `due_date`. Kvarvarande tid sprids mellan start och deadline (3.H) – inte allt i deadlineveckan.
+- Belastning = öppna ärenden (alla nivåer, inklusive tidpooler – de är ärenden) där jag är ansvarig och som har `due_date`. Kvarvarande tid läggs så sent som möjligt före deadline (3.H.3).
 - Läser `user_task_load` i hemregionen (matas från ärenden med ansvarig i stället för `case_tasks`).
 
 ### F. Filer & lagring
@@ -210,12 +210,13 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 - Alla uppskattningar (`remaining_minutes`, tidpooler) anges i **effektiva timmar**; faktorn används bara på kalendersidan.
 - Senare ev. faktor per organisation (konsult hos flera kunder).
 
-**3. Startdatum och utspridning** (gäller alla ärenden)
-- `cases.start_date` (frivilligt).
-- Kvarvarande tid sprids ut över personens effektiva kapacitet från `max(start_date, idag)` till `due_date`, proportionellt per dag. Lediga dagar får inget.
-- Att lägga tiden sent = sätta startdatum sent.
+**3. Så sent som möjligt** (beslut 2026-12-25, ersätter utspridning mellan start och deadline; gäller alla ärenden)
+- Ett ärendes kvarvarande tid läggs på **de sista dagarna och timmarna före deadline**: bakåt från `due_date` (deadlinedagen räknas med) i personens effektiva tid per dag. Lediga dagar får inget.
+- Flera ärenden delar på samma tid: ärendet med senast deadline får de sista timmarna, nästa fyller bakåt från sin deadline i det som är kvar. Samma deadline: högst prio får den tidigare tiden (görs först).
+- `cases.start_date` (frivilligt) är tidigaste dag: inget läggs före det.
+- Räcker inte tiden mellan idag (eller startdatum) och deadline blir resten **överbokning** – rött. Ärenden vars deadline passerat är överbokning med hela sin kvarvarande tid.
 - Ärenden utan deadline räknas inte in i kapaciteten (visas separat som "utan deadline").
-- Signal när någon ligger efter: samma kvarvarande tid trycks in på allt färre dagar → rött när det inte går ihop.
+- Uträkningen: `scheduleAsLateAsPossible` i `packages/shared/src/planning.ts`, samma i webb, app och worker.
 
 **4. Tidpooler** – reserverad tid per person i ett projekt
 > **Byggs efter första pilotfeedbacken**, när Excel-kunden använt tillgänglighet, faktor, utspridning och planeringsvy några veckor och vi vet att pooler behövs. Designen nedan står fast; kolumnen `is_time_pool`, indexet och deadlinetriggern läggs till då.
@@ -223,7 +224,7 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time_pool = true`. Det ger Anna ett eget arbetsutrymme för projektet: checklista över det hon ser är kvar, anteckningar, bilagor och tråd.
 - **Placering:** underärende direkt under projektet (`kind = 'project'`), med personen som ansvarig. En pool per (projekt, person) – unikt index på `(parent_case_id, assignee_id) WHERE is_time_pool`.
 - **Deadline låst till projektets:** trigger håller poolens `due_date` = projektets `due_date` och följer med när projektets deadline ändras. Kan inte ändras i poolen. Pool i delprojekt följer delprojektets deadline.
-- **Kapacitet:** räknas som vilket ärende som helst – `remaining_minutes` sprids mellan start och deadline.
+- **Kapacitet:** räknas som vilket ärende som helst – `remaining_minutes` läggs så sent som möjligt före deadline.
 - **Skapas i planeringen:** "Anna ska lägga 20 h i A" → poolens `remaining_minutes` förifylls med 20 − Annas befintliga uppskattningar i A (3) = 17 h, går att justera.
 - **Dra från poolen:** när ett ärende i projektets underträd skapas med Anna som ansvarig, eller dess `remaining_minutes` ökar, frågar UI: *"Ta 5 h från tidpoolen i A (17 h kvar)?"* (förvalt ja). Närmaste projekts pool föreslås först. Poolen går inte under 0; tar man mer än som finns läggs resten ovanpå och syns som extra belastning. Naturligt flöde: en punkt i poolens checklista som växer görs om till eget ärende → frågan kommer automatiskt.
 - **Minskning** av ett ärende ger ingen fråga (oftast utfört arbete). Att lägga tillbaka tid i poolen är ett eget val. Arbete utan eget ärende: Anna minskar poolen själv.

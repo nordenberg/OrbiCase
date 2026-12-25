@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours } from "./planning";
+import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible } from "./planning";
 
 describe("dates", () => {
   it("adds days across months and years", () => {
@@ -44,5 +44,66 @@ describe("groupRanges", () => {
     ];
     expect(groupRanges(rows, (a, b) => a.kind === b.kind).map((r) => `${r.from}..${r.to} ${r.first.kind}`))
       .toEqual(["2026-07-01..2026-07-03 vacation", "2026-07-04..2026-07-04 sick"]);
+  });
+});
+
+
+describe("scheduleAsLateAsPossible", () => {
+  // Mon 2026-03-30 … Fri 2026-04-03 with 6 h effective a day, weekend 0
+  const week = ["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05"]
+    .map((day, i) => ({ day, minutes: i < 5 ? 360 : 0 }));
+  const today = "2026-03-30";
+  const day = (s: ReturnType<typeof scheduleAsLateAsPossible>, d: string, id: string) => s.byDay.get(d)?.get(id) ?? 0;
+
+  it("puts the time on the last days before the deadline, the deadline day included", () => {
+    const s = scheduleAsLateAsPossible(week, [{ id: "a", due: "2026-04-03", remaining: 480 }], today);
+    expect(day(s, "2026-04-03", "a")).toBe(360);
+    expect(day(s, "2026-04-02", "a")).toBe(120);
+    expect(day(s, "2026-04-01", "a")).toBe(0);
+    expect(s.overbooked.size).toBe(0);
+  });
+
+  it("skips days without time (a weekend before a Monday deadline)", () => {
+    const s = scheduleAsLateAsPossible([...week, { day: "2026-04-06", minutes: 360 }],
+      [{ id: "a", due: "2026-04-06", remaining: 480 }], today);
+    expect(day(s, "2026-04-06", "a")).toBe(360);
+    expect(day(s, "2026-04-03", "a")).toBe(120);
+  });
+
+  it("the later deadline takes the later hours; the earlier one fills backwards in what is left", () => {
+    const s = scheduleAsLateAsPossible(week, [
+      { id: "early", due: "2026-04-02", remaining: 360 },
+      { id: "late", due: "2026-04-03", remaining: 600 },
+    ], today);
+    expect(day(s, "2026-04-03", "late")).toBe(360);
+    expect(day(s, "2026-04-02", "late")).toBe(240);
+    expect(day(s, "2026-04-02", "early")).toBe(120);
+    expect(day(s, "2026-04-01", "early")).toBe(240);
+  });
+
+  it("the same deadline: the most important gets the earlier time", () => {
+    const s = scheduleAsLateAsPossible(week, [
+      { id: "p1", due: "2026-04-03", remaining: 360, priority: 1 },
+      { id: "p3", due: "2026-04-03", remaining: 360, priority: 3 },
+    ], today);
+    expect(day(s, "2026-04-03", "p3")).toBe(360);
+    expect(day(s, "2026-04-02", "p1")).toBe(360);
+  });
+
+  it("what does not fit before today is overbooked, and so is a passed deadline", () => {
+    const s = scheduleAsLateAsPossible(week, [
+      { id: "big", due: "2026-03-31", remaining: 900 },
+      { id: "past", due: "2026-03-27", remaining: 60 },
+    ], today);
+    expect(day(s, "2026-03-31", "big") + day(s, "2026-03-30", "big")).toBe(720);
+    expect(s.overbooked.get("big")).toBe(180);
+    expect(s.overbooked.get("past")).toBe(60);
+  });
+
+  it("never before the start date", () => {
+    const s = scheduleAsLateAsPossible(week, [{ id: "a", due: "2026-04-03", remaining: 900, start: "2026-04-02" }], today);
+    expect(day(s, "2026-04-01", "a")).toBe(0);
+    expect(s.overbooked.get("a")).toBe(180);
+    expect(s.free.get("2026-04-01")).toBe(360);
   });
 });

@@ -54,3 +54,68 @@ export function groupRanges<T extends { day: string }>(rows: readonly T[], same:
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Load: as late as possible (3.H.3, decision 2026-12-25)
+// ---------------------------------------------------------------------------
+
+/** A person's effective minutes per day (availability().effective), today and onwards. */
+export type CapacityDay = { day: string; minutes: number };
+
+/** Open work the person is assignee for. Without a deadline it is not planned (shown apart). */
+export type PlannedWork = {
+  id: string;
+  due: string;
+  remaining: number;           // effective minutes
+  start?: string | null;       // earliest day
+  priority?: number | null;    // 1 = most important
+};
+
+export type Schedule = {
+  /** Minutes per day per case. */
+  byDay: Map<string, Map<string, number>>;
+  /** Minutes that did not fit between today (or the start date) and the deadline, per case: overbooked. */
+  overbooked: Map<string, number>;
+  /** Free minutes left per day. */
+  free: Map<string, number>;
+};
+
+/**
+ * Places each case's remaining time on the last days before its deadline (the deadline day
+ * included), in the person's effective time. Cases share the days: the latest deadline takes the
+ * latest hours, the next fills backwards in what is left; with the same deadline the most
+ * important gets the earlier time. Nothing goes before today or the start date; what does not fit
+ * – and everything of a case whose deadline has passed – is overbooked.
+ */
+export function scheduleAsLateAsPossible(capacity: readonly CapacityDay[], work: readonly PlannedWork[], today: string): Schedule {
+  const free = new Map<string, number>();
+  for (const c of capacity) if (c.day >= today) free.set(c.day, Math.max(0, c.minutes));
+  const days = [...free.keys()].sort();
+  const byDay = new Map<string, Map<string, number>>();
+  const overbooked = new Map<string, number>();
+
+  // Latest deadline first; same deadline: least important first (so the most important ends up earlier).
+  const rank = (p: number | null | undefined) => p ?? 4;
+  const order = [...work]
+    .filter((w) => w.remaining > 0)
+    .sort((a, b) => (a.due !== b.due ? (a.due < b.due ? 1 : -1) : rank(b.priority) - rank(a.priority) || (a.id < b.id ? -1 : 1)));
+
+  for (const w of order) {
+    let left = w.remaining;
+    const earliest = w.start && w.start > today ? w.start : today;
+    for (let i = days.length - 1; i >= 0 && left > 0; i--) {
+      const day = days[i]!;
+      if (day > w.due) continue;
+      if (day < earliest) break;
+      const take = Math.min(free.get(day) ?? 0, left);
+      if (take <= 0) continue;
+      free.set(day, (free.get(day) ?? 0) - take);
+      left -= take;
+      const cell = byDay.get(day) ?? new Map<string, number>();
+      cell.set(w.id, (cell.get(w.id) ?? 0) + take);
+      byDay.set(day, cell);
+    }
+    if (left > 0) overbooked.set(w.id, left);
+  }
+  return { byDay, overbooked, free };
+}
