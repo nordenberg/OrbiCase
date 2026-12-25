@@ -253,6 +253,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "actor_id": string | null,"attempts": number,"case_id": string,"created_at": string,"event_id": string | null,"id": number,"kind": string,"last_attempt_at": string | null,"sent_at": string | null,"skipped_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"attempts"?: number,"case_id": string,"created_at"?: string,"event_id"?: string | null,"id"?: never,"kind": string,"last_attempt_at"?: string | null,"sent_at"?: string | null,"skipped_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"attempts"?: number,"case_id"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: never,"kind"?: string,"last_attempt_at"?: string | null,"sent_at"?: string | null,"skipped_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notify_outbox": {
+                  Row: {
+                    "actor_id": string | null,"case_id": string,"created_at": string,"event_id": string | null,"id": number,"kind": string,"target_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"case_id": string,"created_at"?: string,"event_id"?: string | null,"id"?: never,"kind": string,"target_id"?: string | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"case_id"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: never,"kind"?: string,"target_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notify_outbox_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notify_outbox_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "case_events"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"organization_members": {
                   Row: {
                     "org_id": string,"role": string,"user_id": string
@@ -403,14 +455,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "display_name": string | null,"focus_factor": number,"locale": string | null,"updated_at": string,"user_id": string
+                    "display_name": string | null,"focus_factor": number,"locale": string | null,"notify_mode": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"updated_at"?: string,"user_id": string
+                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "display_name"?: string | null,"focus_factor"?: number,"locale"?: string | null,"notify_mode"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -446,6 +498,9 @@ isOneToOne: false
                            },
 "can_contribute":
 { Args: { "target_case_id": string }; Returns: boolean
+                           },
+"can_listen":
+{ Args: { "p_topic": string }; Returns: boolean
                            },
 "can_read_file":
 { Args: { "p_path": string }; Returns: boolean
@@ -522,6 +577,12 @@ isOneToOne: false
 "is_org_member":
 { Args: { "min_role"?: string,"target_org_id": string }; Returns: boolean
                            },
+"live_notify":
+{ Args: { "p_part": string,"p_topic": string }; Returns: undefined
+                           },
+"live_send":
+{ Args: { "p_part": string,"p_topic": string }; Returns: undefined
+                           },
 "local_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -535,6 +596,23 @@ isOneToOne: false
                            },
 "note_invite_attempt":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"notification_address":
+{ Args: { "p_case": string,"p_user": string }; Returns: string
+                           },
+"notification_digest":
+{ Args: { "p_user": string }; Returns: {
+              "actor_name": string,"address": string,"case_id": string,"case_title": string,"created_at": string,"id": number,"kind": string,"preview": string
+            }[]
+                           },
+"notification_due_at":
+{ Args: { "p_mode": string,"p_oldest": string }; Returns: string
+                           },
+"notification_recipients":
+{ Args: { "p_outbox": number }; Returns: string[]
+                           },
+"notifications_due":
+{ Args: { "p_now"?: string }; Returns: string[]
                            },
 "open_report_count":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -592,6 +670,9 @@ isOneToOne: false
                            },
 "usable_uploads":
 { Args: { "p_case": string,"p_files": (string)[] }; Returns: boolean
+                           },
+"user_locale":
+{ Args: { "p_user": string }; Returns: string
                            },
 "valid_email":
 { Args: { "p_email": string }; Returns: boolean

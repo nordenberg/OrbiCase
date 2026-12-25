@@ -46,6 +46,13 @@
 - **Godkännanden kan återkallas** av användaren och administratören.
 - **AI (senare, när AI-principen i avsnitt 5 är beslutad):** bedömer (riktigt ärende/skräp/nätfiske), sammanfattar, föreslår (t.ex. "godkänn hela domänen") och upptäcker förväxlingsbara domäner. Regler: AI **föreslår, användaren bestämmer**; trolig skräp hamnar i en egen mapp och raderas aldrig tyst; AI kan **inte agera** (godkänna, blockera, hämta) – innehållet är data, inte instruktioner, eftersom för-inkorgen är just där angripare försöker lura systemet. Version 1 klarar sig med reglerna ovan.
 
+**Notiser** (beslut 2026-12-25) – en knuff via e-post till den som inte är inne i appen; allt syns ändå i inkorgen.
+- **Vad:** nytt inlägg i ett ärende där jag är med (ägare, ansvarig, deltagare, gäst), när någon gör mig ansvarig och när någon lägger till mig. Aldrig mina egna handlingar; privata inlägg bara till dem de skickas till; den som klickats ut eller saknar åtkomst får inget.
+- **När:** var och en väljer under Inställningar – **samlat** (standard: ett mejl 10 minuter efter det första nya, med allt som hänt), **en gång per dag** (kl. 07, svensk tid tills tidszon per person finns) eller **av**.
+- **Läst stoppar mejlet:** öppnar jag ärendet i appen innan mejlet gått stryks det som väntar för det ärendet.
+- **Innehåll:** per ärende vad som hänt, de senaste fem inläggen (300 tecken var), länk till ärendet och till inställningarna; på mottagarens språk. Adressen är den identitet personen använder för ärendet, annars adressen hen bjöds in på.
+- **Hur:** triggers skriver en rad i `notify_outbox` per händelse; `apps/worker` gör om den till en rad per mottagare (`notification_recipients` avgör vem, med åtkomstreglerna), väntar och skickar. Tills namn och domän är bestämda skrivs mejlen till en testinkorg (`apps/worker/.mail`); Postmark kopplas in i `mailer.ts`.
+
 ### B. Ärendevyn (`/cases/[id]`)
 - Vänster 70 %: redigerbar rubrik, redigerbar beskrivning (`cases.description_json`, Tiptap, med checklista – se 3.E), **underärenden** (beslut 2026-12-21: platt tabell med de direkta underärendena – rubrik, ansvarig, deadline, tid kvar, status (ansvarigs namn via `subcase_assignees`, bara för underärenden man har åtkomst till) – öppna först efter närmaste deadline, klara sist; ett underärende med egna underärenden kan fällas ut och då listas allt under det platt med sökvägen som etikett, inte som djupare träd), tråd (`case_events`), Tiptap-svarsruta.
 - **Tråd: ämnen och svar** (beslut 2026-12-21, som Facebook/Azure DevOps):

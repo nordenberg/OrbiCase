@@ -5,9 +5,14 @@ import { isLocale, LOCALES, pickLocale } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
-import { useMe, useMyAdminOrgs, useMyLocale, useSaveLocale, useSetOrgLocale } from "@/lib/queries";
+import {
+  NOTIFY_MODES, useMe, useMyAdminOrgs, useMyLocale, useNotifyMode, useSaveLocale, useSaveNotifyMode, useSetOrgLocale,
+  type NotifyMode,
+} from "@/lib/queries";
 
-/** Settings (decision 2026-12-21): my language, and the default language of organizations I administer. */
+const NOTIFY_LABEL = { batched: "settings.notifyBatched", daily: "settings.notifyDaily", off: "settings.notifyOff" } as const;
+
+/** Settings (decisions 2026-12-21, 2026-12-25): my language, my email notifications, and the default language of organizations I administer. */
 export default function SettingsPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -16,6 +21,8 @@ export default function SettingsPage() {
   const save = useSaveLocale(me);
   const orgs = useMyAdminOrgs(me);
   const setOrgLocale = useSetOrgLocale(me);
+  const notify = useNotifyMode(me);
+  const saveNotify = useSaveNotifyMode(me);
 
   // What "no own choice" means for me right now: the organization's default, else the browser.
   const fallback = isLocale(mine.data?.orgDefault)
@@ -47,6 +54,24 @@ export default function SettingsPage() {
             </select>
           )}
           {save.isError && <p className="mt-2 text-sm text-red-600">{errorText(save.error)}</p>}
+        </Card>
+
+        <Card title={t("settings.notifications")} className="mt-4">
+          <p className="text-sm text-zinc-500">{t("settings.notificationsHelp")}</p>
+          {notify.isSuccess && (
+            <select
+              value={notify.data}
+              onChange={(e) => saveNotify.mutate(e.target.value as NotifyMode)}
+              className="mt-2 rounded-md border border-zinc-300 px-2 py-1 text-sm"
+            >
+              {NOTIFY_MODES.map((m) => (
+                <option key={m} value={m}>{t(NOTIFY_LABEL[m])}</option>
+              ))}
+            </select>
+          )}
+          {(notify.isError || saveNotify.isError) && (
+            <p className="mt-2 text-sm text-red-600">{errorText(notify.error ?? saveNotify.error)}</p>
+          )}
         </Card>
 
         {(orgs.data?.length ?? 0) > 0 && (

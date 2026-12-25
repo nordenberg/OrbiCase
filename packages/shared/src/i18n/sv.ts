@@ -238,6 +238,25 @@ export const sv = {
     browserOption: "Webbläsarens språk ({{lang}})",
     orgLanguage: "Organisationens standardspråk",
     orgLanguageHelp: "Gäller medlemmar som inte själva har valt språk.",
+    notifications: "E-postnotiser",
+    notificationsHelp: "Ett mejl när någon skriver i ett ärende du är med i, gör dig ansvarig eller lägger till dig. Har du redan läst det i appen skickas inget.",
+    notifyBatched: "Samlat, inom 10 minuter",
+    notifyDaily: "En gång per dag (kl. 07)",
+    notifyOff: "Av",
+  },
+  // Notification emails (apps/worker). Plain text: they are escaped when turned into HTML.
+  email: {
+    subjectMessage: "{{actor}} skrev i {{title}}",
+    subjectOne: "Nytt i {{title}}",
+    subjectMany: "Nytt i {{count}} ärenden",
+    someone: "Någon",
+    assigned: "{{actor}} gjorde dig ansvarig.",
+    invited: "{{actor}} lade till dig i ärendet.",
+    wrote: "{{actor}}, {{time}}:",
+    moreMessages: "… och {{count}} inlägg till.",
+    open: "Öppna ärendet",
+    footer: "Du får det här mejlet eftersom du är med i ärendet. Svara i ärendet, inte på mejlet.",
+    settings: "Ändra notiser",
   },
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {

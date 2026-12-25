@@ -6,3 +6,4 @@ allowBuilds:
   supabase: true
   sharp: false
   unrs-resolver: false
+  esbuild: false

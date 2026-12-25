@@ -8,7 +8,8 @@
     "db:check": "node scripts/db.mjs check",
     "db:push": "node scripts/db.mjs push",
     "db:test": "node scripts/db.mjs test",
-    "db:types": "node scripts/db.mjs types"
+    "db:types": "node scripts/db.mjs types",
+    "worker": "pnpm --filter worker start"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",

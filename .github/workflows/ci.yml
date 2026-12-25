@@ -1,6 +1,6 @@
 # Automatic checks on every push and pull request (hardening 2026-12-21).
 # Nothing here touches the real Supabase project or needs its secrets:
-#  - web: install, type check, lint and a full build of apps/web
+#  - web: install, type check, lint and a full build of apps/web; worker types and tests
 #  - db:  a throw-away local Supabase in the runner – every migration from scratch, then all pgTAP tests
 name: CI
 
@@ -38,6 +38,8 @@ jobs:
         run: pnpm --filter @orbicase/shared exec tsc --noEmit
       - name: Type check (web)
         run: pnpm --filter web exec tsc --noEmit
+      - name: Worker – types and tests
+        run: pnpm --filter worker typecheck && pnpm --filter worker test
       - name: Lint
         run: pnpm --filter web exec eslint src --max-warnings 0
       - name: Build

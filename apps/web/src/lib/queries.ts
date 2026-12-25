@@ -542,6 +542,35 @@ export function useHandleReport() {
 // organization's default, else the browser's language (resolveLocale in shared).
 // ---------------------------------------------------------------------------
 
+/** Email notifications (decision 2026-12-25): grouped within 10 minutes, once a day, or off. */
+export const NOTIFY_MODES = ["batched", "daily", "off"] as const;
+export type NotifyMode = (typeof NOTIFY_MODES)[number];
+
+export function useNotifyMode(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["notifyMode", me],
+    enabled: Boolean(me),
+    queryFn: async (): Promise<NotifyMode> => {
+      const { data, error } = await getSupabase().from("user_preferences").select("notify_mode").eq("user_id", me!).single();
+      if (error) throw error;
+      return data.notify_mode as NotifyMode;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useSaveNotifyMode(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (mode: NotifyMode) => {
+      const { error } = await getSupabase().from("user_preferences").update({ notify_mode: mode }).eq("user_id", me!);
+      if (error) throw error;
+    },
+    onMutate: (mode) => qc.setQueryData(["notifyMode", me], mode),
+    onError: () => qc.invalidateQueries({ queryKey: ["notifyMode", me] }),
+  });
+}
+
 export type MyLocale = { chosen: string | null; orgDefault: string | null };
 
 export function useMyLocale(me: string | null | undefined) {
