@@ -249,7 +249,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - **Behörighet:** projektets ägare ändrar poolens storlek; den ansvariga får minska sin egen pool och redigera innehållet.
 - **När projektet stängs** stängs poolerna; kvarvarande tid visas som ej förbrukad reservation i uppföljningen.
 
-**5. Planeringsvy** (första versionen byggd 2026-12-25 på `/planning`: kortet Team per organisation man administrerar, Belastning per person och del)
+**5. Planeringsvy** (första versionen byggd 2026-12-25 på `/planning`: kortet Team per organisation man administrerar, Belastning som marginal per deadline per person och del)
 - Rutnät: personer × veckor (växla till dagar). Cell = belastning per projekt (ärenden + tidpooler) mot effektiv kapacitet, grön/gul/röd.
 - Projektkoll per projekt: projektets uppskattning (`remaining_minutes` på projektet) jämfört med planerat = ärendenas kvarvarande tid i underträdet + tidpooler. Varning: `⚠️ A: 24 h ej fördelade` eller `Ärendena överstiger projektets uppskattning`.
 - Avstämning: påminnelse till projektets ägare varje vecka (oftare nära deadline) – "Hur mycket är kvar i A?" + översyn av poolerna.
