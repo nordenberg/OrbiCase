@@ -119,14 +119,14 @@ isOneToOne: false
                   ]
                 },"case_events": {
                   Row: {
-                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"deleted_at": string | null,"deleted_by": string | null,"edited_at": string | null,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"parent_event_id": string | null,"visible_to_user_ids": (string)[] | null
+                    "actor_email": string | null,"actor_id": string | null,"case_id": string,"content_json": Json | null,"content_text": string | null,"created_at": string,"deleted_at": string | null,"deleted_by": string | null,"edited_at": string | null,"event_type": string,"external_event_id": string | null,"id": string,"metadata": NonNullable<Json>,"parent_event_id": string | null,"search_tsv": unknown,"visible_to_user_ids": (string)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id": string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"search_tsv"?: never,"visible_to_user_ids"?: (string)[] | null
                   }
                   Update: {
-                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"visible_to_user_ids"?: (string)[] | null
+                    "actor_email"?: string | null,"actor_id"?: string | null,"case_id"?: string,"content_json"?: Json | null,"content_text"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"edited_at"?: string | null,"event_type"?: string,"external_event_id"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"parent_event_id"?: string | null,"search_tsv"?: never,"visible_to_user_ids"?: (string)[] | null
                   }
                   Relationships: [
                     {
@@ -197,14 +197,14 @@ isOneToOne: true
                   ]
                 },"cases": {
                   Row: {
-                    "access_mode": string,"ancestor_ids": (string)[],"assignee_id": string | null,"child_access_default": string,"closed_at": string | null,"created_at": string,"created_by": string,"custom_fields": NonNullable<Json>,"depth": number,"description_json": Json | null,"due_date": string | null,"id": string,"kind": string,"owner_org_id": string,"parent_case_id": string | null,"priority": number | null,"remaining_minutes": number | null,"root_case_id": string,"start_date": string | null,"status": string,"title": string,"updated_at": string
+                    "access_mode": string,"ancestor_ids": (string)[],"assignee_id": string | null,"child_access_default": string,"closed_at": string | null,"created_at": string,"created_by": string,"custom_fields": NonNullable<Json>,"depth": number,"description_json": Json | null,"due_date": string | null,"id": string,"kind": string,"owner_org_id": string,"parent_case_id": string | null,"priority": number | null,"remaining_minutes": number | null,"root_case_id": string,"search_tsv": unknown,"start_date": string | null,"status": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_mode": string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id": string,"start_date"?: string | null,"status"?: string,"title": string,"updated_at"?: string
+                    "access_mode": string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id": string,"search_tsv"?: never,"start_date"?: string | null,"status"?: string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "access_mode"?: string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id"?: string,"start_date"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string
+                    "access_mode"?: string,"ancestor_ids"?: (string)[],"assignee_id"?: string | null,"child_access_default"?: string,"closed_at"?: string | null,"created_at"?: string,"created_by"?: string,"custom_fields"?: NonNullable<Json>,"depth"?: number,"description_json"?: Json | null,"due_date"?: string | null,"id"?: string,"kind"?: string,"owner_org_id"?: string,"parent_case_id"?: string | null,"priority"?: number | null,"remaining_minutes"?: number | null,"root_case_id"?: string,"search_tsv"?: never,"start_date"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -529,6 +529,9 @@ isOneToOne: false
               "display_name": string,"is_erased": boolean,"role": string,"user_id": string
             }[]
                            },
+"case_search_tsv":
+{ Args: { "p_description": Json,"p_title": string }; Returns: unknown
+                           },
 "close_reports":
 { Args: { "p_event": string,"p_status": string }; Returns: undefined
                            },
@@ -547,6 +550,9 @@ isOneToOne: false
 "dismiss_reports":
 { Args: { "p_event": string }; Returns: undefined
                            },
+"doc_plain_text":
+{ Args: { "p_doc": Json }; Returns: string
+                           },
 "edit_event":
 { Args: { "p_event": string,"p_files"?: (string)[],"p_json"?: Json,"p_text": string }; Returns: undefined
                            },
@@ -555,6 +561,9 @@ isOneToOne: false
                            },
 "event_case_admin":
 { Args: { "p_event": string }; Returns: boolean
+                           },
+"event_search_tsv":
+{ Args: { "p_text": string }; Returns: unknown
                            },
 "find_user_by_email":
 { Args: { "p_email": string }; Returns: string
@@ -645,6 +654,19 @@ isOneToOne: false
                            },
 "save_revision":
 { Args: { "e": Omit<Database["public"]['Tables']["case_events"]['Row'], Database["public"]['Tables']["case_events"]['ComputedFields']>,"p_change": string }; Returns: undefined
+                           },
+"search_cases":
+{ Args: { "p_limit"?: number,"p_q": string }; Returns: {
+              "due_date": string,"id": string,"kind": string,"parent_case_id": string,"rank": number,"root_case_id": string,"status": string,"title": string,"title_hit": boolean
+            }[]
+                           },
+"search_posts":
+{ Args: { "p_limit"?: number,"p_q": string }; Returns: {
+              "actor_id": string,"actor_name": string,"case_id": string,"case_title": string,"content_text": string,"created_at": string,"event_id": string,"is_private": boolean,"parent_event_id": string
+            }[]
+                           },
+"search_query":
+{ Args: { "p_q": string }; Returns: unknown
                            },
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined

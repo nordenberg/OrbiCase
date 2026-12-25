@@ -4,13 +4,15 @@ import Link from "next/link";
 import { PAGE } from "@/components/ui";
 import { Logo } from "@/components/logo";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { setLocale, setPendingChoice, useLocale } from "@/lib/i18n";
 import { useMe, useOpenReportCount, useSaveLocale } from "@/lib/queries";
 
-export function AppHeader() {
+/** search=false on the search page, which has its own field. */
+export function AppHeader({ search = true }: { search?: boolean } = {}) {
   const router = useRouter();
   const { t } = useTranslation();
   const reportCount = useOpenReportCount().data ?? 0;
@@ -24,6 +26,7 @@ export function AppHeader() {
       <div className={`${PAGE} flex items-center justify-between py-2`}>
         <Link href="/inbox" aria-label="OrbiCase" className="rounded-md hover:opacity-90"><Logo /></Link>
         <div className="flex items-center gap-4 text-sm">
+          {search && <HeaderSearch />}
           {reportCount > 0 && (
             <Link href="/reports" className="rounded-full bg-amber-400 px-2.5 py-0.5 font-medium text-zinc-900 hover:bg-amber-300">
               {t("header.reports", { count: reportCount })}
@@ -66,5 +69,41 @@ export function LanguagePicker({ tone = "light" }: { tone?: "light" | "dark" }) 
         <option key={l} value={l}>{t(`languages.${l}`)}</option>
       ))}
     </select>
+  );
+}
+
+/** Search field (0029): Enter opens the search page; "/" anywhere puts the cursor here. */
+function HeaderSearch() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      const typing = el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+      if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = input.current?.value.trim() ?? "";
+    if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
+  }
+  return (
+    <form role="search" onSubmit={submit}>
+      <input
+        ref={input}
+        type="search"
+        placeholder={t("search.placeholder")}
+        title={t("search.shortcut")}
+        aria-label={t("search.title")}
+        className="w-56 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none"
+      />
+    </form>
   );
 }

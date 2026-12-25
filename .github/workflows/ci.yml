@@ -38,6 +38,8 @@ jobs:
         run: pnpm --filter @orbicase/shared exec tsc --noEmit
       - name: Type check (web)
         run: pnpm --filter web exec tsc --noEmit
+      - name: Shared – tests
+        run: pnpm --filter @orbicase/shared test
       - name: Worker – types and tests
         run: pnpm --filter worker typecheck && pnpm --filter worker test
       - name: Lint

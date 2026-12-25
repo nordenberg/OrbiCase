@@ -73,7 +73,7 @@ select results_eq(
               ('event_case_admin'), ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('is_case_owner'),
               ('is_org_member'), ('my_locale'), ('my_personal_org_id'), ('note_invite_attempt'), ('open_report_count'),
               ('open_reports'), ('post_message'), ('purge_event'), ('remove_attachment'), ('remove_participant'),
-              ('report_event'), ('set_topic_resolved'), ('subcase_assignees'), ('suggest_invite_role'),
+              ('report_event'), ('search_cases'), ('search_posts'), ('set_topic_resolved'), ('subcase_assignees'), ('suggest_invite_role'),
               ('topic_to_subcase') $$,
     'Only the reviewed SECURITY DEFINER functions are callable');
 

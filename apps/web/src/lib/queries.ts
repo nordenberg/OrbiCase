@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import type { Database, InboxItem, InboxSort, Json } from "@orbicase/shared";
+import { canSearch, type Database, type InboxItem, type InboxSort, type Json } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
 export type InboxTab = "inbox" | "done";
@@ -120,11 +120,15 @@ export function useUpdateInboxItem() {
   });
 }
 
+/** Every column of a case except the stored search text (0029), which the app never needs. */
+// One literal, so that supabase-js can type the result.
+const CASE_COLUMNS = "id, owner_org_id, parent_case_id, root_case_id, ancestor_ids, depth, kind, title, description_json, status, assignee_id, due_date, start_date, remaining_minutes, priority, access_mode, child_access_default, created_by, created_at, updated_at, closed_at, custom_fields";
+
 export function useCase(id: string) {
   return useQuery({
     queryKey: caseKey(id),
     queryFn: async () => {
-      const { data, error } = await getSupabase().from("cases").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await getSupabase().from("cases").select(CASE_COLUMNS).eq("id", id).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -784,5 +788,29 @@ export function useImageUrl(path: string | null) {
       return data.signedUrl;
     },
     staleTime: 50 * 60_000,
+  });
+}
+
+/**
+ * Search (0029): cases (title, description) and posts – only what I can open. The database does the
+ * matching; the words are the same on both sides (searchTerms in shared).
+ */
+export function useSearch(q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: ["search", query],
+    enabled: canSearch(query),
+    queryFn: async () => {
+      const supabase = getSupabase();
+      const [cases, posts] = await Promise.all([
+        supabase.rpc("search_cases", { p_q: query, p_limit: 20 }),
+        supabase.rpc("search_posts", { p_q: query, p_limit: 30 }),
+      ]);
+      if (cases.error) throw cases.error;
+      if (posts.error) throw posts.error;
+      return { cases: cases.data ?? [], posts: posts.data ?? [] };
+    },
+    staleTime: 10_000,
+    placeholderData: (previous) => previous, // keep the last results while typing
   });
 }
