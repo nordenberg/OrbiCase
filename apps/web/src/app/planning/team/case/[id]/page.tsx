@@ -6,7 +6,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { hoursToMinutes, minutesToHours, PRIORITIES } from "@orbicase/shared";
 import { CaseHelpers } from "@/components/case-helpers";
-import { ProjectFieldsCard } from "@/components/project-fields";
+import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
 import { AddSubcase, TeamComment } from "@/components/planning/team-forms";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE, StatusBadge } from "@/components/ui";
@@ -43,6 +43,8 @@ function TeamCaseView() {
   const query = useTeamCase(org, id);
   const c = query.data;
   const people = useTeamPeople(org).data ?? [];
+  const [setup, setSetup] = useState(false);
+  const canSetUp = useCanSetUpFields(id);
 
   return (
     <>
@@ -68,13 +70,15 @@ function TeamCaseView() {
               </Link>
             )}
           </Card>
-          <Card title={t("planning.openCase")}>
-            <TeamCaseForm key={c.id} org={org} c={c} />
+          <Card title={setup ? t("fields.title") : t("planning.openCase")}
+            actions={canSetUp ? <FieldsGear open={setup} onToggle={() => setSetup(!setup)} /> : undefined}>
+            {setup && canSetUp
+              ? <FieldsSettings caseId={c.id} people={people} me={undefined} onDone={() => setSetup(false)} />
+              : <TeamCaseForm key={c.id} org={org} c={c} />}
           </Card>
           <Card title={t("planning.addSubcase")}>
             <AddSubcase org={org} parent={c.id} people={people} />
           </Card>
-          <ProjectFieldsCard projectId={c.id} isMain={!c.project_title} />
           <Card title={t("planning.comment")}>
             <TeamComment org={org} caseId={c.id} />
           </Card>

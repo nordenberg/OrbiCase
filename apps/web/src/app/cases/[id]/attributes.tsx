@@ -6,11 +6,34 @@ import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, t
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useMyPlanningOn, usePlan } from "@/lib/planning";
 import { CaseHelpers } from "@/components/case-helpers";
+import { FieldInput } from "@/components/field-input";
+import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
+import { Card } from "@/components/ui";
 import { useCase, useCaseFields, useCaseHelpers, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
 import type { Json } from "@orbicase/shared";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
+
+/**
+ * The details card: the attributes, or – behind the gear, for the case's owners and the
+ * organization's admin – the settings of the case's own fields (decision 2026-12-26).
+ */
+export function DetailsCard({ c }: { c: CaseRow }) {
+  const { t } = useTranslation();
+  const [setup, setSetup] = useState(false);
+  const canSetUp = useCanSetUpFields(c.id);
+  const me = useMe().data ?? undefined;
+  const people = ((usePeople(c.id).data ?? []) as Person[]).filter((p) => p.role && !p.is_erased);
+  return (
+    <Card title={setup ? t("fields.title") : t("case.details")}
+      actions={canSetUp ? <FieldsGear open={setup} onToggle={() => setSetup(!setup)} /> : undefined}>
+      {setup && canSetUp
+        ? <FieldsSettings caseId={c.id} people={people} me={me} onDone={() => setSetup(false)} />
+        : <Attributes c={c} />}
+    </Card>
+  );
+}
 
 /**
  * The fixed attributes (3.C): status, assignee, deadline, remaining time, priority, and start
@@ -168,7 +191,6 @@ function DeadlineMargin({ caseId, me }: { caseId: string; me: string }) {
  * one at a time. The database checks the value against the field's type.
  */
 function CaseFieldValues({ c, people, me }: { c: CaseRow; people: Person[]; me: string | undefined }) {
-  const { t } = useTranslation();
   const errorText = useErrorText();
   const fields = useCaseFields(c.id).data ?? [];
   const set = useSetCaseField(c.id);
@@ -183,62 +205,12 @@ function CaseFieldValues({ c, people, me }: { c: CaseRow; people: Person[]; me: 
         const label = f.unit ? `${f.label} (${f.unit})` : f.label;
         return (
           <Field key={f.key} label={label}>
-            {f.type === "text" ? (
-              <TextValue key={String(v ?? "")} value={typeof v === "string" ? v : ""} onSave={(x) => save(f.key, x || null)} />
-            ) : f.type === "number" ? (
-              <TextValue key={String(v ?? "")} numeric value={typeof v === "number" ? String(v) : ""}
-                onSave={(x) => {
-                  const n = Number(x.replace(",", "."));
-                  if (x.trim() === "") save(f.key, null);
-                  else if (Number.isFinite(n)) save(f.key, n);
-                }} />
-            ) : f.type === "date" ? (
-              <input type="date" value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT} />
-            ) : f.type === "boolean" ? (
-              <select value={v === true ? "yes" : v === false ? "no" : ""} className={INPUT}
-                onChange={(e) => save(f.key, e.target.value === "" ? null : e.target.value === "yes")}>
-                <option value="">{t("fields.choose")}</option>
-                <option value="yes">{t("fields.yes")}</option>
-                <option value="no">{t("fields.no")}</option>
-              </select>
-            ) : f.type === "choice" ? (
-              <select value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT}>
-                <option value="">{t("fields.choose")}</option>
-                {typeof v === "string" && !f.options?.includes(v) && <option value={v}>{v}</option>}
-                {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : (
-              <select value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT}>
-                <option value="">{t("fields.choose")}</option>
-                {typeof v === "string" && !people.some((p) => p.user_id === v) && <option value={v}>{t("common.unknown")}</option>}
-                {people.map((p) => (
-                  <option key={p.user_id} value={p.user_id}>
-                    {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
-                  </option>
-                ))}
-              </select>
-            )}
+            <FieldInput field={f} value={v} onSave={(x) => save(f.key, x)} people={people} me={me} label={label} />
           </Field>
         );
       })}
       {set.isError && <p className="text-xs text-red-600">{errorText(set.error)}</p>}
     </div>
-  );
-}
-
-/** Free text or a number; saved when leaving the field or pressing Enter. */
-function TextValue({ value, numeric, onSave }: { value: string; numeric?: boolean; onSave: (v: string) => void }) {
-  const [text, setText] = useState(value);
-  return (
-    <input
-      inputMode={numeric ? "decimal" : undefined}
-      value={text}
-      maxLength={2000}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => { if (text.trim() !== value) onSave(text.trim()); }}
-      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-      className={INPUT}
-    />
   );
 }
 

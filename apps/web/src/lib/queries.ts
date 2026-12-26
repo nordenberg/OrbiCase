@@ -1296,7 +1296,7 @@ export function refreshPlanning(qc: QueryClient, when: "soon" | "lazy") {
 // Project fields (0042)
 // ----------------------------------------------------------------------------
 export type FieldType = "text" | "number" | "date" | "boolean" | "choice" | "person";
-export type ProjectField = { key?: string; label: string; type: FieldType; unit?: string; options?: string[] };
+export type ProjectField = { key?: string; label: string; type: FieldType; unit?: string; options?: string[]; default?: Json };
 /** A field as a case sees it: with the project it comes from. */
 export type CaseField = Required<Pick<ProjectField, "key">> & ProjectField & { project_id: string; project_title: string };
 export type ProjectFieldsInfo = { own: (ProjectField & { key: string })[]; inherited: CaseField[]; can_edit: boolean; included: boolean };

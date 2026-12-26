@@ -11,8 +11,7 @@ import {
 } from "@/lib/queries";
 import { useLiveCase } from "@/lib/live";
 import { Card, DueDate, PAGE, StatusBadge } from "@/components/ui";
-import { ProjectFieldsCard } from "@/components/project-fields";
-import { Attributes } from "./attributes";
+import { DetailsCard } from "./attributes";
 import { Description } from "./description";
 import { Files } from "./files";
 import { People, Thread } from "./thread";
@@ -36,7 +35,6 @@ export function CaseView() {
 
   // Live: others' changes show up by themselves; something new in the thread while I look at it is read.
   useLiveCase(id, () => markRead({ case_id: id, is_unread: false }));
-  const subcases = useSubcases(id);
 
   return (
     <main className={`${PAGE} py-6`}>
@@ -76,10 +74,7 @@ export function CaseView() {
           </div>
 
           <aside className="space-y-4">
-            <Card title={t("case.details")}>
-              <Attributes c={c} />
-            </Card>
-            <ProjectFieldsCard projectId={c.id} isMain={(subcases.data?.length ?? 0) > 0} />
+            <DetailsCard c={c} />
             <People caseId={c.id} />
             <Files caseId={c.id} />
           </aside>
