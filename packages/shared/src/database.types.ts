@@ -359,6 +359,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"org_billing": {
+                  Row: {
+                    "org_id": string,"price_per_user_ore": number | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "org_id": string,"price_per_user_ore"?: number | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "org_id"?: string,"price_per_user_ore"?: number | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_billing_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"org_days_off": {
                   Row: {
                     "created_at": string,"created_by": string | null,"day": string,"label": string | null,"minutes": number,"org_id": string
@@ -401,14 +421,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"locale": string,"name": string,"org_type": string,"plan_tier": string,"planning_trial_ends_at": string | null,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
+                    "created_at": string,"data_region": string,"holiday_calendar": string,"id": string,"is_demo": boolean,"locale": string,"name": string,"org_type": string,"plan_tier": string,"planning_trial_ends_at": string | null,"slug": string,"storage_quota_gb": number,"stripe_customer_id": string | null,"subscription_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"is_demo"?: boolean,"locale"?: string,"name": string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug": string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"locale"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
+                    "created_at"?: string,"data_region"?: string,"holiday_calendar"?: string,"id"?: string,"is_demo"?: boolean,"locale"?: string,"name"?: string,"org_type"?: string,"plan_tier"?: string,"planning_trial_ends_at"?: string | null,"slug"?: string,"storage_quota_gb"?: number,"stripe_customer_id"?: string | null,"subscription_status"?: string | null
                   }
                   Relationships: [
                     {
@@ -492,6 +512,20 @@ isOneToOne: false
       referencedRelation: "cases"
       referencedColumns: ["id"]
     }
+                  ]
+                },"system_admins": {
+                  Row: {
+                    "granted_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "granted_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "granted_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"user_day_adjustments": {
                   Row: {
@@ -624,6 +658,9 @@ isOneToOne: false
 "admin_of_reported_event":
 { Args: { "p_event": string }; Returns: boolean
                            },
+"admin_orgs_of":
+{ Args: { "p_user": string }; Returns: string[]
+                           },
 "all_have_case_access":
 { Args: { "ids": (string)[],"target_case_id": string }; Returns: boolean
                            },
@@ -692,6 +729,9 @@ isOneToOne: false
                            },
 "check_planning_access":
 { Args: { "p_org": string,"p_user": string }; Returns: undefined
+                           },
+"check_system_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "check_team_access":
 { Args: { "p_org": string }; Returns: undefined
@@ -763,6 +803,9 @@ isOneToOne: false
                            },
 "is_person_side":
 { Args: { "p_user": string }; Returns: boolean
+                           },
+"is_system_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "live_notify":
 { Args: { "p_part": string,"p_topic": string }; Returns: undefined
@@ -932,6 +975,20 @@ isOneToOne: false
                            },
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
+                           },
+"sys_create_org":
+{ Args: { "p_is_demo"?: boolean,"p_name": string,"p_plan": string }; Returns: string
+                           },
+"sys_orgs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "admins": Json,"created_at": string,"id": string,"is_demo": boolean,"members": number,"name": string,"plan_tier": string,"price_per_user_ore": number
+            }[]
+                           },
+"sys_set_admin":
+{ Args: { "p_admin": boolean,"p_email": string,"p_org": string }; Returns: undefined
+                           },
+"sys_update_org":
+{ Args: { "p_org": string,"p_plan": string,"p_price_per_user_ore": number }; Returns: undefined
                            },
 "team_add_subcase":
 { Args: { "p_assignee": string,"p_due"?: string,"p_org": string,"p_parent": string,"p_remaining"?: number,"p_title": string }; Returns: string

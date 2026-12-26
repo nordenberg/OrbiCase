@@ -9,14 +9,16 @@ import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { setLocale, setPendingChoice, useLocale } from "@/lib/i18n";
-import { useMe, useOpenReportCount, usePlanningEnabled, useSaveLocale } from "@/lib/queries";
+import { useIsSystemAdmin, useMe, useOpenReportCount, usePlanningEnabled, useSaveLocale } from "@/lib/queries";
 
 /** search=false on the search page, which has its own field. */
 export function AppHeader({ search = true }: { search?: boolean } = {}) {
   const router = useRouter();
   const { t } = useTranslation();
   const reportCount = useOpenReportCount().data ?? 0;
-  const planningOn = usePlanningEnabled(useMe().data).data === true;
+  const me = useMe().data;
+  const planningOn = usePlanningEnabled(me).data === true;
+  const systemAdmin = useIsSystemAdmin(me).data === true;
   async function signOut() {
     await getSupabase().auth.signOut();
     router.replace("/login");
@@ -38,6 +40,9 @@ export function AppHeader({ search = true }: { search?: boolean } = {}) {
             <Link href="/planning" className="text-zinc-300 hover:text-white">
               {t("header.planning")}
             </Link>
+          )}
+          {systemAdmin && (
+            <Link href="/admin" className="text-zinc-300 hover:text-white">{t("header.systemAdmin")}</Link>
           )}
           <Link href="/settings" className="text-zinc-300 hover:text-white">
             {t("header.settings")}

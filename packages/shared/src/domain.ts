@@ -232,3 +232,15 @@ export function minutesToHours(minutes: number | null | undefined): string {
   if (minutes == null) return "";
   return String(Math.round((minutes / 60) * 10) / 10);
 }
+
+/** The plans (section 1). */
+export const PLAN_TIERS = ["free", "personal_plus", "team_starter", "growth", "scale", "enterprise"] as const;
+export type PlanTier = (typeof PLAN_TIERS)[number];
+/**
+ * List prices in kronor per month (section 1): per user for the company plans, per account for
+ * Personal Plus. Enterprise starts at 49 (101–500 users). An agreed price (org_billing, 0040)
+ * replaces it for one organization.
+ */
+export const LIST_PRICE_SEK: Record<PlanTier, number> = {
+  free: 0, personal_plus: 49, team_starter: 0, growth: 119, scale: 79, enterprise: 49,
+};

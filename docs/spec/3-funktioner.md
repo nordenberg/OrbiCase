@@ -131,6 +131,10 @@ Väljer en grupp (`groups`) eller lista med personer och:
 Exempel skola: läraren skapar "Läxa 1" (läge Alla), bifogar PDF:en och trycker på knappen för klassen. Varje elev ser Läxa 1 och sitt eget underärende; klasskamraternas underärenden syns inte. Läraren ser alla eftersom ägare ovanför alltid ser underärenden.
 
 ### D. Åtkomst & synlighet
+
+- **Systemadmin och admin i egna organisationen** (beslut 2026-12-26, `0040`):
+  - **Systemadmin** är den som ansvarar för systemet (i praktiken en person) – en egen roll, skild från organisationernas roller, som bara sätts direkt i databasen (`pnpm sysadmin:grant`), aldrig i appen. Systemadmin skapar organisationer, sätter plan, ett avtalat pris per användare när det avviker från listpriset (tabellen `org_billing`, bara systemadmin) och vem som är organisationens admin (sidan `/admin`). Allt hamnar i organisationens logg. Systemadmin ser aldrig organisationernas ärenden. **Support** (åtkomst till en kunds organisation med kundens godkännande, loggat) byggs senare.
+  - **Admin bara i egna organisationen:** i en företagsorganisation kan man bara vara ägare eller admin om den är ens egen organisation (där ens tid planeras). Blir man admin och saknar egen organisation (eller har bara sin privata arbetsyta) blir den ens egen; har man en annan egen organisation nekas det, och man kan inte byta egen organisation medan man är admin. **Demoorganisationer** (`is_demo`, sätts av systemadmin) är undantagna – där administrerar systemadmin utan att höra till dem. Befintliga medlemskap ändrades inte; regeln gäller varje ändring.
 **Roller på ett ärende** (`case_participants.role`)
 - **Ägare** (`owner`) – får ändra synlighet, lägga till/ta bort deltagare och klicka ur personer. Rollen gäller ärendet, inte datan: `owner_org_id` äger fortfarande datan (en elev som äger sitt underärende äger inte skolans data).
 - **Deltagare** (`participant`) och **gäst** (`guest`).

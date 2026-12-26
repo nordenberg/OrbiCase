@@ -1203,3 +1203,55 @@ export function useTeamTime(org: string | null | undefined, from: string, to: st
     },
   });
 }
+
+// ----------------------------------------------------------------------------
+// System admin (0040)
+// ----------------------------------------------------------------------------
+export function useIsSystemAdmin(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["isSystemAdmin", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("is_system_admin");
+      if (error) throw error;
+      return data === true;
+    },
+  });
+}
+
+export type SysOrgAdmin = { user_id: string; role: string; name: string | null; email: string | null };
+export type SysOrg = Omit<Database["public"]["Functions"]["sys_orgs"]["Returns"][number], "admins" | "price_per_user_ore"> & {
+  admins: SysOrgAdmin[]; price_per_user_ore: number | null;
+};
+
+export function useSysOrgs(enabled: boolean) {
+  return useQuery({
+    queryKey: ["sysOrgs"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("sys_orgs");
+      if (error) throw error;
+      return (data ?? []) as SysOrg[];
+    },
+  });
+}
+
+/** The system admin's changes: create, plan and price, admins. */
+export function useSysChange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op:
+      | { kind: "create"; name: string; plan: string; demo: boolean }
+      | { kind: "update"; org: string; plan: string; price: number | null }
+      | { kind: "admin"; org: string; email: string; admin: boolean }) => {
+      const sb = getSupabase();
+      const { error } = op.kind === "create"
+        ? await sb.rpc("sys_create_org", { p_name: op.name, p_plan: op.plan, p_is_demo: op.demo })
+        : op.kind === "update"
+          ? await sb.rpc("sys_update_org", { p_org: op.org, p_plan: op.plan, p_price_per_user_ore: op.price as number })
+          : await sb.rpc("sys_set_admin", { p_org: op.org, p_email: op.email, p_admin: op.admin });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["sysOrgs"] }),
+  });
+}

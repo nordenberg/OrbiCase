@@ -11,7 +11,10 @@
     "db:types": "node scripts/db.mjs types",
     "worker": "pnpm --filter worker start",
     "demo:create": "node scripts/demo.mjs create",
-    "demo:remove": "node scripts/demo.mjs remove"
+    "demo:remove": "node scripts/demo.mjs remove",
+    "sysadmin:grant": "node scripts/system-admin.mjs grant",
+    "sysadmin:revoke": "node scripts/system-admin.mjs revoke",
+    "sysadmin:list": "node scripts/system-admin.mjs list"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",

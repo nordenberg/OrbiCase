@@ -1,6 +1,6 @@
 // Example data for trying the team planning (3.H), in the development database (.env).
 //   pnpm demo:create  – Demo Konsult AB (Anna full time, Bo 80 %, Cecilia lent 40 % to Demo Kund AB)
-//                       with cases; the admin (below) becomes admin of both organizations
+//                       with cases; the admin (below) becomes admin of both (demo organizations, 0040)
 //   pnpm demo:remove  – removes all of it again: the demo users, both organizations and their cases
 //
 // The admin: DEMO_ADMIN_EMAIL, else the oldest account that is not a demo account. Their own
@@ -89,7 +89,8 @@ async function create(db, admin) {
 
   const org = {};
   for (const [key, slug, name] of [["firm", ORGS.firm, "Demo Konsult AB"], ["customer", ORGS.customer, "Demo Kund AB"]]) {
-    org[key] = (await db.query("insert into organizations (name, slug, plan_tier) values ($1, $2, 'growth') returning id", [name, slug])).rows[0].id;
+    // Demo organizations (0040): the system admin administers them without belonging to them.
+    org[key] = (await db.query("insert into organizations (name, slug, plan_tier, is_demo) values ($1, $2, 'growth', true) returning id", [name, slug])).rows[0].id;
     await db.query("insert into organization_members (org_id, user_id, role) values ($1, $2, 'admin')", [org[key], admin]);
   }
 

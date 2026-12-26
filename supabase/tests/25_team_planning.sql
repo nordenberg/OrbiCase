@@ -35,7 +35,7 @@ insert into organization_members (org_id, user_id, role) values
   ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025c1', 'member'),
   ('00000000-0000-0000-0000-0000000025f3', '00000000-0000-0000-0000-0000000025d1', 'member'),
   ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025d1', 'member'),
-  ('00000000-0000-0000-0000-0000000025f4', '00000000-0000-0000-0000-0000000025a1', 'admin');
+  ('00000000-0000-0000-0000-0000000025f4', '00000000-0000-0000-0000-0000000025e1', 'admin');  -- one admin per own organization (0040)
 -- Lo's and Mo's own organizations are their employers.
 update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000025f2' where user_id = '00000000-0000-0000-0000-0000000025c1';
 update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000025f3' where user_id = '00000000-0000-0000-0000-0000000025d1';
@@ -80,8 +80,6 @@ select is((select distinct org_name from team_time('00000000-0000-0000-0000-0000
             where user_id = '00000000-0000-0000-0000-0000000025c1'), 'Team25', 'Time rows carry the engagement''s organization');
 select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-01-01', '2027-06-01') $$), 'invalid',
     'At most 400 days');
-select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f4') $$), 'planning_not_included',
-    'An organization without planning has no team planning');
 
 -- Opening and changing a case from team planning (0036).
 select is((select title || ' / ' || project_title || ' / ' || has_access from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
@@ -123,6 +121,8 @@ select is((select string_agg(e.metadata::text, ' ') || ' ' || count(*) || ' ' ||
     'One event in the thread with who and what changed; the new assignee gets access');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000025e1');
+select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f4') $$), 'planning_not_included',
+    'An organization without planning has no team planning');
 select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') $$), 'forbidden',
     'An outsider sees nothing');
 
