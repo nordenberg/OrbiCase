@@ -90,7 +90,7 @@ export function Attributes({ c }: { c: CaseRow }) {
       <Field label={t("case.remainingHours")}>
         <HoursInput key={c.remaining_minutes ?? "none"} minutes={c.remaining_minutes} onSave={(m) => save({ remaining_minutes: m })} />
       </Field>
-      {subs.length > 0 && <TreeTotal own={c.remaining_minutes ?? 0} subs={subs} />}
+      {subs.length > 0 && <TreeTotal subs={subs} />}
 
       <Field label={t("case.priority")}>
         <select
@@ -203,17 +203,10 @@ function CaseFieldValues({ c, people, me }: { c: CaseRow; people: Person[]; me: 
   );
 }
 
-/**
- * A main case's time: its own plus the open subcases' (the ones I see), so the same work is not
- * entered twice – once on the main case and again on the subcases (decision 2026-12-26).
- */
-function TreeTotal({ own, subs }: { own: number; subs: { status: string; remaining_minutes: number | null }[] }) {
+/** A main case's subcases' time left: the open subcases I see (decision 2026-12-26). */
+function TreeTotal({ subs }: { subs: { status: string; remaining_minutes: number | null }[] }) {
   const { t } = useTranslation();
   const format = useFormat();
   const below = subs.filter((s) => s.status === "open" || s.status === "waiting").reduce((sum, s) => sum + (s.remaining_minutes ?? 0), 0);
-  return (
-    <p className="text-xs text-zinc-500">
-      {t("case.treeTotal", { own: format.hours(own), below: format.hours(below), total: format.hours(own + below) })}
-    </p>
-  );
+  return <p className="text-xs text-zinc-500">{t("case.treeTotal", { hours: format.hours(below) })}</p>;
 }

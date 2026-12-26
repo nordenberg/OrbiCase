@@ -315,7 +315,7 @@ export const en: Messages = {
     noAssignee: "None",
     dueDate: "Deadline",
     remainingHours: "Time left (h)",
-    treeTotal: "Own {{own}} h + subcases {{below}} h = {{total}} h",
+    treeTotal: "Subcases: {{hours}} h",
     helpers: "Resources",
     helpersHelp: "A resource helps with a number of hours. The hours are taken from the assignee; the case's time left is unchanged.",
     addHelper: "Add resource",
@@ -507,6 +507,8 @@ export const en: Messages = {
     settings: "Change notifications",
   },
   errors: {
+    due_after_parent: "A subcase cannot be due after its main case.",
+    subcase_due_later: "A subcase is due later. Move it first.",
     generic: "Something went wrong: {{detail}}",
     crashed: "Something went wrong.",
     crashedHelp: "The error has been reported. Reload the page and try again.",

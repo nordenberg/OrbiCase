@@ -314,7 +314,7 @@ export const sv = {
     noAssignee: "Ingen",
     dueDate: "Deadline",
     remainingHours: "Tid kvar (h)",
-    treeTotal: "Eget {{own}} h + underärenden {{below}} h = {{total}} h",
+    treeTotal: "Underärenden: {{hours}} h",
     helpers: "Resurser",
     helpersHelp: "En resurs hjälper till med ett antal timmar. Timmarna räknas bort från den ansvariga; tid kvar på ärendet är oförändrad.",
     addHelper: "Lägg till resurs",
@@ -508,6 +508,8 @@ export const sv = {
   },
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {
+    due_after_parent: "Ett underärende kan inte ha senare deadline än sitt huvudärende.",
+    subcase_due_later: "Ett underärende har senare deadline. Flytta det först.",
     generic: "Något gick fel: {{detail}}",
     crashed: "Något gick fel.",
     crashedHelp: "Felet är rapporterat. Ladda om sidan och försök igen.",
