@@ -1105,6 +1105,59 @@ export function useTeamCase(org: string | null | undefined, id: string) {
   });
 }
 
+/** Create a project from team planning (0038): owner, members, then its subcases one by one. */
+export function useTeamCreateProject(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { title: string; owner: string; members: string[];
+                            subcases: { title: string; assignee: string; due: string | null; remaining: number | null }[] }) => {
+      const sb = getSupabase();
+      const { data: id, error } = await sb.rpc("team_create_project", { p_org: org, p_title: p.title, p_owner: p.owner, p_members: p.members });
+      if (error) throw error;
+      for (const s of p.subcases) {
+        const r = await sb.rpc("team_add_subcase", {
+          p_org: org, p_parent: id, p_title: s.title, p_assignee: s.assignee,
+          p_due: s.due ?? undefined, p_remaining: s.remaining ?? undefined,
+        });
+        if (r.error) throw r.error;
+      }
+      return id as string;
+    },
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["planningLoad"] }), qc.invalidateQueries({ queryKey: ["inbox"] })]),
+  });
+}
+
+/** A subcase from team planning (0038), also without access to the parent. */
+export function useTeamAddSubcase(org: string, parent: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (s: { title: string; assignee: string; due: string | null; remaining: number | null }) => {
+      const { data, error } = await getSupabase().rpc("team_add_subcase", {
+        p_org: org, p_parent: parent, p_title: s.title, p_assignee: s.assignee,
+        p_due: s.due ?? undefined, p_remaining: s.remaining ?? undefined,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["planningLoad"] }), qc.invalidateQueries({ queryKey: ["inbox"] }),
+      qc.invalidateQueries({ queryKey: ["subcases"] }),
+    ]),
+  });
+}
+
+/** A comment from team planning (0038), marked as such; plain text. */
+export function useTeamPostMessage(org: string, caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (text: string) => {
+      const { error } = await getSupabase().rpc("team_post_message", { p_org: org, p_case: caseId, p_text: text });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: eventsKey(caseId) }),
+  });
+}
+
 /** Change deadline and assignee from team planning; the database logs it in the case's thread. */
 export function useTeamUpdateCase(org: string, id: string) {
   const qc = useQueryClient();

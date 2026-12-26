@@ -930,10 +930,16 @@ isOneToOne: false
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
                            },
+"team_add_subcase":
+{ Args: { "p_assignee": string,"p_due"?: string,"p_org": string,"p_parent": string,"p_remaining"?: number,"p_title": string }; Returns: string
+                           },
 "team_case":
 { Args: { "p_case": string,"p_org": string }; Returns: {
               "assignee_id": string,"due_date": string,"has_access": boolean,"helpers": Json,"id": string,"kind": string,"priority": number,"project_title": string,"remaining_minutes": number,"start_date": string,"status": string,"title": string
             }[]
+                           },
+"team_create_project":
+{ Args: { "p_members": (string)[],"p_org": string,"p_owner": string,"p_title": string }; Returns: string
                            },
 "team_load":
 { Args: { "p_org": string }; Returns: {
@@ -944,6 +950,9 @@ isOneToOne: false
 { Args: { "p_org": string }; Returns: {
               "is_own": boolean,"user_id": string
             }[]
+                           },
+"team_post_message":
+{ Args: { "p_case": string,"p_org": string,"p_text": string }; Returns: string
                            },
 "team_time":
 { Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: {

@@ -93,6 +93,9 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
     <li className={`overflow-hidden rounded-lg border shadow-sm ${priv ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"} ${resolved ? "opacity-80" : ""}`}>
       <div className="p-3">
         <Header who={nameOf(t, people, topic.actor_id, me, topic.actor_email)} at={topic.created_at}>
+          {(topic.metadata as { team?: boolean } | null)?.team && (
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">{t("thread.fromTeam")}</span>
+          )}
           {resolved && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">{t("thread.resolvedBadge")}</span>}
           {state?.converted_case_id && (
             <Link href={`/cases/${state.converted_case_id}`} className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800 hover:underline">
@@ -352,6 +355,8 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
       ].filter(Boolean).join(", ");
       return <p className="text-xs text-zinc-500">{t("thread.planningUpdate", { who, changes, when: at })}</p>;
     }
+    case "team_created":
+      return <p className="text-xs text-zinc-500">{t("thread.teamCreated", { who, when: at })}</p>;
     case "helper_changed": {
       const h = (e.metadata ?? {}) as { user_id?: string; from?: number | null; to?: number | null; team?: boolean };
       const key = h.to == null ? "thread.helperRemoved" : h.from == null ? "thread.helperAdded" : "thread.helperChanged";

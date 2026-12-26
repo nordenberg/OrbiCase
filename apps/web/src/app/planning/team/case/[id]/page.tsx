@@ -6,6 +6,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { hoursToMinutes, minutesToHours, PRIORITIES } from "@orbicase/shared";
 import { CaseHelpers } from "@/components/case-helpers";
+import { AddSubcase, TeamComment } from "@/components/planning/team-forms";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
@@ -14,8 +15,8 @@ import { usePlanningPeople, useTeamCase, useTeamUpdateCase, type TeamCase } from
 /**
  * A case opened from team planning (decision 2026-12-26, 0036): the organization's admin sees the
  * title and the metadata – not the description, the thread or the files – and may change the
- * deadline and the assignee. The change is logged in the case's thread. A clear way back to the
- * team view as it was left.
+ * deadline, the time left, the assignee and the resources, add subcases and write a comment (0038).
+ * Every change is logged in the case's thread. A clear way back to the team view as it was left.
  */
 export default function TeamCasePage() {
   return (
@@ -40,6 +41,7 @@ function TeamCaseView() {
   const back = from?.startsWith("/planning/team") ? from : `/planning/team${org ? `?org=${org}` : ""}`;
   const query = useTeamCase(org, id);
   const c = query.data;
+  const people = usePlanningPeople(org).data ?? [];
 
   return (
     <>
@@ -67,6 +69,12 @@ function TeamCaseView() {
           </Card>
           <Card title={t("planning.openCase")}>
             <TeamCaseForm key={c.id} org={org} c={c} />
+          </Card>
+          <Card title={t("planning.addSubcase")}>
+            <AddSubcase org={org} parent={c.id} people={people} />
+          </Card>
+          <Card title={t("planning.comment")}>
+            <TeamComment org={org} caseId={c.id} />
           </Card>
         </div>
       )}

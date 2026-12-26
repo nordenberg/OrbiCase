@@ -122,9 +122,14 @@ export function TeamPlanning({ org }: { org: PlanningOrg }) {
   return (
     <Card padding="none" title={t("planning.teamPlanning")} meta={org.name}
       actions={(
+        <div className="flex items-center gap-3">
+        <Link href={view.newProjectHref} className="rounded-md bg-zinc-800 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-700">
+          + {t("planning.newProject")}
+        </Link>
         <div className="flex gap-1 rounded-lg bg-zinc-300 p-0.5 text-xs" role="group">
           <Seg active={tab === "people"} onClick={() => view.setTab("people")}>{t("planning.byPeople")}</Seg>
           <Seg active={tab === "projects"} onClick={() => view.setTab("projects")}>{t("planning.byProjects")}</Seg>
+        </div>
         </div>
       )}>
       <p className="px-4 pt-3 text-sm text-zinc-500">{tab === "people" ? t("planning.byPeopleHelp") : t("planning.byProjectsHelp")}</p>
@@ -185,6 +190,7 @@ function useViewState(orgId: string) {
         if (n.size) p.set("open", [...n].join(",")); else p.delete("open");
       }),
       /** A case's address, with the way back here; remembers where on the page I was. */
+      newProjectHref: `/planning/team/new?org=${orgId}&from=${encodeURIComponent(url)}`,
       caseHref: (id: string) => `/planning/team/case/${id}?org=${orgId}&from=${encodeURIComponent(url)}`,
       leave: () => sessionStorage.setItem(`scroll:${url}`, String(window.scrollY)),
       restoreScroll: () => {
@@ -281,7 +287,9 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel, view }: {
                 <tr className="bg-zinc-50/60 text-xs text-zinc-600">
                   <td className="py-1 pl-6 pr-2">
                     <button onClick={() => view.toggle(sub)} className="mr-1 w-4 text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
-                    {projectLabel(rows[0]!)}
+                    {key.startsWith("p:")
+                      ? <Link href={view.caseHref(key.slice(2))} onClick={view.leave} className="hover:underline">{projectLabel(rows[0]!)}</Link>
+                      : projectLabel(rows[0]!)}
                   </td>
                   <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
                   {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
@@ -324,7 +332,11 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
             <tr className="hover:bg-zinc-50">
               <td className="px-2 py-1.5">
                 <button onClick={() => view.toggle(`pr/${pr.key}`)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
-                <span className={pr.lent ? "font-medium italic" : "font-medium"}>{pr.label}</span>
+                {pr.key.startsWith("p:") ? (
+                  <Link href={view.caseHref(pr.key.slice(2))} onClick={view.leave} className="font-medium hover:underline">{pr.label}</Link>
+                ) : (
+                  <span className={pr.lent ? "font-medium italic" : "font-medium"}>{pr.label}</span>
+                )}
                 <span className="ml-2 text-xs text-zinc-500">{t("planning.peopleCount", { count: members.length })}</span>
                 {short && <span className="ml-2 rounded bg-red-100 px-1 text-xs text-red-800">{t("planning.someoneShort")}</span>}
               </td>
