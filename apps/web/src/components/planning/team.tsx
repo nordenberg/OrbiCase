@@ -22,6 +22,8 @@ type Person = {
   weekly: number[];           // lowest margin per week, over the person's pools
   low: MarginRow | null;      // lowest margin ahead
   hours: ReturnType<typeof hoursByWeek>;
+  /** The margin on each case's deadline day (from the person's plan): what red cells show. */
+  marginOf: Map<string, number>;
   /** Time lent to customers (own members): taken in full, effective minutes per week. */
   lent: Lent[];
 };
@@ -92,7 +94,9 @@ export function TeamPlanning({ org }: { org: PlanningOrg }) {
       const weekly = weeks.map((_, i) => Math.min(...perPool.map((w) => w[i]!)));
       const low = lowest(plans);
       const name = names.data?.find((p) => p.user_id === id)?.display_name ?? "…";
-      return { id, name, isOwn, load: mine, weekly, low, hours: hoursByWeek(mine, weeks), lent };
+      const marginOf = new Map<string, number>();
+      for (const p of plans) for (const r of p.margins) for (const c of r.cases) marginOf.set(c, r.margin);
+      return { id, name, isOwn, load: mine, weekly, low, hours: hoursByWeek(mine, weeks), lent, marginOf };
     }).sort((a, b) => (a.low?.margin ?? Infinity) - (b.low?.margin ?? Infinity) || a.name.localeCompare(b.name));
   }, [load.data, time.data, names.data, today, weeks]);
 
@@ -227,8 +231,30 @@ function WeekHours({ minutes, margin }: { minutes: number; margin?: number }) {
   );
 }
 
-function CaseRows({ rows, weeks, view, indent, weekly }: {
-  rows: TeamLoadRow[]; weeks: string[]; view: View; indent: string; weekly?: number[];  // weekly: the person's margins
+/** A row's week as hoursByWeek counts it: the deadline's week, a passed deadline this week; -1 = later or undated. */
+function weekOf(due: string | null, weeks: string[]): number {
+  if (!due || !weeks.length || due > addDays(weeks[weeks.length - 1]!, 6)) return -1;
+  const i = weeks.findIndex((s) => due <= addDays(s, 6));
+  return i < 0 ? 0 : i;
+}
+
+/**
+ * The lowest margin on the deadline days of the cases in one week's cell (decision 2026-12-26):
+ * red only when one of those deadlines does not fit, not because of another day of the week.
+ */
+function cellMargins(rows: TeamLoadRow[], weeks: string[], marginOf: Map<string, number>): (number | undefined)[] {
+  const out: (number | undefined)[] = weeks.map(() => undefined);
+  for (const r of rows) {
+    const i = weekOf(r.due_date, weeks);
+    const m = marginOf.get(r.case_id);
+    if (i < 0 || m === undefined) continue;
+    out[i] = Math.min(out[i] ?? Infinity, m);
+  }
+  return out;
+}
+
+function CaseRows({ rows, weeks, view, indent, marginOf }: {
+  rows: TeamLoadRow[]; weeks: string[]; view: View; indent: string; marginOf?: Map<string, number>;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -248,7 +274,7 @@ function CaseRows({ rows, weeks, view, indent, weekly }: {
           {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
         </td>
         <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
-        {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={weekly?.[i]} />)}
+        {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={marginOf?.get(l.case_id)} />)}
         <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
         <td />
       </tr>
@@ -330,11 +356,11 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel, view }: {
                       : projectLabel(rows[0]!)}
                   </td>
                   <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
-                  {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={p.weekly[i]} />)}
+                  {(() => { const cm = cellMargins(rows, weeks, p.marginOf); return h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={cm[i]} />); })()}
                   <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td />
                 </tr>
-                {subOpen && <CaseRows rows={rows} weeks={weeks} view={view} indent="pl-14" weekly={p.weekly} />}
+                {subOpen && <CaseRows rows={rows} weeks={weeks} view={view} indent="pl-14" marginOf={p.marginOf} />}
                 </Fragment>
               );
             })}
@@ -399,7 +425,7 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
                     {p.name}
                   </td>
                   <td className="px-2 text-right tabular-nums">{lentRow ? "" : format.hoursUp(h.total)}</td>
-                  {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={lentRow ? undefined : p.weekly[i]} />)}
+                  {(() => { const cm = lentRow ? [] : cellMargins(theirs, weeks, p.marginOf); return h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={cm[i]} />); })()}
                   <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td className="whitespace-nowrap px-2 text-right">
                     {p.low && <span className={p.low.margin < 0 ? "text-red-700" : "text-emerald-700"}>
@@ -407,7 +433,7 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
                     </span>}
                   </td>
                 </tr>
-                {subOpen && <CaseRows rows={theirs} weeks={weeks} view={view} indent="pl-14" weekly={lentRow ? undefined : p.weekly} />}
+                {subOpen && <CaseRows rows={theirs} weeks={weeks} view={view} indent="pl-14" marginOf={lentRow ? undefined : p.marginOf} />}
                 </Fragment>
               );
             })}
