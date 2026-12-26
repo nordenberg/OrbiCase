@@ -208,5 +208,5 @@ function TreeTotal({ subs }: { subs: { status: string; remaining_minutes: number
   const { t } = useTranslation();
   const format = useFormat();
   const below = subs.filter((s) => s.status === "open" || s.status === "waiting").reduce((sum, s) => sum + (s.remaining_minutes ?? 0), 0);
-  return <p className="text-xs text-zinc-500">{t("case.treeTotal", { hours: format.hours(below) })}</p>;
+  return <p className="-mt-2 pl-[7rem] text-xs text-zinc-500">{t("case.treeTotal", { hours: format.hours(below) })}</p>;
 }
