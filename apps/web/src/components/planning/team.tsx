@@ -25,7 +25,7 @@ type Person = {
   /** Time lent to customers (own members): taken in full, effective minutes per week. */
   lent: Lent[];
 };
-type Lent = { org: string; name: string; weeks: number[] };
+type Lent = { org: string; name: string; weeks: number[]; load: TeamLoadRow[] };  // load: the cases planned in it
 type Project = {
   key: string; label: string; load: TeamLoadRow[]; hours: ReturnType<typeof hoursByWeek>; firstDue: string;
   lent?: string;  // "lent to <customer>": the customer's id
@@ -46,7 +46,8 @@ function lentWeeks(rows: TeamTimeRow[], weeks: string[]): number[] {
  * hours, not the contents; work at other organizations shows as "at <organization>".
  * Seen from the own organization, time lent to a customer is taken in full (decision 2026-12-26):
  * an own member's margin counts only the time not lent, the customer's cases are left out, and the
- * engagement shows as "lent to <customer>" with its hours.
+ * engagement shows as "lent to <customer>" with its hours; it unfolds into the cases planned in it
+ * (deadline and hours; the customer's titles only with access to them).
  * Projects unfold into their cases; a case opens with a way back here (decision 2026-12-26): the
  * tab and what is unfolded live in the address, and the scroll position is kept for the way back.
  */
@@ -83,7 +84,8 @@ export function TeamPlanning({ org }: { org: PlanningOrg }) {
       if (isOwn) {
         for (const o of new Set(times.filter((r) => r.org_id).map((r) => r.org_id!))) {
           const rows = times.filter((r) => r.org_id === o);
-          lent.push({ org: o, name: rows[0]!.org_name ?? "", weeks: lentWeeks(rows, weeks) });
+          lent.push({ org: o, name: rows[0]!.org_name ?? "", weeks: lentWeeks(rows, weeks),
+                      load: load.data.filter((l) => l.user_id === id && l.pool_org === o) });
         }
       }
       const perPool = plans.map((p) => weeklyMargins(p, weeks));
@@ -190,6 +192,7 @@ function useViewState(orgId: string) {
         if (n.size) p.set("open", [...n].join(",")); else p.delete("open");
       }),
       /** A case's address, with the way back here; remembers where on the page I was. */
+      orgId,
       newProjectHref: `/planning/team/new?org=${orgId}&from=${encodeURIComponent(url)}`,
       caseHref: (id: string) => `/planning/team/case/${id}?org=${orgId}&from=${encodeURIComponent(url)}`,
       leave: () => sessionStorage.setItem(`scroll:${url}`, String(window.scrollY)),
@@ -214,10 +217,12 @@ function CaseRows({ rows, weeks, view, indent }: { rows: TeamLoadRow[]; weeks: s
     return (
       <tr key={`${l.user_id}:${l.case_id}`} className="bg-zinc-100/60 text-xs text-zinc-600">
         <td className={`py-1 pr-2 ${indent}`}>
-          {l.title ? (
+          {l.title && l.owner_org_id === view.orgId ? (
             <Link href={view.caseHref(l.case_id)} onClick={view.leave} className="text-zinc-800 hover:underline">{l.title}</Link>
+          ) : l.title ? (
+            <span className="text-zinc-800">{l.title}</span>
           ) : (
-            <span className="italic text-zinc-500">{t("planning.hiddenCase")}</span>
+            <span className="italic text-zinc-500">{t("planning.caseAt", { org: l.owner_org_name ?? "" })}</span>
           )}
           {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
         </td>
@@ -270,14 +275,26 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel, view }: {
                 </span>}
               </td>
             </tr>
-            {isOpen && p.lent.map((l) => (
-              <tr key={`lent:${l.org}`} className="bg-zinc-50/60 text-xs text-zinc-600">
-                <td className="py-1 pl-9 pr-2 italic">{t("planning.lentTo", { org: l.name })}</td>
-                <td />
-                {l.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums italic">{m ? format.hoursUp(m) : ""}</td>)}
-                <td colSpan={2} />
-              </tr>
-            ))}
+            {isOpen && p.lent.map((l) => {
+              const sub = `${p.id}/lent:${l.org}`;
+              const subOpen = view.isOpen(sub);
+              return (
+                <Fragment key={`lent:${l.org}`}>
+                  <tr className="bg-zinc-50/60 text-xs text-zinc-600">
+                    <td className="py-1 pl-6 pr-2 italic">
+                      {l.load.length > 0 ? (
+                        <button onClick={() => view.toggle(sub)} className="mr-1 w-4 not-italic text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
+                      ) : <span className="mr-1 inline-block w-4" />}
+                      {t("planning.lentTo", { org: l.name })}
+                    </td>
+                    <td />
+                    {l.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums italic">{m ? format.hoursUp(m) : ""}</td>)}
+                    <td colSpan={2} />
+                  </tr>
+                  {subOpen && <CaseRows rows={l.load} weeks={weeks} view={view} indent="pl-14" />}
+                </Fragment>
+              );
+            })}
             {isOpen && [...groups].map(([key, rows]) => {
               const h = hoursByWeek(rows, weeks);
               const sub = `${p.id}/${key}`;
@@ -347,15 +364,15 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
             </tr>
             {isOpen && members.map((p) => {
               const lentRow = pr.lent ? p.lent.find((l) => l.org === pr.lent) : undefined;
-              const theirs = pr.load.filter((l) => l.user_id === p.id);
+              const theirs = lentRow ? lentRow.load : pr.load.filter((l) => l.user_id === p.id);
               const h = lentRow ? { weeks: lentRow.weeks, later: 0, total: 0 } : hoursByWeek(theirs, weeks);
               const sub = `pr/${pr.key}/${p.id}`;
-              const subOpen = !lentRow && view.isOpen(sub);
+              const subOpen = theirs.length > 0 && view.isOpen(sub);
               return (
                 <Fragment key={p.id}>
                 <tr className="bg-zinc-50/60 text-xs text-zinc-600">
                   <td className="py-1 pl-6 pr-2">
-                    {lentRow ? <span className="mr-1 inline-block w-4" /> : (
+                    {theirs.length === 0 ? <span className="mr-1 inline-block w-4" /> : (
                       <button onClick={() => view.toggle(sub)} className="mr-1 w-4 text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
                     )}
                     {p.name}

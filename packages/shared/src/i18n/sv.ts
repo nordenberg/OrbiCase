@@ -140,6 +140,7 @@ export const sv = {
     teamTotal: "Teamet totalt",
     atOrg: "Hos {{org}}",
     lentTo: "Utlånad till {{org}}",
+    caseAt: "Ärende hos {{org}}",
     backToTeam: "Tillbaka till teamplaneringen",
     openCase: "Ärendets uppgifter",
     teamCaseHelp: "Här ser du ärendets uppgifter, inte beskrivning, tråd eller filer. En ändring skrivs i ärendets tråd: vem som ändrade och vad.",

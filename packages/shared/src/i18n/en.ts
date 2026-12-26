@@ -141,6 +141,7 @@ export const en: Messages = {
     teamTotal: "Team in all",
     atOrg: "At {{org}}",
     lentTo: "Lent to {{org}}",
+    caseAt: "A case at {{org}}",
     backToTeam: "Back to team planning",
     openCase: "The case's details",
     teamCaseHelp: "You see the case's details, not its description, thread or files. A change is written in the case's thread: who changed what.",
