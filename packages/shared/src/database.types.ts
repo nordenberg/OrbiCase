@@ -143,6 +143,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"case_helpers": {
+                  Row: {
+                    "added_by": string | null,"case_id": string,"created_at": string,"minutes": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "added_by"?: string | null,"case_id": string,"created_at"?: string,"minutes": number,"user_id": string
+                  }
+                  Update: {
+                    "added_by"?: string | null,"case_id"?: string,"created_at"?: string,"minutes"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_helpers_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"case_participants": {
                   Row: {
                     "added_at": string,"added_by": string | null,"case_id": string,"notify_email": string | null,"role": string,"user_id": string
@@ -750,6 +770,9 @@ isOneToOne: false
 "local_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"my_case_minutes":
+{ Args: { "p_case": string,"p_user": string }; Returns: number
+                           },
 "my_locale":
 { Args: Record<PropertyKey, never>; Returns: {
               "chosen": string,"org_default": string
@@ -872,6 +895,9 @@ isOneToOne: false
 "search_query":
 { Args: { "p_q": string }; Returns: unknown
                            },
+"set_case_helper":
+{ Args: { "p_case": string,"p_minutes": number,"p_org"?: string,"p_user": string }; Returns: undefined
+                           },
 "set_day_adjustment":
 { Args: { "p_day": string,"p_minutes": number,"p_user": string }; Returns: undefined
                            },
@@ -906,7 +932,7 @@ isOneToOne: false
                            },
 "team_case":
 { Args: { "p_case": string,"p_org": string }; Returns: {
-              "assignee_id": string,"due_date": string,"has_access": boolean,"id": string,"kind": string,"priority": number,"project_title": string,"remaining_minutes": number,"start_date": string,"status": string,"title": string
+              "assignee_id": string,"due_date": string,"has_access": boolean,"helpers": Json,"id": string,"kind": string,"priority": number,"project_title": string,"remaining_minutes": number,"start_date": string,"status": string,"title": string
             }[]
                            },
 "team_load":
@@ -925,7 +951,7 @@ isOneToOne: false
             }[]
                            },
 "team_update_case":
-{ Args: { "p_assignee": string,"p_case": string,"p_due": string,"p_org": string }; Returns: undefined
+{ Args: { "p_assignee": string,"p_case": string,"p_due": string,"p_org": string,"p_remaining": number }; Returns: undefined
                            },
 "thread_page":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_case": string,"p_limit"?: number }; Returns: {

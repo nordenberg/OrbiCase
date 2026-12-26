@@ -76,7 +76,7 @@ select results_eq(
               ('open_report_count'), ('open_reports'), ('planning_load'), ('planning_people'), ('planning_time'),
               ('post_message'), ('purge_event'), ('remove_attachment'),
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
-              ('save_engagement'), ('search_cases'), ('search_posts'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'),
+              ('save_engagement'), ('search_cases'), ('search_posts'), ('set_case_helper'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'),
               ('set_topic_resolved'), ('set_work_cycle'), ('start_planning_trial'), ('subcase_assignees'),
               ('suggest_invite_role'), ('team_case'), ('team_load'), ('team_time'),
               ('team_update_case'), ('topic_to_subcase') $$,

@@ -340,13 +340,29 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
       );
     case "planning_update": {
       // Who changed what from team planning (0036): stored as ids and dates, written here.
-      const ch = (e.metadata ?? {}) as { due_date?: { from: string | null; to: string }; assignee?: { from: string | null; to: string } };
+      const ch = (e.metadata ?? {}) as {
+        due_date?: { from: string | null; to: string }; assignee?: { from: string | null; to: string };
+        remaining?: { from: number | null; to: number };
+      };
       const name = (id: string | null) => (id ? nameOf(t, people, id, me) : t("case.noAssignee"));
       const changes = [
         ch.due_date && t("thread.changeDue", { from: ch.due_date.from ? format.date(ch.due_date.from) : "–", to: format.date(ch.due_date.to) }),
         ch.assignee && t("thread.changeAssignee", { from: name(ch.assignee.from), to: name(ch.assignee.to) }),
+        ch.remaining && t("thread.changeRemaining", { from: format.hours(ch.remaining.from ?? 0), to: format.hours(ch.remaining.to) }),
       ].filter(Boolean).join(", ");
       return <p className="text-xs text-zinc-500">{t("thread.planningUpdate", { who, changes, when: at })}</p>;
+    }
+    case "helper_changed": {
+      const h = (e.metadata ?? {}) as { user_id?: string; from?: number | null; to?: number | null; team?: boolean };
+      const key = h.to == null ? "thread.helperRemoved" : h.from == null ? "thread.helperAdded" : "thread.helperChanged";
+      return (
+        <p className="text-xs text-zinc-500">
+          {t(key, {
+            who, when: at, name: nameOf(t, people, h.user_id ?? null, me),
+            from: format.hours(h.from ?? 0), to: format.hours(h.to ?? 0), via: h.team ? t("thread.viaTeam") : "",
+          })}
+        </p>
+      );
     }
     case "file_added":
     case "file_removed":

@@ -298,7 +298,7 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level
         <StatusBadge status={row.case_status} kind={row.case_kind} />
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
         <span className="w-20 shrink-0 text-right">
-          {row.assignee_id === row.user_id && row.my_remaining_minutes > 0
+          {row.my_remaining_minutes > 0
             ? <RemainingHours minutes={row.my_remaining_minutes} missing={missing} />
             : ""}
         </span>

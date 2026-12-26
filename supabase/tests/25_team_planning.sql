@@ -88,13 +88,13 @@ select is((select title || ' / ' || project_title || ' / ' || has_access from te
     'Delrapport / Projekt Hemlig / false', 'The admin sees the case''s metadata without access to it');
 select is(pg_temp.try($$ select * from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2504') $$), 'not_found',
     'Not a case owned by another organization');
-select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025e1') $$),
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025e1', 300) $$),
     'assignee_needs_access', 'The new assignee must be in the organization');
-select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1') $$),
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1', 300) $$),
     'ok', 'The admin changes deadline and assignee');
 select is((select due_date || ' ' || right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
     '2026-04-15 c1', 'The change is made');
-select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1') $$),
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1', 300) $$),
     'ok', 'Saving without a change');
 select is(pg_temp.try($$ update cases set assignee_id = '00000000-0000-0000-0000-0000000025a1' where id = '00000000-0000-0000-0000-0000000c2502' $$) || ' ' ||
           (select right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),

@@ -26,7 +26,7 @@ export function useInbox(view: InboxTab, sort: InboxSort, scope: InboxScope, me:
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       let query = getSupabase().from("user_inbox_items").select("*").eq("inbox_state", view);
-      if (scope === "mine") query = query.or(`assignee_id.eq.${me},and(assignee_id.is.null,my_role.eq.owner)`);
+      if (scope === "mine") query = query.or(`assignee_id.eq.${me},my_remaining_minutes.gt.0,and(assignee_id.is.null,my_role.eq.owner)`);
       query = sort === "due"
         ? query.order("due_date", { ascending: true, nullsFirst: false }).order("last_activity_at", { ascending: false })
         : query.order("last_activity_at", { ascending: false });
@@ -230,6 +230,7 @@ export function useUpdateCase(id: string) {
       qc.invalidateQueries({ queryKey: ["inbox"] });
       qc.invalidateQueries({ queryKey: ["people", id] });
       qc.invalidateQueries({ queryKey: ["planningLoad"] });
+      qc.invalidateQueries({ queryKey: ["helpers", id] });
     },
   });
 }
@@ -1054,10 +1055,43 @@ export function useTeamLoad(org: string | null | undefined) {
 
 type TeamCaseFn = Database["public"]["Functions"]["team_case"]["Returns"][number];
 /** A case's metadata for the organization's admin (0036) – never its content. */
-export type TeamCase = Omit<TeamCaseFn, "project_title" | "due_date" | "start_date" | "remaining_minutes" | "priority" | "assignee_id"> & {
+export type TeamCase = Omit<TeamCaseFn, "project_title" | "due_date" | "start_date" | "remaining_minutes" | "priority" | "assignee_id" | "helpers"> & {
   project_title: string | null; due_date: string | null; start_date: string | null;
   remaining_minutes: number | null; priority: number | null; assignee_id: string | null;
+  helpers: CaseHelper[];
 };
+/** A resource on a case (0037): a person helping with a number of minutes. */
+export type CaseHelper = { user_id: string; minutes: number };
+
+export function useCaseHelpers(caseId: string) {
+  return useQuery({
+    queryKey: ["helpers", caseId],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("case_helpers").select("user_id, minutes").eq("case_id", caseId).order("created_at");
+      if (error) throw error;
+      return data as CaseHelper[];
+    },
+  });
+}
+
+/** Add, change or remove (minutes 0) a resource; from team planning with the organization. */
+export function useSetCaseHelper(caseId: string, org?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { user: string; minutes: number }) => {
+      const { error } = await getSupabase().rpc("set_case_helper", { p_case: caseId, p_user: p.user, p_minutes: p.minutes, p_org: org });
+      if (error) throw error;
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["helpers", caseId] }),
+      qc.invalidateQueries({ queryKey: ["teamCase"] }),
+      qc.invalidateQueries({ queryKey: ["planningLoad"] }),
+      qc.invalidateQueries({ queryKey: ["inbox"] }),
+      qc.invalidateQueries({ queryKey: eventsKey(caseId) }),
+      qc.invalidateQueries({ queryKey: ["people", caseId] }),
+    ]),
+  });
+}
 
 export function useTeamCase(org: string | null | undefined, id: string) {
   return useQuery({
@@ -1075,14 +1109,18 @@ export function useTeamCase(org: string | null | undefined, id: string) {
 export function useTeamUpdateCase(org: string, id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { due: string; assignee: string }) => {
-      const { error } = await getSupabase().rpc("team_update_case", { p_org: org, p_case: id, p_due: p.due, p_assignee: p.assignee });
+    mutationFn: async (p: { due: string; assignee: string; remaining: number }) => {
+      const { error } = await getSupabase().rpc("team_update_case", {
+        p_org: org, p_case: id, p_due: p.due, p_assignee: p.assignee, p_remaining: p.remaining,
+      });
       if (error) throw error;
     },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ["teamCase", org, id] }),
       qc.invalidateQueries({ queryKey: ["planningLoad"] }),
       qc.invalidateQueries({ queryKey: caseKey(id) }),
+      qc.invalidateQueries({ queryKey: ["helpers", id] }),
+      qc.invalidateQueries({ queryKey: ["inbox"] }),
     ]),
   });
 }

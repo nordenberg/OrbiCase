@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { PRIORITIES } from "@orbicase/shared";
+import { hoursToMinutes, minutesToHours, PRIORITIES } from "@orbicase/shared";
+import { CaseHelpers } from "@/components/case-helpers";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
@@ -81,18 +82,21 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
   const update = useTeamUpdateCase(org, c.id);
   const [due, setDue] = useState(c.due_date ?? "");
   const [assignee, setAssignee] = useState(c.assignee_id ?? "");
+  const [hours, setHours] = useState(minutesToHours(c.remaining_minutes ?? 0));
+  const remaining = hoursToMinutes(hours);
   const [saved, setSaved] = useState(false);
   const isCase = c.kind === "case";
-  const changed = due !== (c.due_date ?? "") || assignee !== (c.assignee_id ?? "");
+  const changed = due !== (c.due_date ?? "") || assignee !== (c.assignee_id ?? "") || (remaining ?? 0) !== (c.remaining_minutes ?? 0);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!due || !assignee) return;
+    if (!due || !assignee || remaining === undefined) return;
     setSaved(false);
-    update.mutate({ due, assignee }, { onSuccess: () => setSaved(true) });
+    update.mutate({ due, assignee, remaining: remaining ?? 0 }, { onSuccess: () => setSaved(true) });
   };
 
   return (
+    <>
     <form onSubmit={submit} className="space-y-3 text-sm">
       <Field label={t("case.dueDate")}>
         <input type="date" required value={due} disabled={!isCase} onChange={(e) => { setDue(e.target.value); setSaved(false); }} className={INPUT} />
@@ -104,7 +108,8 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
         </select>
       </Field>
       <Field label={t("case.remainingHours")}>
-        <span className="tabular-nums">{c.remaining_minutes != null ? format.hoursUp(c.remaining_minutes) : "–"}</span>
+        <input inputMode="decimal" value={hours} disabled={!isCase} onChange={(e) => { setHours(e.target.value); setSaved(false); }}
+          aria-invalid={remaining === undefined} className={`${INPUT} ${remaining === undefined ? "border-red-400" : ""}`} />
       </Field>
       <Field label={t("case.priority")}>
         <span>{c.priority != null ? t(`case.priorityLevel.p${c.priority as (typeof PRIORITIES)[number]}`) : t("case.priorityNone")}</span>
@@ -125,6 +130,13 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
       )}
       {update.isError && <p className="text-xs text-red-600">{errorText(update.error)}</p>}
     </form>
+    {isCase && (
+      <div className="mt-3 border-t border-zinc-200 pt-3">
+        <CaseHelpers caseId={c.id} org={org} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={c.helpers}
+          candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name ?? t("common.unknown") }))} />
+      </div>
+    )}
+    </>
   );
 }
 
