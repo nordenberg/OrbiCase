@@ -59,7 +59,7 @@ function TeamCaseView() {
                 {c.project_title && <p className="text-xs text-zinc-500">{c.project_title}</p>}
                 <h1 className="text-2xl font-semibold">{c.title}</h1>
               </div>
-              <StatusBadge status={c.status} kind={c.kind} />
+              <StatusBadge status={c.status} />
             </div>
             <p className="mt-2 text-xs text-zinc-500">{t("planning.teamCaseHelp")}</p>
             {c.has_access && (
@@ -74,7 +74,7 @@ function TeamCaseView() {
           <Card title={t("planning.addSubcase")}>
             <AddSubcase org={org} parent={c.id} people={people} />
           </Card>
-          {c.kind === "project" && <ProjectFieldsCard projectId={c.id} />}
+          <ProjectFieldsCard projectId={c.id} isMain={!c.project_title} />
           <Card title={t("planning.comment")}>
             <TeamComment org={org} caseId={c.id} />
           </Card>
@@ -95,7 +95,6 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
   const [hours, setHours] = useState(minutesToHours(c.remaining_minutes ?? 0));
   const remaining = hoursToMinutes(hours);
   const [saved, setSaved] = useState(false);
-  const isCase = c.kind === "case";
   const changed = due !== (c.due_date ?? "") || assignee !== (c.assignee_id ?? "") || (remaining ?? 0) !== (c.remaining_minutes ?? 0);
 
   const submit = (e: FormEvent) => {
@@ -109,10 +108,10 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
     <>
     <form onSubmit={submit} className="space-y-3 text-sm">
       <Field label={t("case.dueDate")}>
-        <input type="date" required value={due} disabled={!isCase} onChange={(e) => { setDue(e.target.value); setSaved(false); }} className={INPUT} />
+        <input type="date" required value={due} onChange={(e) => { setDue(e.target.value); setSaved(false); }} className={INPUT} />
       </Field>
       <Field label={t("case.assignee")}>
-        <select required value={assignee} disabled={!isCase} onChange={(e) => { setAssignee(e.target.value); setSaved(false); }} className={INPUT}>
+        <select required value={assignee} onChange={(e) => { setAssignee(e.target.value); setSaved(false); }} className={INPUT}>
           {!assignee && <option value="">{t("case.noAssignee")}</option>}
           {c.assignee_id && !people.some((p) => p.user_id === c.assignee_id) && (
             <option value={c.assignee_id}>{t("planning.notInTeam")}</option>
@@ -121,7 +120,7 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
         </select>
       </Field>
       <Field label={t("case.remainingHours")}>
-        <input inputMode="decimal" value={hours} disabled={!isCase} onChange={(e) => { setHours(e.target.value); setSaved(false); }}
+        <input inputMode="decimal" value={hours} onChange={(e) => { setHours(e.target.value); setSaved(false); }}
           aria-invalid={remaining === undefined} className={`${INPUT} ${remaining === undefined ? "border-red-400" : ""}`} />
       </Field>
       <Field label={t("case.priority")}>
@@ -130,25 +129,19 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
       {c.start_date && (
         <Field label={t("case.startDate")}><span>{format.date(c.start_date)}</span></Field>
       )}
-      {isCase ? (
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={!changed || update.isPending}
-            className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
-            {t("common.save")}
-          </button>
-          {saved && <span className="text-xs text-emerald-700">{t("planning.savedToThread")}</span>}
-        </div>
-      ) : (
-        <p className="text-xs text-zinc-500">{t("planning.onlyCases")}</p>
-      )}
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={!changed || update.isPending}
+          className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+          {t("common.save")}
+        </button>
+        {saved && <span className="text-xs text-emerald-700">{t("planning.savedToThread")}</span>}
+      </div>
       {update.isError && <p className="text-xs text-red-600">{errorText(update.error)}</p>}
     </form>
-    {isCase && (
-      <div className="mt-3 border-t border-zinc-200 pt-3">
-        <CaseHelpers caseId={c.id} org={org} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={c.helpers}
-          candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name ?? t("common.unknown") }))} />
-      </div>
-    )}
+    <div className="mt-3 border-t border-zinc-200 pt-3">
+      <CaseHelpers caseId={c.id} org={org} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={c.helpers}
+        candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name ?? t("common.unknown") }))} />
+    </div>
     </>
   );
 }

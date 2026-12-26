@@ -78,33 +78,33 @@
   { "type": "image", "attrs": { "src": "org_123/files/8f9a2b.webp", "alt": "Skärmklipp" } }
   ```
 
-### C. Ärendeträd & projekt
+### C. Ärendeträd & huvudärenden
 **Allt är ärenden i ett träd.** Det ersätter tre specialbegrepp från ursprungsspecen:
 
 | Tidigare | Nu |
 |---|---|
 | Deluppgift (`case_tasks`) | Underärende med ansvarig, `due_date` och `remaining_minutes` |
 | Batch (`batch_id`) | En knapp i UI som skapar underärenden (se nedan) – inget i datamodellen |
-| Projekt (`projects`) | Ärende med `kind = 'project'` |
+| Projekt (`projects`) | Huvudärende = ärende med underärenden (`0043`; ingen egen typ) |
 
 **Datamodell på `cases`**
 - `parent_case_id` – överordnat ärende (NULL = toppnivå).
 - `root_case_id`, `ancestor_ids uuid[]` (GIN-index), `depth` – denormaliserat så att åtkomst och aggregat inte kräver rekursiva frågor. Max djup 6.
-- `kind` – `'case'` (standard) eller `'project'`.
+- `kind` – bara `'case'` sedan `0043` (kvar för bakåtkompatibilitet).
 - `description_json` – redigerbar beskrivning (Tiptap), inkl. checklista, bilder (storlek ändras genom att dra i hörnet) och tabeller (▦ i verktygsraden; lägg till/ta bort rader och kolumner, kolumnbredd dras med musen).
 - `remaining_minutes` – återstående tid för ansvarig (används av kapacitetsmätaren).
 - `access_mode` och `child_access_default` – se 3.D.
 - Ett underärende har alltid samma `owner_org_id` (och därmed region) som sitt överordnade ärende. Ett helt träd ligger i en region.
 - Flytt av ärende i trädet: räkna om `root_case_id`/`ancestor_ids`/`depth` och åtkomst för hela underträdet i samma transaktion.
 
-**Projekt**
-- Ett projekt är ett ärende som alla andra: ägare, deltagare, tråd, dokument/bilagor, status.
-- Får bara ligga på toppnivå eller under ett annat projekt (delprojekt i flera nivåer). Vanliga ärenden får ligga var som helst.
-- Projektet bär fältinställningarna för sitt underträd i tabellen `project_settings` (en rad per projektärende): `field_schema`, `enabled_standard_fields`, `enable_test_module`. De ligger inte på `cases`, som hålls smal. Ett ärende får sina fält från **närmaste projekt ovanför**; ett delprojekt ärver förälderns fält och kan lägga till egna. Värden i `cases.custom_fields`, validerade mot schemat server-side.
-  - **Projektfält (beslut 2026-12-26, `0042`):** typerna text, tal (med valfri enhet), datum, ja/nej, val ur lista och person (måste ha åtkomst till ärendet). Fält läggs till, döps om och tas bort av projektets ägare och organisationens admin; de gäller projektet och alla ärenden under det, och ett delprojekt visar ärvda fält skrivskyddat. Varje fält har en fast nyckel (`f_` + hex), så att byta namn behåller värdena; typen kan inte ändras. Tas ett fält bort ligger värdena kvar i `custom_fields` men visas inte. Värden sätts en i taget via `set_case_field` av den som får bidra i ärendet; `custom_fields` är inte skrivbar direkt. Bara Growth, Scale och Enterprise (spärr nu): på andra planer visas inga fält och inga kan läggas till. Upp till 50 fält per projekt.
-- Testmodulen (`test_cases`, `test_runs`) pekar på projektärendet i stället för `projects`.
-- Statusfältet är detsamma som för ärenden; UI visar projektanpassade etiketter (t.ex. Aktiv/Pausad/Avslutad).
-- Ett vanligt ärende kan **befordras till projekt** (ändra `kind`) när det växer – inget flyttas eller kopieras. Kräver att ärendet ligger på toppnivå eller under ett projekt.
+**Huvudärenden – inget separat projektbegrepp (beslut 2026-12-26, `0043`)**
+- Ett ärende med underärenden är ett **huvudärende**; "projekt" är bara ett vardagsord för det (t.ex. "+ Nytt projekt" i teamplaneringen). Det finns ingen projektflagga att välja: ett ärende blir huvudärende när det får sitt första underärende. `cases.kind` finns kvar men tillåter bara `'case'`; tidigare projekt gjordes om till vanliga ärenden utan att något data gick förlorat.
+- Ett huvudärende är ett ärende som alla andra: ägare, deltagare, tråd, dokument/bilagor, samma statusar – och **egen tid kvar**. Egen tid och underärendenas tid räknas var för sig i planeringen. För att samma arbete inte ska skrivas in två gånger visar huvudärendet en summeringsrad under Tid kvar: "Eget X h + underärenden Y h = Z h" (öppna underärenden jag ser).
+- Ärenden får ligga var som helst i trädet (max 6 nivåer).
+- Teamplaneringen grupperar arbetet per **översta ärendet** i varje träd som har underärenden; ensamma ärenden hamnar under "Övriga ärenden". Inkorgens `nearest_project_id` är närmaste ärende ovanför (föräldern).
+- Fältinställningarna ligger i tabellen `project_settings` (en rad per ärende som har egna fält; namnet är kvar från tidigare): `field_schema`, senare `enabled_standard_fields`, `enable_test_module`. De ligger inte på `cases`, som hålls smal. Värden i `cases.custom_fields`, validerade server-side.
+  - **Egna fält (beslut 2026-12-26, `0042`/`0043`):** läggs på vilket ärende som helst och gäller **ärendet självt och alla ärenden under det**; ett underärende visar ärvda fält skrivskyddat och kan lägga till egna. Kortet "Fält" visas på huvudärenden (och på ärenden som redan har egna fält). Typerna text, tal (med valfri enhet), datum, ja/nej, val ur lista och person (måste ha åtkomst till ärendet). Fält läggs till, döps om och tas bort av ärendets ägare och organisationens admin (också från teamplaneringen). Varje fält har en fast nyckel (`f_` + hex), så att byta namn behåller värdena; typen kan inte ändras. Tas ett fält bort ligger värdena kvar i `custom_fields` men visas inte. Värden sätts en i taget via `set_case_field` av den som får bidra i ärendet; `custom_fields` är inte skrivbar direkt. Bara Growth, Scale och Enterprise (spärr nu): på andra planer visas inga fält och inga kan läggas till. Upp till 50 fält per ärende.
+- Testmodulen (`test_cases`, `test_runs`) pekar på ett ärende (i praktiken ett huvudärende) i stället för `projects`.
 
 **Fasta attribut på `cases`**
 Tumregel: ett attribut blir fast kolumn bara om (1) databasen måste sortera, filtrera, indexera eller räkna på det, (2) behörigheten bygger på det, (3) det synkas mellan regioner/system eller (4) en affärsregel kontrolleras server-side. Allt annat läggs i `description_json`, `custom_fields` (schema från projektet), underärenden eller händelser. Nya kolumner läggs till när piloten visar att de behövs.

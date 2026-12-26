@@ -1,7 +1,7 @@
 -- Project fields (0042): defined on a project by its owners or the organization's admin, inherited
 -- by everything below, values checked against the type; company plans only.
 
-select plan(21);
+select plan(23);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -39,13 +39,13 @@ insert into organization_members (org_id, user_id, role) values
   ('00000000-0000-0000-0000-0000000029f2', '00000000-0000-0000-0000-0000000029b1', 'member');
 -- Kim's project P with subproject SP and a case C for Lo; a project in a free organization.
 insert into cases (id, owner_org_id, parent_case_id, title, kind, access_mode, assignee_id, created_by) values
-  ('00000000-0000-0000-0000-0000000c2901', '00000000-0000-0000-0000-0000000029f1', null, 'P', 'project', 'owners', null, '00000000-0000-0000-0000-0000000029b1');
+  ('00000000-0000-0000-0000-0000000c2901', '00000000-0000-0000-0000-0000000029f1', null, 'P', 'case', 'owners', null, '00000000-0000-0000-0000-0000000029b1');
 insert into cases (id, owner_org_id, parent_case_id, title, kind, access_mode, assignee_id, created_by) values
-  ('00000000-0000-0000-0000-0000000c2902', '00000000-0000-0000-0000-0000000029f1', '00000000-0000-0000-0000-0000000c2901', 'SP', 'project', 'inherit', null, '00000000-0000-0000-0000-0000000029b1');
+  ('00000000-0000-0000-0000-0000000c2902', '00000000-0000-0000-0000-0000000029f1', '00000000-0000-0000-0000-0000000c2901', 'SP', 'case', 'inherit', null, '00000000-0000-0000-0000-0000000029b1');
 insert into cases (id, owner_org_id, parent_case_id, title, kind, access_mode, assignee_id, created_by) values
   ('00000000-0000-0000-0000-0000000c2903', '00000000-0000-0000-0000-0000000029f1', '00000000-0000-0000-0000-0000000c2902', 'C', 'case', 'inherit',
    '00000000-0000-0000-0000-0000000029c1', '00000000-0000-0000-0000-0000000029b1'),
-  ('00000000-0000-0000-0000-0000000c2904', '00000000-0000-0000-0000-0000000029f2', null, 'Fri', 'project', 'owners', null, '00000000-0000-0000-0000-0000000029b1');
+  ('00000000-0000-0000-0000-0000000c2904', '00000000-0000-0000-0000-0000000029f2', null, 'Fri', 'case', 'owners', null, '00000000-0000-0000-0000-0000000029b1');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000029c1');
 select is(pg_temp.try($$ select set_project_fields('00000000-0000-0000-0000-0000000c2901', '[{"label":"X","type":"text"}]') $$), 'forbidden',
@@ -61,6 +61,11 @@ select is(pg_temp.try($$ select set_project_fields('00000000-0000-0000-0000-0000
     'ok', 'A subproject adds its own');
 select is(pg_temp.try($$ select set_project_fields('00000000-0000-0000-0000-0000000c2904', '[{"label":"X","type":"text"}]') $$), 'plan_required',
     'Only in the company plans');
+
+select is((select string_agg(x ->> 'label', ' ') from jsonb_array_elements(case_fields('00000000-0000-0000-0000-0000000c2902')) x),
+    'Kund Belopp Miljö Start Granskare Klar', 'A case''s own fields apply to itself too (0043)');
+select is((select string_agg(x ->> 'label', ' ') from jsonb_array_elements(project_fields('00000000-0000-0000-0000-0000000c2902') -> 'inherited') x),
+    'Kund Belopp Miljö Start', 'Inherited are only the fields from above');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000029c1');
 select is((select string_agg(x ->> 'label', ' ') from jsonb_array_elements(case_fields('00000000-0000-0000-0000-0000000c2903')) x),

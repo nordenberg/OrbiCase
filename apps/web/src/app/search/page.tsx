@@ -93,7 +93,7 @@ function SearchView() {
                       </span>
                       <span className="flex shrink-0 items-center gap-2 text-xs">
                         <DueDate date={c.due_date} />
-                        <StatusBadge status={c.status} kind={c.kind} />
+                        <StatusBadge status={c.status} />
                       </span>
                     </Link>
                   </li>

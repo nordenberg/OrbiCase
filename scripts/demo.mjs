@@ -124,7 +124,7 @@ async function create(db, admin) {
   const project = {};
   for (const [key, o, title] of PROJECTS) {
     project[key] = { org: o, id: (await db.query(
-      `insert into cases (owner_org_id, title, kind, access_mode, created_by) values ($1, $2, 'project', 'org', $3) returning id`,
+      `insert into cases (owner_org_id, title, kind, access_mode, created_by) values ($1, $2, 'case', 'org', $3) returning id`,
       [org[o], title, o === "firm" ? user.anna : user.cecilia])).rows[0].id };
   }
   for (const [p, who, title, days, hours, prio] of CASES) {

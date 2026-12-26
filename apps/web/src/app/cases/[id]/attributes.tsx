@@ -6,7 +6,7 @@ import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, t
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useMyPlanningOn, usePlan } from "@/lib/planning";
 import { CaseHelpers } from "@/components/case-helpers";
-import { useCase, useCaseFields, useCaseHelpers, useMe, usePeople, useSetCaseField, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useCase, useCaseFields, useCaseHelpers, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
 import type { Json } from "@orbicase/shared";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
@@ -26,7 +26,7 @@ export function Attributes({ c }: { c: CaseRow }) {
   const helpers = useCaseHelpers(c.id).data ?? [];
   const [more, setMore] = useState(Boolean(c.start_date));
   const save = (patch: CasePatch) => update.mutate(patch);
-  const isProject = c.kind === "project";
+  const subs = useSubcases(c.id).data ?? [];
 
   return (
     <section className="space-y-3 text-sm">
@@ -37,7 +37,7 @@ export function Attributes({ c }: { c: CaseRow }) {
           className={INPUT}
         >
           {CASE_STATUSES.map((s) => (
-            <option key={s} value={s}>{t(statusKey(s, c.kind))}</option>
+            <option key={s} value={s}>{t(statusKey(s))}</option>
           ))}
         </select>
       </Field>
@@ -67,15 +67,12 @@ export function Attributes({ c }: { c: CaseRow }) {
       </Field>
       {me && c.assignee_id === me && <DeadlineMargin caseId={c.id} me={me} />}
 
-      {!isProject && (
-        <Field label={t("case.remainingHours")}>
-          <HoursInput key={c.remaining_minutes ?? "none"} minutes={c.remaining_minutes} onSave={(m) => save({ remaining_minutes: m })} />
-        </Field>
-      )}
-      {!isProject && (
-        <CaseHelpers caseId={c.id} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={helpers}
-          candidates={people.map((p) => ({ user_id: p.user_id, name: p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown")) }))} />
-      )}
+      <Field label={t("case.remainingHours")}>
+        <HoursInput key={c.remaining_minutes ?? "none"} minutes={c.remaining_minutes} onSave={(m) => save({ remaining_minutes: m })} />
+      </Field>
+      {subs.length > 0 && <TreeTotal own={c.remaining_minutes ?? 0} subs={subs} />}
+      <CaseHelpers caseId={c.id} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={helpers}
+        candidates={people.map((p) => ({ user_id: p.user_id, name: p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown")) }))} />
 
       <Field label={t("case.priority")}>
         <select
@@ -108,7 +105,7 @@ export function Attributes({ c }: { c: CaseRow }) {
 
       <CaseFieldValues c={c} people={people} me={me ?? undefined} />
 
-      {!c.assignee_id && !isProject && <p className="text-xs text-zinc-400">{t("case.defaultsHint")}</p>}
+      {!c.assignee_id && <p className="text-xs text-zinc-400">{t("case.defaultsHint")}</p>}
       {update.isError && <p className="text-xs text-red-600">{errorText(update.error)}</p>}
     </section>
   );
@@ -242,5 +239,20 @@ function TextValue({ value, numeric, onSave }: { value: string; numeric?: boolea
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
       className={INPUT}
     />
+  );
+}
+
+/**
+ * A main case's time: its own plus the open subcases' (the ones I see), so the same work is not
+ * entered twice – once on the main case and again on the subcases (decision 2026-12-26).
+ */
+function TreeTotal({ own, subs }: { own: number; subs: { status: string; remaining_minutes: number | null }[] }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const below = subs.filter((s) => s.status === "open" || s.status === "waiting").reduce((sum, s) => sum + (s.remaining_minutes ?? 0), 0);
+  return (
+    <p className="text-xs text-zinc-500">
+      {t("case.treeTotal", { own: format.hours(own), below: format.hours(below), total: format.hours(own + below) })}
+    </p>
   );
 }

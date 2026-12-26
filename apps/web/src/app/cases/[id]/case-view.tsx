@@ -36,6 +36,7 @@ export function CaseView() {
 
   // Live: others' changes show up by themselves; something new in the thread while I look at it is read.
   useLiveCase(id, () => markRead({ case_id: id, is_unread: false }));
+  const subcases = useSubcases(id);
 
   return (
     <main className={`${PAGE} py-6`}>
@@ -59,10 +60,9 @@ export function CaseView() {
             <Card>
               <div className="flex items-start justify-between gap-4">
                 <h1 className="text-2xl font-semibold">{c.title}</h1>
-                <StatusBadge status={c.status} kind={c.kind} />
+                <StatusBadge status={c.status} />
               </div>
               <p className="mt-2 text-xs text-zinc-500">
-                {c.kind === "project" ? `${t("common.project")} · ` : ""}
                 {t("case.created", { date: format.dateTimeLong(c.created_at) })}
               </p>
             </Card>
@@ -72,14 +72,14 @@ export function CaseView() {
             ) : (
               <Card><p className="text-sm text-zinc-500">{t("case.maxDepth")}</p></Card>
             )}
-            <Thread caseId={c.id} kind={c.kind} orgId={c.owner_org_id} />
+            <Thread caseId={c.id} orgId={c.owner_org_id} />
           </div>
 
           <aside className="space-y-4">
             <Card title={t("case.details")}>
               <Attributes c={c} />
             </Card>
-            {c.kind === "project" && <ProjectFieldsCard projectId={c.id} />}
+            <ProjectFieldsCard projectId={c.id} isMain={(subcases.data?.length ?? 0) > 0} />
             <People caseId={c.id} />
             <Files caseId={c.id} />
           </aside>
@@ -241,12 +241,11 @@ function SubRow({ r, who, count = 0, doneCount = 0, isOpen = false, onToggle, la
           <span className={`hover:underline ${finished ? "line-through" : ""}`}>{r.title}</span>
         </span>
         {count > 0 && <span className="shrink-0 text-xs text-zinc-400">{doneCount}/{count}</span>}
-        {r.kind === "project" && <span className="shrink-0 text-xs text-zinc-500">{t("common.project")}</span>}
       </Link>
       <span className="truncate text-xs text-zinc-600" title={who}>{who}</span>
       <DueDate date={finished ? null : r.due_date} className="text-right text-xs" />
       <span className="text-right text-xs text-zinc-600">{!finished && hours ? t("case.hoursValue", { hours }) : ""}</span>
-      <span className="text-right"><StatusBadge status={r.status} kind={r.kind} /></span>
+      <span className="text-right"><StatusBadge status={r.status} /></span>
     </div>
   );
 }

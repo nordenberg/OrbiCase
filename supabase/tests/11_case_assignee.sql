@@ -25,7 +25,7 @@ insert into cases (id, owner_org_id, title) values
   ('00000000-0000-0000-0000-0000000c0701', '00000000-0000-0000-0000-0000000007f1', 'Anteckning'),
   ('00000000-0000-0000-0000-0000000c0702', '00000000-0000-0000-0000-0000000007f1', 'Uppgift');
 insert into cases (id, owner_org_id, title, kind) values
-  ('00000000-0000-0000-0000-0000000c0703', '00000000-0000-0000-0000-0000000007f1', 'Projekt', 'project');
+  ('00000000-0000-0000-0000-0000000c0703', '00000000-0000-0000-0000-0000000007f1', 'Projekt', 'case');
 
 select results_eq($$ select due_date, remaining_minutes from cases where id = '00000000-0000-0000-0000-0000000c0701' $$,
     $$ values (null::date, null::int) $$, 'Without an assignee the fields stay empty');
@@ -50,8 +50,8 @@ select results_eq($$ select due_date, remaining_minutes from cases where id = '0
     $$ values ('2027-03-01'::date, 120) $$, 'Only empty fields are filled');
 
 update cases set assignee_id = '00000000-0000-0000-0000-0000000007a1' where id = '00000000-0000-0000-0000-0000000c0703';
-select results_eq($$ select due_date, remaining_minutes from cases where id = '00000000-0000-0000-0000-0000000c0703' $$,
-    $$ values (null::date, null::int) $$, 'Projects get no defaults');
+select results_eq($$ select due_date is not null, remaining_minutes from cases where id = '00000000-0000-0000-0000-0000000c0703' $$,
+    $$ values (true, 120) $$, 'A main case gets the defaults like any case (0043)');
 
 -- The assignee must already have access
 select throws_ok($$ update cases set assignee_id = '00000000-0000-0000-0000-0000000007c1'

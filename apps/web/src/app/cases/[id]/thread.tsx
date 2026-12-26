@@ -32,7 +32,7 @@ function nameOf(t: TFunction, people: Person[], id: string | null, myId: string 
  * The thread (3.B, decision 2026-12-21): topics with one level of replies, latest activity on top.
  * Topics can be marked as resolved and turned into subcases.
  */
-export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; orgId: string }) {
+export function Thread({ caseId, orgId }: { caseId: string; orgId: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const me = useMe().data;
@@ -40,7 +40,7 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
   const thread = useThread(caseId);
   const people = (usePeople(caseId).data ?? []) as Person[];
   const items = buildThread<Ev, TopicState>(thread.events, thread.topics);
-  const ctx = { caseId, kind, me, people, isAdmin };
+  const ctx = { caseId, me, people, isAdmin };
 
   return (
     <Card title={t("thread.title")} bodyClassName="bg-zinc-100">
@@ -74,7 +74,7 @@ export function Thread({ caseId, kind, orgId }: { caseId: string; kind: string; 
   );
 }
 
-type Ctx = { caseId: string; kind: string; me: string | null | undefined; people: Person[]; isAdmin: boolean };
+type Ctx = { caseId: string; me: string | null | undefined; people: Person[]; isAdmin: boolean };
 
 function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev[]; state: TopicState | null }) {
   const { caseId, me, people } = ctx;
@@ -301,7 +301,7 @@ function History({ eventId, caseId, isAdmin }: { eventId: string; caseId: string
 }
 
 /** Events that are not posts: status change, resolved/reopened, converted, origin. */
-function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
+function SystemLine({ e, me, people }: Ctx & { e: Ev }) {
   const { t } = useTranslation();
   const format = useFormat();
   const who = nameOf(t, people, e.actor_id, me);
@@ -311,7 +311,7 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
     case "status_change":
       return (
         <p className="text-xs text-zinc-500">
-          <Trans i18nKey="thread.statusChanged" values={{ who, status: t(statusKey(meta.to ?? "", kind)), when: at }} components={{ b: <strong /> }} />
+          <Trans i18nKey="thread.statusChanged" values={{ who, status: t(statusKey(meta.to ?? "")), when: at }} components={{ b: <strong /> }} />
         </p>
       );
     case "topic_resolved":

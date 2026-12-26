@@ -12,11 +12,12 @@ const INPUT = "rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm";
 const splitOptions = (s: string) => s.split(",").map((o) => o.trim()).filter(Boolean);
 
 /**
- * A project's fields (3.C, 0042): the ones it inherits from projects above, and its own – which
- * its owners and the organization's admin add, rename and remove. A field's type is locked.
- * The whole list is saved at once; the database checks it.
+ * A case's own fields (3.C, 0042, 0043): they apply to it and every case below it. Shows the
+ * ones inherited from above too. Its owners and the organization's admin add, rename and remove
+ * them; a field's type is locked. The whole list is saved at once; the database checks it.
+ * Without own fields the card is shown only where fields make sense: on a main case.
  */
-export function ProjectFieldsCard({ projectId }: { projectId: string }) {
+export function ProjectFieldsCard({ projectId, isMain }: { projectId: string; isMain: boolean }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const info = useProjectFields(projectId);
@@ -25,6 +26,7 @@ export function ProjectFieldsCard({ projectId }: { projectId: string }) {
   if (info.isError) return null;
   if (!d) return null;
   const own = d.own;
+  if (own.length === 0 && (!isMain || !d.can_edit)) return null;
   const commit = (next: ProjectField[]) => save.mutate(next);
 
   return (

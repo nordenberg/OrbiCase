@@ -1,7 +1,7 @@
 -- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
 -- consultants show only with the engagement.
 
-select plan(25);
+select plan(26);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -46,7 +46,7 @@ values ('00000000-0000-0000-0000-0000000025c1', '00000000-0000-0000-0000-0000000
 
 -- A project at Team25 that only Kim is in, with a case for Kim; Lo's case here and at Lan25.
 insert into cases (id, owner_org_id, title, kind, access_mode, created_by) values
-  ('00000000-0000-0000-0000-0000000c2501', '00000000-0000-0000-0000-0000000025f1', 'Projekt Hemlig', 'project', 'owners', '00000000-0000-0000-0000-0000000025b1');
+  ('00000000-0000-0000-0000-0000000c2501', '00000000-0000-0000-0000-0000000025f1', 'Projekt Hemlig', 'case', 'owners', '00000000-0000-0000-0000-0000000025b1');
 insert into cases (id, owner_org_id, parent_case_id, title, access_mode, assignee_id, due_date, remaining_minutes, created_by) values
   ('00000000-0000-0000-0000-0000000c2502', '00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2501', 'Delrapport', 'inherit',
    '00000000-0000-0000-0000-0000000025b1', '2026-04-10', 300, '00000000-0000-0000-0000-0000000025b1');
@@ -66,6 +66,9 @@ select is((select string_agg(distinct right(t.user_id::text, 2) || ':' || t.is_o
 select is((select coalesce(title, '-') || ' / ' || project_title from team_load('00000000-0000-0000-0000-0000000025f1')
             where case_id = '00000000-0000-0000-0000-0000000c2502'),
     'Delrapport / Projekt Hemlig', 'The admin sees the project''s name and the titles of the organization''s cases (0036)');
+select is((select coalesce(project_id::text, 'none') from team_load('00000000-0000-0000-0000-0000000025f1')
+            where case_id = '00000000-0000-0000-0000-0000000c2503'),
+    'none', 'A lone case without subcases is not grouped under a project (0043)');
 select is((select count(*)::int from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'), 1,
     'The consultant: only the case here, not the one at home');
 select is((select right(pool_org::text, 2) from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'),

@@ -47,11 +47,11 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 /** Status as a coloured label: open blue, waiting yellow, resolved green, closed grey. */
-export function StatusBadge({ status, kind = "case" }: { status: string; kind?: string }) {
+export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLE[status] ?? STATUS_STYLE.open}`}>
-      {t(statusKey(status, kind))}
+      {t(statusKey(status))}
     </span>
   );
 }

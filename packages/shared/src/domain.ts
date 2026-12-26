@@ -12,13 +12,14 @@ export type CaseStatus = (typeof CASE_STATUSES)[number];
 export const ACCESS_MODES = ["inherit", "org", "owners"] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
 
-export type CaseKind = "case" | "project";
+/** Every case is a plain case; a main case is one with subcases (0043). */
+export type CaseKind = "case";
 export type Priority = 1 | 2 | 3;
 
-/** Translation key for a status label. Projects have their own labels (3.C). */
-export function statusKey(status: string, kind: string = "case") {
+/** Translation key for a status label. */
+export function statusKey(status: string) {
   const s = (CASE_STATUSES as readonly string[]).includes(status) ? (status as CaseStatus) : "open";
-  return kind === "project" ? (`status.project.${s}` as const) : (`status.case.${s}` as const);
+  return `status.case.${s}` as const;
 }
 
 export const CASE_TITLE_MAX = 500;

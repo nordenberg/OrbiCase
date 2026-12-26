@@ -56,7 +56,7 @@ insert into organization_members (org_id, user_id, role) values
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 
 select lives_ok($$ insert into cases (id, owner_org_id, kind, title)
-    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000f1', 'project', 'Webbplats') $$,
+    values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000f1', 'case', 'Webbplats') $$,
     'A member creates a top-level project');
 select lives_ok($$ insert into cases (id, parent_case_id, title)
     values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000a1', 'Design') $$,
@@ -146,10 +146,10 @@ select is((select count(*)::int from user_inbox_items), 1, 'The guest has one in
 select ok((select is_unread from user_inbox_items limit 1), 'The row is unread when someone else invited');
 select pg_temp.logout();
 
--- Project rules and moves
+-- Kinds and moves
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
-select throws_ok($$ insert into cases (parent_case_id, kind, title) values ('00000000-0000-0000-0000-0000000000c1', 'project', 'x') $$,
-    'P0001', 'project_must_be_top_or_under_project', 'A project may not sit under a plain case');
+select throws_ok($$ insert into cases (owner_org_id, kind, title) values ('00000000-0000-0000-0000-0000000000f1', 'project', 'x') $$,
+    '23514', null, 'There is no separate project kind (0043): a main case is a case with subcases');
 select lives_ok($$ update cases set parent_case_id = '00000000-0000-0000-0000-0000000000c3' where id = '00000000-0000-0000-0000-0000000000c2' $$,
     'An owner moves Budget under Lönesättning');
 select throws_ok($$ update cases set parent_case_id = '00000000-0000-0000-0000-0000000000ca' where id = '00000000-0000-0000-0000-0000000000c3' $$,

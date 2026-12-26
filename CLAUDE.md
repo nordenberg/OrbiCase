@@ -13,7 +13,7 @@ Händelsestyrd ersättare för ostrukturerade e-posttrådar i samarbeten över o
 - **Öppna frågor som blockerar:** namn och domän (före e-postbryggan, steg 3). Se avsnitt 5.
 
 ## Kärnan i en mening per begrepp
-- **Allt är ett ärende** i ett träd: inköpslista, skoluppgift och projekt med delprojekt. Projekt = ärende med `kind = 'project'`. Inga deluppgifter, batcher eller separata projekt.
+- **Allt är ett ärende** i ett träd: inköpslista, skoluppgift och projekt med delprojekt. Ett ärende med underärenden är ett huvudärende ("projekt" i vardagsspråk) – ingen egen projekttyp (`0043`). Inga deluppgifter, batcher eller separata projekt.
 - **Global inkorg:** en JOIN-fri rad per ärende jag är direkt inblandad i; två vyer av samma rader – lista (vad är nytt) och projektvy (träd per huvudärende); flera e-postidentiteter på samma konto.
 - **Åtkomst:** arv från överordnat ärende som standard, lägen `inherit`/`org`/`owners`, urklickning, ägare ovanför ser alltid.
 - **E-postbrygga:** externa utan konto deltar via e-post (vilande konto); okända avsändare hamnar i för-inkorgen.

@@ -37,7 +37,7 @@ insert into organization_members (org_id, user_id, role) values
   ('00000000-0000-0000-0000-0000000027f2', '00000000-0000-0000-0000-0000000027d1', 'admin');
 -- Kim's project, which only Kim sees; a case at another organization.
 insert into cases (id, owner_org_id, title, kind, access_mode, created_by) values
-  ('00000000-0000-0000-0000-0000000c2701', '00000000-0000-0000-0000-0000000027f1', 'Kims projekt', 'project', 'owners', '00000000-0000-0000-0000-0000000027b1'),
+  ('00000000-0000-0000-0000-0000000c2701', '00000000-0000-0000-0000-0000000027f1', 'Kims projekt', 'case', 'owners', '00000000-0000-0000-0000-0000000027b1'),
   ('00000000-0000-0000-0000-0000000c2702', '00000000-0000-0000-0000-0000000027f2', 'Annans', 'case', 'owners', '00000000-0000-0000-0000-0000000027d1');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000027b1');
