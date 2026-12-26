@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { planByPool, planningRange, todayIso, type PoolPlan } from "@orbicase/shared";
 import { useMyPlanningOrgs, usePlanningEnabled, usePlanningLoad, usePlanningTime } from "@/lib/queries";
 
@@ -17,9 +17,12 @@ export function usePlan(user: string | null | undefined, org: string | null = nu
   const load = usePlanningLoad(user, org, Boolean(today));
   const range = today ? planningRange(today, load.data ?? [], WEEKS_AHEAD) : { from: "", to: "" };
   const time = usePlanningTime(user, range.from, range.to, org, Boolean(today) && load.isSuccess);
+  // Calculated at low priority: the page (the cases) renders first, the plan follows (planning is secondary).
+  const timeData = useDeferredValue(time.data);
+  const loadData = useDeferredValue(load.data);
   const plans = useMemo(
-    () => (today && time.data && load.data ? planByPool(time.data, load.data, today) : null),
-    [time.data, load.data, today],
+    () => (today && timeData && loadData ? planByPool(timeData, loadData, today) : null),
+    [timeData, loadData, today],
   );
   return { plans, load: load.data ?? [], error: load.error ?? time.error, today };
 }

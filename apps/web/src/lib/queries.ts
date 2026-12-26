@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { canSearch, type Database, type InboxItem, type InboxSort, type Json } from "@orbicase/shared";
 import { getSupabase } from "./supabase/client";
 
@@ -229,7 +229,7 @@ export function useUpdateCase(id: string) {
       qc.invalidateQueries({ queryKey: ["subcases"] });
       qc.invalidateQueries({ queryKey: ["inbox"] });
       qc.invalidateQueries({ queryKey: ["people", id] });
-      qc.invalidateQueries({ queryKey: ["planningLoad"] });
+      refreshPlanning(qc, "soon");
       qc.invalidateQueries({ queryKey: ["helpers", id] });
     },
   });
@@ -982,6 +982,7 @@ export type PlanningPerson = Omit<Database["public"]["Functions"]["planning_peop
 export function usePlanningTime(user: string | null | undefined, from: string, to: string, org?: string | null, enabled = true) {
   return useQuery({
     queryKey: ["planningTime", user, from, to, org ?? null],
+    ...PLANNING_QUERY,
     enabled: Boolean(user) && enabled,
     queryFn: async () => {
       const { data, error } = await getSupabase().rpc("planning_time",
@@ -995,6 +996,7 @@ export function usePlanningTime(user: string | null | undefined, from: string, t
 export function usePlanningLoad(user: string | null | undefined, org?: string | null, enabled = true) {
   return useQuery({
     queryKey: ["planningLoad", user, org ?? null],
+    ...PLANNING_QUERY,
     enabled: Boolean(user) && enabled,
     queryFn: async () => {
       const { data, error } = await getSupabase().rpc("planning_load", { p_user: user!, ...(org ? { p_org: org } : {}) });
@@ -1044,6 +1046,7 @@ export type TeamTimeRow = Omit<Database["public"]["Functions"]["team_time"]["Ret
 export function useTeamLoad(org: string | null | undefined) {
   return useQuery({
     queryKey: ["planningLoad", "team", org],
+    ...PLANNING_QUERY,
     enabled: Boolean(org),
     queryFn: async () => {
       const { data, error } = await getSupabase().rpc("team_load", { p_org: org! });
@@ -1085,7 +1088,7 @@ export function useSetCaseHelper(caseId: string, org?: string) {
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ["helpers", caseId] }),
       qc.invalidateQueries({ queryKey: ["teamCase"] }),
-      qc.invalidateQueries({ queryKey: ["planningLoad"] }),
+      refreshPlanning(qc, "soon"),
       qc.invalidateQueries({ queryKey: ["inbox"] }),
       qc.invalidateQueries({ queryKey: eventsKey(caseId) }),
       qc.invalidateQueries({ queryKey: ["people", caseId] }),
@@ -1137,7 +1140,7 @@ export function useTeamCreateProject(org: string) {
       }
       return id as string;
     },
-    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["planningLoad"] }), qc.invalidateQueries({ queryKey: ["inbox"] })]),
+    onSettled: () => Promise.all([refreshPlanning(qc, "soon"), qc.invalidateQueries({ queryKey: ["inbox"] })]),
   });
 }
 
@@ -1154,7 +1157,7 @@ export function useTeamAddSubcase(org: string, parent: string) {
       return data as string;
     },
     onSettled: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["planningLoad"] }), qc.invalidateQueries({ queryKey: ["inbox"] }),
+      refreshPlanning(qc, "soon"), qc.invalidateQueries({ queryKey: ["inbox"] }),
       qc.invalidateQueries({ queryKey: ["subcases"] }),
     ]),
   });
@@ -1184,7 +1187,7 @@ export function useTeamUpdateCase(org: string, id: string) {
     },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: ["teamCase", org, id] }),
-      qc.invalidateQueries({ queryKey: ["planningLoad"] }),
+      refreshPlanning(qc, "soon"),
       qc.invalidateQueries({ queryKey: caseKey(id) }),
       qc.invalidateQueries({ queryKey: ["helpers", id] }),
       qc.invalidateQueries({ queryKey: ["inbox"] }),
@@ -1195,6 +1198,7 @@ export function useTeamUpdateCase(org: string, id: string) {
 export function useTeamTime(org: string | null | undefined, from: string, to: string, enabled = true) {
   return useQuery({
     queryKey: ["planningTime", "team", org, from, to],
+    ...PLANNING_QUERY,
     enabled: Boolean(org) && Boolean(from) && enabled,
     queryFn: async () => {
       const { data, error } = await getSupabase().rpc("team_time", { p_org: org!, p_from: from, p_to: to });
@@ -1254,4 +1258,36 @@ export function useSysChange() {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["sysOrgs"] }),
   });
+}
+
+// ----------------------------------------------------------------------------
+// Planning is secondary (decision 2026-12-26): it may lag, the cases may not
+// ----------------------------------------------------------------------------
+/**
+ * Planning reads stay fresh for a while and keep showing the last result while a new one comes;
+ * they never hold up a page.
+ */
+const PLANNING_QUERY = { staleTime: 30_000, placeholderData: keepPreviousData } as const;
+
+let soonTimer: ReturnType<typeof setTimeout> | null = null;
+let lazyTimer: ReturnType<typeof setTimeout> | null = null;
+let lastLazy = 0;
+
+/**
+ * After a change to cases: the planning is marked out of date at once (a page opened next fetches
+ * it), but what is on screen is fetched again later, once for many changes – "soon" after my own
+ * change (2 s after the last one), "lazy" after others' (at most every 30 s). So a burst of case
+ * updates never turns into a burst of planning calculations.
+ */
+export function refreshPlanning(qc: QueryClient, when: "soon" | "lazy") {
+  void qc.invalidateQueries({ queryKey: ["planningLoad"], refetchType: "none" });
+  const run = () => { void qc.refetchQueries({ queryKey: ["planningLoad"], type: "active" }); };
+  if (when === "soon") {
+    if (soonTimer) clearTimeout(soonTimer);
+    soonTimer = setTimeout(() => { soonTimer = null; run(); }, 2_000);
+    return;
+  }
+  if (lazyTimer) return;
+  const wait = Math.max(5_000, lastLazy + 30_000 - Date.now());
+  lazyTimer = setTimeout(() => { lazyTimer = null; lastLazy = Date.now(); run(); }, wait);
 }

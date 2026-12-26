@@ -50,7 +50,8 @@ export default function InboxPage() {
   const me = useMe().data;
   const inbox = useInbox(tab, sort, scope, me);
   // With planning: what does not fit before its deadline, and the lowest margin (3.H.3).
-  const plan = usePlan(me, null, useMyPlanningOn(me));
+  // Planning is secondary: fetched once the cases are shown.
+  const plan = usePlan(me, null, useMyPlanningOn(me) && inbox.isSuccess);
   const missing = useMemo(() => missingOf(plan.plans), [plan.plans]);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();

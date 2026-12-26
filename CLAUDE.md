@@ -66,6 +66,7 @@ Läs den del som berör uppgiften innan du ändrar kod eller migrationer. Avsnit
 2. **Utskick i TypeScript, inte i PL/pgSQL.** Triggers gör bara två saker: håller data konsistent i samma transaktion (t.ex. `ancestor_ids`, låst deadline på tidpooler, skribentens egen inkorgsrad) och lägger ett jobb i kön. All fan-out – andras inkorgsrader, lyft, sammanställningar, `case_access`-omräkning, notiser, e-post, regionsynk – görs av `apps/worker`. Koden blir typad, testbar och delad.
 3. **Realtid via Broadcast, inte `postgres_changes`.** `postgres_changes` kontrollerar RLS per prenumerant och ändring och skalar dåligt. Workern (eller `realtime.broadcast_changes` från databasen) skickar på privata kanaler: `user:{user_id}` för inkorg/kapacitet och `case:{case_id}` för tråden. Kanalbehörighet via Realtime Authorization (RLS på `realtime.messages`).
 4. **JOIN-fria läsvägar** för inkorg och kapacitet (denormaliserat, inkrementellt uppdaterat).
+5. **Planeringen är sekundär** (avsnitt 7): ärendena uppdateras blixtsnabbt, planeringsdata får släpa efter. Inga marginalberäkningar i skrivvägen; i appen hämtas och räknas planeringen efter ärendena och samlat (`refreshPlanning`), aldrig vid varje ändring.
 
 ### Hosting & driftfrågor
 - Supabase Cloud körs på AWS. Kräver en kommun Azure eller svensk drift kan Supabase köras självhostat (t.ex. Azure) – med eget driftansvar. Ha ett svar klart före första upphandlingen; bygg inget som låser oss till Supabase Cloud-specifika funktioner utan att notera det.

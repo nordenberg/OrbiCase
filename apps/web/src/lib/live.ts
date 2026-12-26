@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { caseChannel, livePart, userChannel, LIVE_PARTS, type LivePart, type LiveTransport } from "@orbicase/shared";
+import { refreshPlanning } from "./queries";
 import { getSupabase } from "./supabase/client";
 
 /** LiveTransport over Supabase Realtime Broadcast, private channels (who may listen: migration 0027). */
@@ -100,7 +101,7 @@ export function useLiveInbox(userId: string | null | undefined) {
   useLiveChannel(userId ? userChannel(userId) : null, (parts) => {
     if (parts.has("inbox")) {
       void qc.invalidateQueries({ queryKey: ["inbox"] });
-      void qc.invalidateQueries({ queryKey: ["planningLoad"] }); // deadlines and time left may have changed
+      refreshPlanning(qc, "lazy"); // deadlines and time left may have changed – planning may lag
     }
   });
 }
