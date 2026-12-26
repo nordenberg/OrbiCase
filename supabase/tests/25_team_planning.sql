@@ -1,7 +1,7 @@
 -- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
 -- consultants show only with the engagement.
 
-select plan(10);
+select plan(11);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -76,6 +76,8 @@ select is((select string_agg(coalesce(right(org_id::text, 2), 'free') || ':' || 
 select is((select string_agg(coalesce(right(org_id::text, 2), 'free') || ':' || minutes, ' ')
              from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') where user_id = '00000000-0000-0000-0000-0000000025b1'),
     'free:480', 'An own member''s whole time');
+select is((select distinct org_name from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30')
+            where user_id = '00000000-0000-0000-0000-0000000025c1'), 'Team25', 'Time rows carry the engagement''s organization');
 select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-01-01', '2027-06-01') $$), 'invalid',
     'At most 400 days');
 select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f4') $$), 'planning_not_included',

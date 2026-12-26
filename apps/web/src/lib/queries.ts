@@ -1036,8 +1036,8 @@ export type TeamLoadRow = Omit<Database["public"]["Functions"]["team_load"]["Ret
   title: string | null; pool_org: string | null; project_id: string | null; project_title: string | null;
   due_date: string | null; start_date: string | null; priority: number | null; owner_org_name: string | null;
 };
-export type TeamTimeRow = Omit<Database["public"]["Functions"]["team_time"]["Returns"][number], "org_id" | "wanted"> & {
-  org_id: string | null; wanted: number | null;
+export type TeamTimeRow = Omit<Database["public"]["Functions"]["team_time"]["Returns"][number], "org_id" | "org_name" | "wanted"> & {
+  org_id: string | null; org_name: string | null; wanted: number | null;
 };
 
 export function useTeamLoad(org: string | null | undefined) {

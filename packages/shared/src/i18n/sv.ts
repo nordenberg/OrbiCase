@@ -139,6 +139,7 @@ export const sv = {
     lowest: "Lägsta",
     teamTotal: "Teamet totalt",
     atOrg: "Hos {{org}}",
+    lentTo: "Utlånad till {{org}}",
     otherCases: "Övriga ärenden",
     peopleCount_one: "{{count}} person",
     peopleCount_other: "{{count}} personer",

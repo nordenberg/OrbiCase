@@ -916,7 +916,7 @@ isOneToOne: false
                            },
 "team_time":
 { Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: {
-              "day": string,"effective": number,"minutes": number,"org_id": string,"user_id": string,"wanted": number
+              "day": string,"effective": number,"minutes": number,"org_id": string,"org_name": string,"user_id": string,"wanted": number
             }[]
                            },
 "thread_page":
