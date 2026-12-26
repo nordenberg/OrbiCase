@@ -9,7 +9,9 @@
     "db:push": "node scripts/db.mjs push",
     "db:test": "node scripts/db.mjs test",
     "db:types": "node scripts/db.mjs types",
-    "worker": "pnpm --filter worker start"
+    "worker": "pnpm --filter worker start",
+    "demo:create": "node scripts/demo.mjs create",
+    "demo:remove": "node scripts/demo.mjs remove"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",
