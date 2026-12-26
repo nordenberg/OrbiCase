@@ -47,7 +47,7 @@ function lentWeeks(rows: TeamTimeRow[], weeks: string[]): number[] {
  * Seen from the own organization, time lent to a customer is taken in full (decision 2026-12-26):
  * an own member's margin counts only the time not lent, the customer's cases are left out, and the
  * engagement shows as "lent to <customer>" with its hours; it unfolds into the cases planned in it
- * (deadline and hours; the customer's titles only with access to them).
+ * with their titles (0041).
  * Projects unfold into their cases; a case opens with a way back here (decision 2026-12-26): the
  * tab and what is unfolded live in the address, and the scroll position is kept for the way back.
  */
@@ -208,7 +208,28 @@ function useViewState(orgId: string) {
 }
 
 /** One case under an unfolded project: clickable when I may open it, hours in its deadline's week. */
-function CaseRows({ rows, weeks, view, indent }: { rows: TeamLoadRow[]; weeks: string[]; view: View; indent: string }) {
+/**
+ * A person's hours in a week; red with what is short in parentheses when the person's time that
+ * week does not suffice (decision 2026-12-26), like the inbox's "10 (−2)".
+ */
+function WeekHours({ minutes, margin }: { minutes: number; margin?: number }) {
+  const format = useFormat();
+  if (!minutes) return <td className="px-1" />;
+  const short = margin !== undefined && margin < 0;
+  return (
+    <td className="px-1 text-right tabular-nums">
+      {short ? (
+        <span className="whitespace-nowrap rounded bg-red-100 px-1 font-medium text-red-800">
+          {format.hoursUp(minutes)} (−{format.hoursUp(-margin)})
+        </span>
+      ) : format.hoursUp(minutes)}
+    </td>
+  );
+}
+
+function CaseRows({ rows, weeks, view, indent, weekly }: {
+  rows: TeamLoadRow[]; weeks: string[]; view: View; indent: string; weekly?: number[];  // weekly: the person's margins
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const sorted = [...rows].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
@@ -227,7 +248,7 @@ function CaseRows({ rows, weeks, view, indent }: { rows: TeamLoadRow[]; weeks: s
           {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
         </td>
         <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
-        {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
+        {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={weekly?.[i]} />)}
         <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
         <td />
       </tr>
@@ -309,11 +330,11 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel, view }: {
                       : projectLabel(rows[0]!)}
                   </td>
                   <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
-                  {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
+                  {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={p.weekly[i]} />)}
                   <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td />
                 </tr>
-                {subOpen && <CaseRows rows={rows} weeks={weeks} view={view} indent="pl-14" />}
+                {subOpen && <CaseRows rows={rows} weeks={weeks} view={view} indent="pl-14" weekly={p.weekly} />}
                 </Fragment>
               );
             })}
@@ -378,11 +399,7 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
                     {p.name}
                   </td>
                   <td className="px-2 text-right tabular-nums">{lentRow ? "" : format.hoursUp(h.total)}</td>
-                  {h.weeks.map((m, i) => (
-                    <td key={i} className={`px-1 text-right tabular-nums ${m && !lentRow && p.weekly[i]! < 0 ? "font-medium text-red-700" : ""}`}>
-                      {m ? format.hoursUp(m) : ""}
-                    </td>
-                  ))}
+                  {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={lentRow ? undefined : p.weekly[i]} />)}
                   <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td className="whitespace-nowrap px-2 text-right">
                     {p.low && <span className={p.low.margin < 0 ? "text-red-700" : "text-emerald-700"}>
@@ -390,7 +407,7 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
                     </span>}
                   </td>
                 </tr>
-                {subOpen && <CaseRows rows={theirs} weeks={weeks} view={view} indent="pl-14" />}
+                {subOpen && <CaseRows rows={theirs} weeks={weeks} view={view} indent="pl-14" weekly={lentRow ? undefined : p.weekly} />}
                 </Fragment>
               );
             })}

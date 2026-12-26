@@ -1,7 +1,7 @@
 -- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
 -- consultants show only with the engagement.
 
-select plan(24);
+select plan(25);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -125,5 +125,15 @@ select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-000000
     'An organization without planning has no team planning');
 select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') $$), 'forbidden',
     'An outsider sees nothing');
+
+-- Lan25's admin sees Lo's work at Team25, planned in the lent time, with its title (0041).
+reset role;
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+values ('00000000-0000-0000-0000-0000000025a2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'li@lan25.se', now(), '{"full_name":"Li"}');
+insert into organization_members (org_id, user_id, role) values ('00000000-0000-0000-0000-0000000025f2', '00000000-0000-0000-0000-0000000025a2', 'admin');
+select pg_temp.login('00000000-0000-0000-0000-0000000025a2');
+select is((select string_agg(title || '@' || right(pool_org::text, 2), ' ') from team_load('00000000-0000-0000-0000-0000000025f2')
+            where case_id = '00000000-0000-0000-0000-0000000c2503'),
+    'Los ärende här@f1', 'The own organization sees the title of a case planned in lent time');
 
 select * from finish();
