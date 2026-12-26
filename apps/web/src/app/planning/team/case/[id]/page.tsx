@@ -6,6 +6,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { hoursToMinutes, minutesToHours, PRIORITIES } from "@orbicase/shared";
 import { CaseHelpers } from "@/components/case-helpers";
+import { ProjectFieldsCard } from "@/components/project-fields";
 import { AddSubcase, TeamComment } from "@/components/planning/team-forms";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE, StatusBadge } from "@/components/ui";
@@ -73,6 +74,7 @@ function TeamCaseView() {
           <Card title={t("planning.addSubcase")}>
             <AddSubcase org={org} parent={c.id} people={people} />
           </Card>
+          {c.kind === "project" && <ProjectFieldsCard projectId={c.id} />}
           <Card title={t("planning.comment")}>
             <TeamComment org={org} caseId={c.id} />
           </Card>

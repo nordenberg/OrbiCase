@@ -439,6 +439,26 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"project_settings": {
+                  Row: {
+                    "field_schema": NonNullable<Json>,"project_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "field_schema"?: NonNullable<Json>,"project_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "field_schema"?: NonNullable<Json>,"project_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_settings_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rate_limit_hits": {
                   Row: {
                     "action": string,"at": string,"user_id": string
@@ -714,6 +734,9 @@ isOneToOne: false
               "has_access": boolean,"id": string,"kind": string,"title": string
             }[]
                            },
+"case_fields":
+{ Args: { "p_case": string }; Returns: Json
+                           },
 "case_files":
 { Args: { "p_case": string,"p_include_thread"?: boolean }; Returns: {
               "added_by": string,"created_at": string,"event_id": string,"file_id": string,"file_name": string,"mime_type": string,"size_bytes": number,"source": string,"storage_path": string
@@ -762,6 +785,9 @@ isOneToOne: false
                            },
 "edit_event":
 { Args: { "p_event": string,"p_files"?: (string)[],"p_json"?: Json,"p_text": string }; Returns: undefined
+                           },
+"effective_fields":
+{ Args: { "p_case": string }; Returns: Json
                            },
 "engagement_counts":
 { Args: { "e": Omit<Database["public"]['Tables']["engagements"]['Row'], Database["public"]['Tables']["engagements"]['ComputedFields']>,"p_org": string }; Returns: boolean
@@ -863,6 +889,9 @@ isOneToOne: false
 "org_has_planning":
 { Args: { "p_org": string }; Returns: boolean
                            },
+"org_has_project_fields":
+{ Args: { "p_org": string }; Returns: boolean
+                           },
 "own_org":
 { Args: { "p_user": string }; Returns: string
                            },
@@ -889,6 +918,9 @@ isOneToOne: false
                            },
 "post_message":
 { Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_json"?: Json,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
+                           },
+"project_fields":
+{ Args: { "p_project": string }; Returns: Json
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
@@ -941,6 +973,9 @@ isOneToOne: false
 "search_query":
 { Args: { "p_q": string }; Returns: unknown
                            },
+"set_case_field":
+{ Args: { "p_case": string,"p_key": string,"p_value": Json }; Returns: undefined
+                           },
 "set_case_helper":
 { Args: { "p_case": string,"p_minutes": number,"p_org"?: string,"p_user": string }; Returns: undefined
                            },
@@ -955,6 +990,9 @@ isOneToOne: false
                            },
 "set_org_days_off":
 { Args: { "p_from": string,"p_label": string,"p_minutes": number,"p_org": string,"p_to": string }; Returns: undefined
+                           },
+"set_project_fields":
+{ Args: { "p_fields": Json,"p_project": string }; Returns: Json
                            },
 "set_topic_resolved":
 { Args: { "p_resolved": boolean,"p_topic": string }; Returns: undefined

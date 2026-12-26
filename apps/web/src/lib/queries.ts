@@ -1291,3 +1291,60 @@ export function refreshPlanning(qc: QueryClient, when: "soon" | "lazy") {
   const wait = Math.max(5_000, lastLazy + 30_000 - Date.now());
   lazyTimer = setTimeout(() => { lazyTimer = null; lastLazy = Date.now(); run(); }, wait);
 }
+
+// ----------------------------------------------------------------------------
+// Project fields (0042)
+// ----------------------------------------------------------------------------
+export type FieldType = "text" | "number" | "date" | "boolean" | "choice" | "person";
+export type ProjectField = { key?: string; label: string; type: FieldType; unit?: string; options?: string[] };
+/** A field as a case sees it: with the project it comes from. */
+export type CaseField = Required<Pick<ProjectField, "key">> & ProjectField & { project_id: string; project_title: string };
+export type ProjectFieldsInfo = { own: (ProjectField & { key: string })[]; inherited: CaseField[]; can_edit: boolean; included: boolean };
+
+export function useProjectFields(projectId: string) {
+  return useQuery({
+    queryKey: ["projectFields", projectId],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("project_fields", { p_project: projectId });
+      if (error) throw error;
+      return data as unknown as ProjectFieldsInfo;
+    },
+  });
+}
+
+export function useSaveProjectFields(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (fields: ProjectField[]) => {
+      const { error } = await getSupabase().rpc("set_project_fields", { p_project: projectId, p_fields: fields as unknown as Json });
+      if (error) throw error;
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["projectFields"] }),
+      qc.invalidateQueries({ queryKey: ["caseFields"] }),
+    ]),
+  });
+}
+
+export function useCaseFields(caseId: string) {
+  return useQuery({
+    queryKey: ["caseFields", caseId],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("case_fields", { p_case: caseId });
+      if (error) throw error;
+      return (data ?? []) as unknown as CaseField[];
+    },
+  });
+}
+
+/** One value on a case; null clears it. The database checks it against the field's type. */
+export function useSetCaseField(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { key: string; value: Json | null }) => {
+      const { error } = await getSupabase().rpc("set_case_field", { p_case: caseId, p_key: p.key, p_value: p.value as Json });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: caseKey(caseId) }),
+  });
+}

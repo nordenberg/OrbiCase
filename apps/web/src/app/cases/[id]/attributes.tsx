@@ -6,7 +6,8 @@ import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, t
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useMyPlanningOn, usePlan } from "@/lib/planning";
 import { CaseHelpers } from "@/components/case-helpers";
-import { useCase, useCaseHelpers, useMe, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useCase, useCaseFields, useCaseHelpers, useMe, usePeople, useSetCaseField, useUpdateCase, type CasePatch } from "@/lib/queries";
+import type { Json } from "@orbicase/shared";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -105,6 +106,8 @@ export function Attributes({ c }: { c: CaseRow }) {
         </button>
       )}
 
+      <CaseFieldValues c={c} people={people} me={me ?? undefined} />
+
       {!c.assignee_id && !isProject && <p className="text-xs text-zinc-400">{t("case.defaultsHint")}</p>}
       {update.isError && <p className="text-xs text-red-600">{errorText(update.error)}</p>}
     </section>
@@ -160,5 +163,84 @@ function DeadlineMargin({ caseId, me }: { caseId: string; me: string }) {
         ? t("planning.caseSpare", { hours: format.hoursDown(row.margin) })
         : t("planning.caseShort", { hours: format.hoursUp(-row.margin) })}
     </p>
+  );
+}
+
+/**
+ * The project fields that apply to this case (3.C, 0042): defined on the projects above it, saved
+ * one at a time. The database checks the value against the field's type.
+ */
+function CaseFieldValues({ c, people, me }: { c: CaseRow; people: Person[]; me: string | undefined }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const fields = useCaseFields(c.id).data ?? [];
+  const set = useSetCaseField(c.id);
+  if (fields.length === 0) return null;
+  const values = (c.custom_fields ?? {}) as Record<string, Json>;
+  const save = (key: string, value: Json | null) => set.mutate({ key, value });
+
+  return (
+    <div className="space-y-3 border-t border-zinc-200 pt-3">
+      {fields.map((f) => {
+        const v = values[f.key];
+        const label = f.unit ? `${f.label} (${f.unit})` : f.label;
+        return (
+          <Field key={f.key} label={label}>
+            {f.type === "text" ? (
+              <TextValue key={String(v ?? "")} value={typeof v === "string" ? v : ""} onSave={(x) => save(f.key, x || null)} />
+            ) : f.type === "number" ? (
+              <TextValue key={String(v ?? "")} numeric value={typeof v === "number" ? String(v) : ""}
+                onSave={(x) => {
+                  const n = Number(x.replace(",", "."));
+                  if (x.trim() === "") save(f.key, null);
+                  else if (Number.isFinite(n)) save(f.key, n);
+                }} />
+            ) : f.type === "date" ? (
+              <input type="date" value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT} />
+            ) : f.type === "boolean" ? (
+              <select value={v === true ? "yes" : v === false ? "no" : ""} className={INPUT}
+                onChange={(e) => save(f.key, e.target.value === "" ? null : e.target.value === "yes")}>
+                <option value="">{t("fields.choose")}</option>
+                <option value="yes">{t("fields.yes")}</option>
+                <option value="no">{t("fields.no")}</option>
+              </select>
+            ) : f.type === "choice" ? (
+              <select value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT}>
+                <option value="">{t("fields.choose")}</option>
+                {typeof v === "string" && !f.options?.includes(v) && <option value={v}>{v}</option>}
+                {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <select value={typeof v === "string" ? v : ""} onChange={(e) => save(f.key, e.target.value || null)} className={INPUT}>
+                <option value="">{t("fields.choose")}</option>
+                {typeof v === "string" && !people.some((p) => p.user_id === v) && <option value={v}>{t("common.unknown")}</option>}
+                {people.map((p) => (
+                  <option key={p.user_id} value={p.user_id}>
+                    {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        );
+      })}
+      {set.isError && <p className="text-xs text-red-600">{errorText(set.error)}</p>}
+    </div>
+  );
+}
+
+/** Free text or a number; saved when leaving the field or pressing Enter. */
+function TextValue({ value, numeric, onSave }: { value: string; numeric?: boolean; onSave: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  return (
+    <input
+      inputMode={numeric ? "decimal" : undefined}
+      value={text}
+      maxLength={2000}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => { if (text.trim() !== value) onSave(text.trim()); }}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      className={INPUT}
+    />
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "@/lib/queries";
 import { useLiveCase } from "@/lib/live";
 import { Card, DueDate, PAGE, StatusBadge } from "@/components/ui";
+import { ProjectFieldsCard } from "@/components/project-fields";
 import { Attributes } from "./attributes";
 import { Description } from "./description";
 import { Files } from "./files";
@@ -78,6 +79,7 @@ export function CaseView() {
             <Card title={t("case.details")}>
               <Attributes c={c} />
             </Card>
+            {c.kind === "project" && <ProjectFieldsCard projectId={c.id} />}
             <People caseId={c.id} />
             <Files caseId={c.id} />
           </aside>
