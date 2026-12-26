@@ -61,7 +61,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0  # pinned: "latest" asks the GitHub API and fails at its rate limit; keep in step with package.json
       - name: Start a local Supabase (applies every migration)
         # Only Postgres, Auth and Storage are needed: their schemas are what the migrations build on.
         # On failure the tail of the output becomes an annotation, readable without signing in to the logs.
