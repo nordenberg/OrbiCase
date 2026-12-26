@@ -5,11 +5,10 @@ import { useTranslation } from "react-i18next";
 import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, type CaseStatus } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useMyPlanningOn, usePlan } from "@/lib/planning";
-import { CaseHelpers } from "@/components/case-helpers";
 import { FieldInput } from "@/components/field-input";
 import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
 import { Card } from "@/components/ui";
-import { useCase, useCaseFields, useCaseHelpers, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useCase, useCaseFields, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
 import type { Json } from "@orbicase/shared";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
@@ -46,7 +45,6 @@ export function Attributes({ c }: { c: CaseRow }) {
   const me = useMe().data;
   const update = useUpdateCase(c.id);
   const people = ((usePeople(c.id).data ?? []) as Person[]).filter((p) => p.role && !p.is_erased);
-  const helpers = useCaseHelpers(c.id).data ?? [];
   const save = (patch: CasePatch) => update.mutate(patch);
   const subs = useSubcases(c.id).data ?? [];
 
@@ -93,8 +91,6 @@ export function Attributes({ c }: { c: CaseRow }) {
         <HoursInput key={c.remaining_minutes ?? "none"} minutes={c.remaining_minutes} onSave={(m) => save({ remaining_minutes: m })} />
       </Field>
       {subs.length > 0 && <TreeTotal own={c.remaining_minutes ?? 0} subs={subs} />}
-      <CaseHelpers caseId={c.id} remaining={c.remaining_minutes} assigneeId={c.assignee_id} helpers={helpers}
-        candidates={people.map((p) => ({ user_id: p.user_id, name: p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown")) }))} />
 
       <Field label={t("case.priority")}>
         <select

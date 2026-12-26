@@ -1,7 +1,7 @@
 -- Resources on a case (0037): hours taken from the assignee's share, never more than the time
 -- left, the helper gets access and sees the hours; changes are logged in the thread.
 
-select plan(16);
+select plan(17);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -98,5 +98,9 @@ select is((select string_agg(event_type || ':' || coalesce(metadata ->> 'to', me
              from case_events where case_id = '00000000-0000-0000-0000-0000000c2601'
               and event_type in ('helper_changed', 'planning_update')),
     'helper_changed:240:false helper_changed:60:true planning_update:30:-', 'Every change written in the thread');
+
+delete from case_participants where case_id = '00000000-0000-0000-0000-0000000c2601' and user_id = '00000000-0000-0000-0000-0000000026c1';
+select is((select count(*)::int from case_helpers where case_id = '00000000-0000-0000-0000-0000000c2601' and user_id = '00000000-0000-0000-0000-0000000026c1'), 0,
+    'Removed from the case, the hours go too (0046)');
 
 select * from finish();

@@ -346,6 +346,9 @@ export const en: Messages = {
     createFailed: "Could not create: {{detail}}",
   },
   people: {
+    hours: "Hours",
+    hoursOf: "Hours for {{name}}",
+    assigneeShare: "The assignee's share of the time left (time left minus the participants' hours)",
     title: "Participants",
     invite: "Invite",
     inviting: "Inviting…",

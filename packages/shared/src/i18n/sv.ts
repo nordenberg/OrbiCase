@@ -345,6 +345,9 @@ export const sv = {
     createFailed: "Kunde inte skapa: {{detail}}",
   },
   people: {
+    hours: "Timmar",
+    hoursOf: "Timmar för {{name}}",
+    assigneeShare: "Den ansvarigas del av tid kvar (tid kvar minus deltagarnas timmar)",
     title: "Deltagare",
     invite: "Bjud in",
     inviting: "Bjuder in…",

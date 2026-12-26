@@ -8,13 +8,14 @@ import { buildThread, normalizeCaseTitle, statusKey, topicTitleSuggestion } from
 import { Avatar, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  suggestInviteRole, useConvertTopic, useDeleteEvent, useEditEvent, useInvite, useIsOrgAdmin, useMe,
+  suggestInviteRole, useCaseHelpers, useConvertTopic, useDeleteEvent, useEditEvent, useInvite, useIsOrgAdmin, useMe,
   useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
-  useRevisions, useThread, type ThreadRow, type TopicState,
+  useRevisions, useSetCaseHelper, useThread, type ThreadRow, type TopicState,
 } from "@/lib/queries";
 import { MessageFiles } from "./thread-attachments";
 import { ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
 import { RichView } from "@/components/rich-view";
+import { ParticipantHours } from "@/components/case-helpers";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
 type Ev = ThreadRow;
@@ -512,15 +513,31 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
   );
 }
 
-export function People({ caseId }: { caseId: string }) {
+/**
+ * The people on the case, with their hours on the right (decision 2026-12-26): a participant's
+ * hours are what they help with, taken from the assignee's share (0037); the assignee's row shows
+ * that share. Owners first, then those with time, then the rest.
+ */
+export function People({ caseId, remaining, assigneeId }: { caseId: string; remaining: number | null; assigneeId: string | null }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
+  const format = useFormat();
   const me = useMe().data;
-  const people = ((usePeople(caseId).data ?? []) as Person[]).filter((p) => p.role);
-  const iAmOwner = people.some((p) => p.user_id === me && p.role === "owner");
+  const helpers = useCaseHelpers(caseId).data ?? [];
+  const setHelper = useSetCaseHelper(caseId);
+  const all = ((usePeople(caseId).data ?? []) as Person[]).filter((p) => p.role);
+  const iAmOwner = all.some((p) => p.user_id === me && p.role === "owner");
+  const canSetHours = all.some((p) => p.user_id === me && (p.role === "owner" || p.role === "participant"));
   const remove = useRemoveParticipant(caseId);
+  const minutesOf = (id: string) => helpers.find((h) => h.user_id === id)?.minutes ?? 0;
+  const given = helpers.reduce((s, h) => s + h.minutes, 0);
+  const share = Math.max((remaining ?? 0) - given, 0);
+  const showHours = (remaining ?? 0) > 0 || helpers.length > 0;
+  const rank = (p: Person) => (p.role === "owner" ? 0 : p.user_id === assigneeId || minutesOf(p.user_id) > 0 ? 1 : 2);
+  const people = all.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);
   return (
     <Card title={t("people.title")} meta={people.length > 0 ? `(${people.length})` : null}>
+      {showHours && <p className="-mt-1 mb-1 text-right text-[11px] text-zinc-400">{t("people.hours")}</p>}
       <ul className="space-y-1.5 text-sm">
         {people.map((p) => {
           const name = p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : (p.display_name ?? t("common.unknown"));
@@ -537,12 +554,23 @@ export function People({ caseId }: { caseId: string }) {
                   </button>
                 )}
                 {isRole(p.role) ? t(`roles.${p.role}`) : (p.role ?? "")}
+                {showHours && (
+                  p.user_id === assigneeId ? (
+                    <span className="w-12 text-right tabular-nums text-zinc-500" title={t("people.assigneeShare")}>{format.hours(share)}</span>
+                  ) : canSetHours && p.role !== "guest" && !p.is_erased ? (
+                    <ParticipantHours key={minutesOf(p.user_id)} minutes={minutesOf(p.user_id)} label={t("people.hoursOf", { name })}
+                      onSave={(m) => setHelper.mutate({ user: p.user_id, minutes: m })} />
+                  ) : (
+                    <span className="w-12 text-right tabular-nums">{minutesOf(p.user_id) ? format.hours(minutesOf(p.user_id)) : ""}</span>
+                  )
+                )}
               </span>
             </li>
           );
         })}
       </ul>
       {remove.isError && <p className="mt-1 text-xs text-red-600">{errorText(remove.error)}</p>}
+      {setHelper.isError && <p className="mt-1 text-xs text-red-600">{errorText(setHelper.error)}</p>}
       {iAmOwner && <InviteForm caseId={caseId} />}
     </Card>
   );

@@ -101,3 +101,23 @@ function HelperHours({ minutes, onSave }: { minutes: number; onSave: (m: number)
       aria-invalid={parsed === undefined} className={`${INPUT} w-16 text-right`} />
   );
 }
+
+/**
+ * A participant's hours on the case, in the people list (decision 2026-12-26): the hours they
+ * help with, taken from the assignee's share. Empty or 0 removes them; the database caps the sum
+ * at the case's time left.
+ */
+export function ParticipantHours({ minutes, label, onSave }: { minutes: number; label: string; onSave: (m: number) => void }) {
+  const [value, setValue] = useState(minutes ? minutesToHours(minutes) : "");
+  const parsed = value.trim() === "" ? 0 : hoursToMinutes(value);
+  const commit = () => {
+    if (parsed === undefined || parsed === null) return setValue(minutes ? minutesToHours(minutes) : "");
+    if (parsed !== minutes) onSave(parsed);
+  };
+  return (
+    <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      aria-label={label} title={label} placeholder="–"
+      aria-invalid={parsed === undefined} className="w-12 rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-right text-xs tabular-nums" />
+  );
+}
