@@ -287,9 +287,11 @@ begin
     values (p_case, (select auth.uid()), 'planning_update', v_changes);
 end $$;
 
--- Existing inbox rows: my share.
+-- Existing inbox rows for cases held here: my share. (Not current_origin(): a new database has no
+-- region row yet while the migrations run.)
 update user_inbox_items u set my_remaining_minutes = coalesce(my_case_minutes(u.case_id, u.user_id), 0)
- where u.case_origin = current_origin() and u.my_remaining_minutes is distinct from coalesce(my_case_minutes(u.case_id, u.user_id), 0);
+ where exists (select 1 from cases c where c.id = u.case_id)
+   and u.my_remaining_minutes is distinct from coalesce(my_case_minutes(u.case_id, u.user_id), 0);
 
 revoke all on function public.my_case_minutes(uuid, uuid), public.set_case_helper(uuid, uuid, int, uuid),
     public.team_case(uuid, uuid), public.team_update_case(uuid, uuid, date, uuid, int) from public, anon;
