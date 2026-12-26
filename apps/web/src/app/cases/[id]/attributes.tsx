@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, type CaseStatus } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { usePlan } from "@/lib/planning";
-import { useCase, useMe, useMyPlanningOrgs, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useMyPlanningOn, usePlan } from "@/lib/planning";
+import { useCase, useMe, usePeople, useUpdateCase, type CasePatch } from "@/lib/queries";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean };
@@ -145,8 +145,7 @@ function HoursInput({ minutes, onSave }: { minutes: number | null; onSave: (m: n
 function DeadlineMargin({ caseId, me }: { caseId: string; me: string }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const orgs = useMyPlanningOrgs(me);
-  const { plans } = usePlan(me, null, Boolean(orgs.data?.find((o) => o.is_home)?.has_planning));
+  const { plans } = usePlan(me, null, useMyPlanningOn(me));
   const row = [...(plans?.values() ?? [])].flatMap((p) => p.margins).find((r) => r.cases.includes(caseId));
   if (!row) return null;
   return (

@@ -14,8 +14,8 @@ import { LoadCard, TeamCard, WEEKS_AHEAD } from "@/components/planning/load";
 import { BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
-  useAvailability, useDaysOff, useEngagements, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, usePlanningPeople,
-  useWorkCycle, type AvailabilityDay, type PlanningOrg,
+  useAvailability, useDaysOff, useEngagements, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, usePlanningEnabled,
+  usePlanningPeople, useSavePlanningEnabled, useWorkCycle, type AvailabilityDay, type PlanningOrg,
 } from "@/lib/queries";
 
 /**
@@ -70,6 +70,25 @@ function usePoolName(user: string) {
 }
 
 function MyPlanning({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
+  const { t } = useTranslation();
+  const enabled = usePlanningEnabled(me);
+  const turnOn = useSavePlanningEnabled(me);
+  if (enabled.data === false) {
+    return (
+      <Card className="mt-2">
+        <p className="text-sm font-medium">{t("planning.turnedOff")}</p>
+        <p className="mt-1 text-sm text-zinc-500">{t("settings.planningHelp")}</p>
+        <button onClick={() => turnOn.mutate(true)} disabled={turnOn.isPending}
+          className="mt-3 rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 disabled:opacity-50">
+          {t("planning.turnOn")}
+        </button>
+      </Card>
+    );
+  }
+  return <MyPlanningOn me={me} orgs={orgs} />;
+}
+
+function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();

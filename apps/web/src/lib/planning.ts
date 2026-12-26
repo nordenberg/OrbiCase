@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { planByPool, planningRange, todayIso, type PoolPlan } from "@orbicase/shared";
-import { usePlanningLoad, usePlanningTime } from "@/lib/queries";
+import { useMyPlanningOrgs, usePlanningEnabled, usePlanningLoad, usePlanningTime } from "@/lib/queries";
 
 /** Weeks the planning always covers, also with no deadlines further ahead. */
 export const WEEKS_AHEAD = 6;
@@ -24,7 +24,14 @@ export function usePlan(user: string | null | undefined, org: string | null = nu
   return { plans, load: load.data ?? [], error: load.error ?? time.error, today };
 }
 
-/** What each case lacks before its deadline, over all pools. */
+/** Does my own planning show? Included in my own organization's plan, and turned on by me. */
+export function useMyPlanningOn(me: string | null | undefined): boolean {
+  const orgs = useMyPlanningOrgs(me);
+  const enabled = usePlanningEnabled(me);
+  return Boolean(orgs.data?.find((o) => o.is_home)?.has_planning) && enabled.data === true;
+}
+
+/** What is short by each case's deadline, over all pools. */
 export function missingOf(plans: Map<string, PoolPlan> | null): Map<string, number> {
   const out = new Map<string, number>();
   for (const p of plans?.values() ?? []) for (const [id, m] of p.missing) out.set(id, m);

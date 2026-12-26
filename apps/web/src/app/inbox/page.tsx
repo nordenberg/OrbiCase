@@ -12,9 +12,9 @@ import { AppHeader } from "@/components/app-header";
 import { RemainingHours, Summary } from "@/components/planning/load";
 import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { missingOf, usePlan } from "@/lib/planning";
+import { missingOf, useMyPlanningOn, usePlan } from "@/lib/planning";
 import {
-  useCreateCase, useInbox, useMe, useMyPlanningOrgs, useUpdateInboxItem, type InboxScope, type InboxTab,
+  useCreateCase, useInbox, useMe, useUpdateInboxItem, type InboxScope, type InboxTab,
 } from "@/lib/queries";
 
 const UNDO_MS = 6000;
@@ -50,9 +50,7 @@ export default function InboxPage() {
   const me = useMe().data;
   const inbox = useInbox(tab, sort, scope, me);
   // With planning: what does not fit before its deadline, and the lowest margin (3.H.3).
-  const planningOrgs = useMyPlanningOrgs(me);
-  const hasPlanning = Boolean(planningOrgs.data?.find((o) => o.is_home)?.has_planning);
-  const plan = usePlan(me, null, hasPlanning);
+  const plan = usePlan(me, null, useMyPlanningOn(me));
   const missing = useMemo(() => missingOf(plan.plans), [plan.plans]);
   const createCase = useCreateCase();
   const updateItem = useUpdateInboxItem();

@@ -24,6 +24,8 @@ export const sv = {
     planning: "Planering",
   },
   planning: {
+    turnedOff: "Du har slagit av planeringen.",
+    turnOn: "Slå på planeringen",
     title: "Planering",
     myTime: "Min tillgängliga tid",
     notIncluded: "Resursplanering ingår i betalplanerna (Personal Plus, Growth, Scale och Enterprise).",
@@ -364,6 +366,9 @@ export const sv = {
     confirmRemove: "Ta bort inlägget? Deltagarna ser att det togs bort, och texten sparas i historiken.",
   },
   settings: {
+    planning: "Planering",
+    planningHelp: "Visar planeringen: länken i sidhuvudet, din tid i inkorgen, röda markeringar för ärenden som inte hinns och marginalen under deadline. Avslaget döljs allt – inget tas bort, och ditt schema, dina lediga dagar och uppdrag finns kvar.",
+    planningOn: "Visa planering",
     title: "Inställningar",
     myLanguage: "Mitt språk",
     myLanguageHelp: "Ditt val sparas på ditt konto och gäller på alla enheter.",

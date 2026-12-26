@@ -1,7 +1,8 @@
 -- Adjusting one day (0032): up and down, over the schedule, holidays and days off; stays when the
 -- schedule changes; removable; only the person and their own organization's admins.
+-- Turning planning off (0033): only one's own choice.
 
-select plan(10);
+select plan(12);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -53,6 +54,14 @@ select is(pg_temp.try($$ select set_day_adjustment('00000000-0000-0000-0000-0000
     'A colleague cannot adjust my day');
 select is((select count(*)::int from user_day_adjustments where user_id = '00000000-0000-0000-0000-0000000024a1'), 0,
     'nor read my adjustments');
+
+update user_preferences set planning_enabled = false where user_id = '00000000-0000-0000-0000-0000000024a1';
+select pg_temp.login('00000000-0000-0000-0000-0000000024a1');
+select is((select planning_enabled from user_preferences where user_id = '00000000-0000-0000-0000-0000000024a1'), true,
+    'Nobody else turns my planning off');
+update user_preferences set planning_enabled = false where user_id = '00000000-0000-0000-0000-0000000024a1';
+select is((select planning_enabled from user_preferences where user_id = '00000000-0000-0000-0000-0000000024a1'), false,
+    'I turn it off myself');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000024c1');
 select lives_ok($$ select set_day_adjustment('00000000-0000-0000-0000-0000000024a1', '2026-04-01', 600) $$,

@@ -6,13 +6,14 @@ import { AppHeader } from "@/components/app-header";
 import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
-  NOTIFY_MODES, useMe, useMyAdminOrgs, useMyLocale, useNotifyMode, useSaveLocale, useSaveNotifyMode, useSetOrgLocale,
+  NOTIFY_MODES, useMe, useMyAdminOrgs, useMyLocale, useNotifyMode, usePlanningEnabled, useSaveLocale, useSaveNotifyMode,
+  useSavePlanningEnabled, useSetOrgLocale,
   type NotifyMode,
 } from "@/lib/queries";
 
 const NOTIFY_LABEL = { batched: "settings.notifyBatched", daily: "settings.notifyDaily", off: "settings.notifyOff" } as const;
 
-/** Settings (decisions 2026-12-21, 2026-12-25): my language, my email notifications, and the default language of organizations I administer. */
+/** Settings (decisions 2026-12-21, 2026-12-25, 2026-12-26): my language, my email notifications, planning on/off, and the default language of organizations I administer. */
 export default function SettingsPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -23,6 +24,8 @@ export default function SettingsPage() {
   const setOrgLocale = useSetOrgLocale(me);
   const notify = useNotifyMode(me);
   const saveNotify = useSaveNotifyMode(me);
+  const planning = usePlanningEnabled(me);
+  const savePlanning = useSavePlanningEnabled(me);
 
   // What "no own choice" means for me right now: the organization's default, else the browser.
   const fallback = isLocale(mine.data?.orgDefault)
@@ -71,6 +74,19 @@ export default function SettingsPage() {
           )}
           {(notify.isError || saveNotify.isError) && (
             <p className="mt-2 text-sm text-red-600">{errorText(notify.error ?? saveNotify.error)}</p>
+          )}
+        </Card>
+
+        <Card title={t("settings.planning")} className="mt-4">
+          <p className="text-sm text-zinc-500">{t("settings.planningHelp")}</p>
+          {planning.isSuccess && (
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={planning.data} onChange={(e) => savePlanning.mutate(e.target.checked)} />
+              {t("settings.planningOn")}
+            </label>
+          )}
+          {(planning.isError || savePlanning.isError) && (
+            <p className="mt-2 text-sm text-red-600">{errorText(planning.error ?? savePlanning.error)}</p>
           )}
         </Card>
 

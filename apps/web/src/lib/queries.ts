@@ -576,6 +576,32 @@ export function useSaveNotifyMode(me: string | null | undefined) {
   });
 }
 
+/** Planning on or off – my own choice (0033). Off hides it everywhere; nothing is removed. */
+export function usePlanningEnabled(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["planningEnabled", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("user_preferences").select("planning_enabled").eq("user_id", me!).single();
+      if (error) throw error;
+      return data.planning_enabled;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useSavePlanningEnabled(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (on: boolean) => {
+      const { error } = await getSupabase().from("user_preferences").update({ planning_enabled: on }).eq("user_id", me!);
+      if (error) throw error;
+    },
+    onMutate: (on) => qc.setQueryData(["planningEnabled", me], on),
+    onError: () => qc.invalidateQueries({ queryKey: ["planningEnabled", me] }),
+  });
+}
+
 export type MyLocale = { chosen: string | null; orgDefault: string | null };
 
 export function useMyLocale(me: string | null | undefined) {

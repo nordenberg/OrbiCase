@@ -25,6 +25,8 @@ export const en: Messages = {
     planning: "Planning",
   },
   planning: {
+    turnedOff: "You have turned planning off.",
+    turnOn: "Turn planning on",
     title: "Planning",
     myTime: "My available time",
     notIncluded: "Resource planning is part of the paid plans (Personal Plus, Growth, Scale and Enterprise).",
@@ -365,6 +367,9 @@ export const en: Messages = {
     confirmRemove: "Delete the post? The participants will see that it was deleted, and the text is kept in the history.",
   },
   settings: {
+    planning: "Planning",
+    planningHelp: "Shows planning: the link in the header, your time in the inbox, red marks for cases that do not fit and the margin under the deadline. Off hides it all – nothing is removed, and your schedule, days off and engagements stay.",
+    planningOn: "Show planning",
     title: "Settings",
     myLanguage: "My language",
     myLanguageHelp: "Your choice is saved on your account and applies on all your devices.",
