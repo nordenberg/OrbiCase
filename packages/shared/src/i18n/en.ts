@@ -328,7 +328,6 @@ export const en: Messages = {
     priorityNone: "None",
     priorityLevel: { p1: "1 – most important", p2: "2", p3: "3" },
     startDate: "Start date",
-    more: "More fields…",
     defaultsHint: "Deadline (today + 2 working days) and time (2 h) are filled in when the case gets an assignee.",
     loadFailed: "Could not load the case: {{detail}}",
     notFound: "The case does not exist, or you do not have access to it.",

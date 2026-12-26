@@ -23,7 +23,7 @@ export function FieldsGear({ open, onToggle }: { open: boolean; onToggle: () => 
   return (
     <button type="button" onClick={onToggle} aria-pressed={open} title={open ? t("fields.done") : t("fields.settings")}
       aria-label={open ? t("fields.done") : t("fields.settings")}
-      className={`rounded px-1.5 text-sm leading-6 ${open ? "bg-zinc-800 text-white" : "text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900"}`}>
+      className={`rounded px-1.5 text-xl leading-7 ${open ? "bg-zinc-800 text-white" : "text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900"}`}>
       ⚙
     </button>
   );

@@ -36,8 +36,8 @@ export function DetailsCard({ c }: { c: CaseRow }) {
 }
 
 /**
- * The fixed attributes (3.C): status, assignee, deadline, remaining time, priority, and start
- * date under "more". Each field saves on its own; the database checks permissions and fills
+ * The fixed attributes (3.C): status, assignee, deadline, remaining time, priority and start
+ * date (the created date by default, 0045). Each field saves on its own; the database checks permissions and fills
  * deadline and time when the case gets an assignee (0016).
  */
 export function Attributes({ c }: { c: CaseRow }) {
@@ -47,7 +47,6 @@ export function Attributes({ c }: { c: CaseRow }) {
   const update = useUpdateCase(c.id);
   const people = ((usePeople(c.id).data ?? []) as Person[]).filter((p) => p.role && !p.is_erased);
   const helpers = useCaseHelpers(c.id).data ?? [];
-  const [more, setMore] = useState(Boolean(c.start_date));
   const save = (patch: CasePatch) => update.mutate(patch);
   const subs = useSubcases(c.id).data ?? [];
 
@@ -110,21 +109,15 @@ export function Attributes({ c }: { c: CaseRow }) {
         </select>
       </Field>
 
-      {more ? (
-        <Field label={t("case.startDate")}>
-          <input
-            type="date"
-            value={c.start_date ?? ""}
-            max={c.due_date ?? undefined}
-            onChange={(e) => save({ start_date: e.target.value || null })}
-            className={INPUT}
-          />
-        </Field>
-      ) : (
-        <button onClick={() => setMore(true)} className="text-xs text-zinc-500 hover:text-zinc-900">
-          {t("case.more")}
-        </button>
-      )}
+      <Field label={t("case.startDate")}>
+        <input
+          type="date"
+          value={c.start_date ?? ""}
+          max={c.due_date ?? undefined}
+          onChange={(e) => save({ start_date: e.target.value || null })}
+          className={INPUT}
+        />
+      </Field>
 
       <CaseFieldValues c={c} people={people} me={me ?? undefined} />
 

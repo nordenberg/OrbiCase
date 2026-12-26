@@ -327,7 +327,6 @@ export const sv = {
     priorityNone: "Ingen",
     priorityLevel: { p1: "1 – viktigast", p2: "2", p3: "3" },
     startDate: "Startdatum",
-    more: "Fler fält…",
     defaultsHint: "Deadline (idag + 2 arbetsdagar) och tid (2 h) fylls i när ärendet får en ansvarig.",
     loadFailed: "Kunde inte hämta ärendet: {{detail}}",
     notFound: "Ärendet finns inte, eller så har du inte åtkomst till det.",

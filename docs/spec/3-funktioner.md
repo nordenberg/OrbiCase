@@ -232,7 +232,7 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 **3. Så sent som möjligt** (beslut 2026-12-25, ersätter utspridning mellan start och deadline; gäller alla ärenden)
 - Ett ärendes kvarvarande tid läggs på **de sista dagarna och timmarna före deadline**: bakåt från `due_date` (deadlinedagen räknas med) i personens effektiva tid per dag. Lediga dagar får inget.
 - Flera ärenden delar på samma tid: ärendet med senast deadline får de sista timmarna, nästa fyller bakåt från sin deadline i det som är kvar. Samma deadline: högst prio får den tidigare tiden (görs först).
-- `cases.start_date` (frivilligt) är tidigaste dag: inget läggs före det.
+- `cases.start_date` är tidigaste dag: inget läggs före det. Standard är dagen ärendet skapas (`0045`, beslut 2026-12-26), och startdatum visas alltid i Detaljer (ingen "Fler fält"-knapp). Det får aldrig ligga efter deadline: flyttas deadline före startdatum följer startdatum med.
 - Räcker inte tiden mellan idag (eller startdatum) och deadline blir resten **överbokning** – rött. Ärenden vars deadline passerat är överbokning med hela sin kvarvarande tid.
 - Ärenden utan deadline räknas inte in i kapaciteten (visas separat som "utan deadline").
 - **Belastning visas som marginal per deadline** (beslut 2026-12-25, ersätter bokat per vecka, som var missvisande): för varje dag något har deadline = tillgänglig effektiv tid från idag till och med dagen − kvarvarande tid i alla ärenden med deadline senast den dagen. Minus = rött, "Fattas 5 h till fre 15 jan". Passerade deadlines räknas från idag. Räknas per del (varje uppdrag för sig, övrig tid för sig).
