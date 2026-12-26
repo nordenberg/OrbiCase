@@ -1,7 +1,7 @@
 -- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
 -- consultants show only with the engagement.
 
-select plan(20);
+select plan(24);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -89,7 +89,7 @@ select is((select title || ' / ' || project_title || ' / ' || has_access from te
 select is(pg_temp.try($$ select * from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2504') $$), 'not_found',
     'Not a case owned by another organization');
 select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025e1', 300) $$),
-    'assignee_needs_access', 'The new assignee must be in the organization');
+    'assignee_not_in_team', 'The new assignee must be in the organization''s team (0039)');
 select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1', 300) $$),
     'ok', 'The admin changes deadline and assignee');
 select is((select due_date || ' ' || right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
@@ -99,6 +99,16 @@ select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-000000
 select is(pg_temp.try($$ update cases set assignee_id = '00000000-0000-0000-0000-0000000025a1' where id = '00000000-0000-0000-0000-0000000c2502' $$) || ' ' ||
           (select right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
     'ok c1', 'Outside team planning the admin still cannot change the case');
+
+-- Only the team gets work from team planning (0039): Mo is a member but planned at Annan25.
+select is((select string_agg(right(user_id::text, 2), ' ' order by user_id) from team_people('00000000-0000-0000-0000-0000000025f1')),
+    'a1 b1 c1', 'The people who can be given work: own members (the admin too) and consultants with an engagement');
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025d1', 300) $$),
+    'assignee_not_in_team', 'Not an assignee outside the team');
+select is(pg_temp.try($$ select team_add_subcase('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2501', 'Steg', '00000000-0000-0000-0000-0000000025d1') $$),
+    'assignee_not_in_team', 'Not a new subcase for someone outside the team');
+select is(pg_temp.try($$ select set_case_helper('00000000-0000-0000-0000-0000000c2502', '00000000-0000-0000-0000-0000000025d1', 30, '00000000-0000-0000-0000-0000000025f1') $$),
+    'assignee_not_in_team', 'Not a resource outside the team');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000025b1');
 select is(pg_temp.try($$ select * from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502') $$), 'forbidden',

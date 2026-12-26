@@ -696,6 +696,9 @@ isOneToOne: false
 "check_team_access":
 { Args: { "p_org": string }; Returns: undefined
                            },
+"check_team_person":
+{ Args: { "p_org": string,"p_user": string }; Returns: undefined
+                           },
 "close_reports":
 { Args: { "p_event": string,"p_status": string }; Returns: undefined
                            },
@@ -949,6 +952,11 @@ isOneToOne: false
 "team_members":
 { Args: { "p_org": string }; Returns: {
               "is_own": boolean,"user_id": string
+            }[]
+                           },
+"team_people":
+{ Args: { "p_org": string }; Returns: {
+              "display_name": string,"is_own": boolean,"user_id": string
             }[]
                            },
 "team_post_message":

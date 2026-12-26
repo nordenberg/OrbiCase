@@ -8,7 +8,7 @@ import { AppHeader } from "@/components/app-header";
 import { emptySubcase, INPUT, readSubcase, SubcaseFields, type SubcaseDraft } from "@/components/planning/team-forms";
 import { Card, PAGE } from "@/components/ui";
 import { useErrorText } from "@/lib/i18n";
-import { useMe, useMyPlanningOrgs, usePlanningPeople, useTeamCreateProject } from "@/lib/queries";
+import { useMe, useMyPlanningOrgs, usePlanningPeople, useTeamCreateProject, useTeamPeople } from "@/lib/queries";
 
 /**
  * A new project from team planning (decision 2026-12-26, 0038): name, owner, members and its
@@ -37,7 +37,8 @@ function NewProject() {
   const from = params.get("from");
   const back = from?.startsWith("/planning/team") ? from : `/planning/team?org=${org}`;
   const orgName = useMyPlanningOrgs(me).data?.find((o) => o.id === org)?.name ?? "";
-  const people = usePlanningPeople(org || null).data ?? [];
+  const people = usePlanningPeople(org || null).data ?? [];  // owner and members: anyone in the organization
+  const team = useTeamPeople(org || null).data ?? [];          // work: only the team (0039)
   const create = useTeamCreateProject(org);
   const [title, setTitle] = useState("");
   const [owner, setOwner] = useState("");
@@ -101,7 +102,7 @@ function NewProject() {
         <Card title={t("planning.subcases")}>
           <div className="space-y-2">
             {subs.map((s, i) => (
-              <SubcaseFields key={i} value={s} people={people} onChange={(v) => setSubs((all) => all.map((x, j) => (j === i ? v : x)))} />
+              <SubcaseFields key={i} value={s} people={team} onChange={(v) => setSubs((all) => all.map((x, j) => (j === i ? v : x)))} />
             ))}
             <button type="button" onClick={() => setSubs((all) => [...all, emptySubcase(all.at(-1)?.assignee)])}
               className="text-sm text-zinc-600 hover:text-zinc-900">{t("planning.addRow")}</button>

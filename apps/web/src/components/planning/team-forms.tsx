@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { hoursToMinutes } from "@orbicase/shared";
 import { useErrorText } from "@/lib/i18n";
-import { useTeamAddSubcase, useTeamPostMessage, type PlanningPerson } from "@/lib/queries";
+import { useTeamAddSubcase, useTeamPostMessage, type TeamPerson } from "@/lib/queries";
 
 export const INPUT = "rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm";
 const BUTTON = "rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40";
@@ -21,7 +21,7 @@ export function readSubcase(d: SubcaseDraft) {
 
 /** One subcase's fields: title, assignee, deadline, hours (empty: the usual defaults). */
 export function SubcaseFields({ value, onChange, people }: {
-  value: SubcaseDraft; onChange: (v: SubcaseDraft) => void; people: PlanningPerson[];
+  value: SubcaseDraft; onChange: (v: SubcaseDraft) => void; people: TeamPerson[];
 }) {
   const { t } = useTranslation();
   const set = (patch: Partial<SubcaseDraft>) => onChange({ ...value, ...patch });
@@ -41,7 +41,7 @@ export function SubcaseFields({ value, onChange, people }: {
 }
 
 /** Add a subcase from team planning, also without access to what it goes under. */
-export function AddSubcase({ org, parent, people }: { org: string; parent: string; people: PlanningPerson[] }) {
+export function AddSubcase({ org, parent, people }: { org: string; parent: string; people: TeamPerson[] }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const add = useTeamAddSubcase(org, parent);

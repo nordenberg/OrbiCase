@@ -53,7 +53,7 @@ select is(pg_temp.try($$ insert into ids select 'sub', team_add_subcase('0000000
 select is(pg_temp.try($$ insert into ids select 'old', team_add_subcase('00000000-0000-0000-0000-0000000027f1', '00000000-0000-0000-0000-0000000c2701',
           'Nytt steg', '00000000-0000-0000-0000-0000000027b1') $$), 'ok', 'A subcase in an existing project without access to it');
 select is(pg_temp.try($$ select team_add_subcase('00000000-0000-0000-0000-0000000027f1', '00000000-0000-0000-0000-0000000c2701',
-          'Fel', '00000000-0000-0000-0000-0000000027d1') $$), 'assignee_needs_access', 'The assignee must be in the organization');
+          'Fel', '00000000-0000-0000-0000-0000000027d1') $$), 'assignee_not_in_team', 'The assignee must be in the organization''s team');
 select is(pg_temp.try($$ select team_post_message('00000000-0000-0000-0000-0000000027f1', '00000000-0000-0000-0000-0000000c2701', '  Hur går det?  ') $$),
     'ok', 'A comment without access');
 select is(pg_temp.try($$ select team_post_message('00000000-0000-0000-0000-0000000027f1', '00000000-0000-0000-0000-0000000c2701', '  ') $$),

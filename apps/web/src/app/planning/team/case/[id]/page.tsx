@@ -10,7 +10,7 @@ import { AddSubcase, TeamComment } from "@/components/planning/team-forms";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { usePlanningPeople, useTeamCase, useTeamUpdateCase, type TeamCase } from "@/lib/queries";
+import { useTeamCase, useTeamPeople, useTeamUpdateCase, type TeamCase } from "@/lib/queries";
 
 /**
  * A case opened from team planning (decision 2026-12-26, 0036): the organization's admin sees the
@@ -41,7 +41,7 @@ function TeamCaseView() {
   const back = from?.startsWith("/planning/team") ? from : `/planning/team${org ? `?org=${org}` : ""}`;
   const query = useTeamCase(org, id);
   const c = query.data;
-  const people = usePlanningPeople(org).data ?? [];
+  const people = useTeamPeople(org).data ?? [];
 
   return (
     <>
@@ -86,7 +86,7 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
-  const people = usePlanningPeople(org).data ?? [];
+  const people = useTeamPeople(org).data ?? [];
   const update = useTeamUpdateCase(org, c.id);
   const [due, setDue] = useState(c.due_date ?? "");
   const [assignee, setAssignee] = useState(c.assignee_id ?? "");
@@ -112,6 +112,9 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
       <Field label={t("case.assignee")}>
         <select required value={assignee} disabled={!isCase} onChange={(e) => { setAssignee(e.target.value); setSaved(false); }} className={INPUT}>
           {!assignee && <option value="">{t("case.noAssignee")}</option>}
+          {c.assignee_id && !people.some((p) => p.user_id === c.assignee_id) && (
+            <option value={c.assignee_id}>{t("planning.notInTeam")}</option>
+          )}
           {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name ?? t("common.unknown")}</option>)}
         </select>
       </Field>

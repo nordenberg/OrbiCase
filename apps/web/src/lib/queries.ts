@@ -1105,6 +1105,20 @@ export function useTeamCase(org: string | null | undefined, id: string) {
   });
 }
 
+/** The people who can be given work from team planning (0039): own members and lent consultants. */
+export type TeamPerson = { user_id: string; display_name: string | null; is_own: boolean };
+export function useTeamPeople(org: string | null | undefined) {
+  return useQuery({
+    queryKey: ["teamPeople", org],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("team_people", { p_org: org! });
+      if (error) throw error;
+      return (data ?? []) as TeamPerson[];
+    },
+  });
+}
+
 /** Create a project from team planning (0038): owner, members, then its subcases one by one. */
 export function useTeamCreateProject(org: string) {
   const qc = useQueryClient();
