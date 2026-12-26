@@ -338,6 +338,16 @@ function SystemLine({ e, kind, me, people }: Ctx & { e: Ev }) {
           <p className="whitespace-pre-wrap text-sm">{e.content_text}</p>
         </div>
       );
+    case "planning_update": {
+      // Who changed what from team planning (0036): stored as ids and dates, written here.
+      const ch = (e.metadata ?? {}) as { due_date?: { from: string | null; to: string }; assignee?: { from: string | null; to: string } };
+      const name = (id: string | null) => (id ? nameOf(t, people, id, me) : t("case.noAssignee"));
+      const changes = [
+        ch.due_date && t("thread.changeDue", { from: ch.due_date.from ? format.date(ch.due_date.from) : "–", to: format.date(ch.due_date.to) }),
+        ch.assignee && t("thread.changeAssignee", { from: name(ch.assignee.from), to: name(ch.assignee.to) }),
+      ].filter(Boolean).join(", ");
+      return <p className="text-xs text-zinc-500">{t("thread.planningUpdate", { who, changes, when: at })}</p>;
+    }
     case "file_added":
     case "file_removed":
       return (

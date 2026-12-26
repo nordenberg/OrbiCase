@@ -10,7 +10,7 @@
 -- Thread in K: public topic T (Pia), private topic P from Olle to Pia with a file, reply R (Pia) in P.
 -- Files: plan.pdf on the case, privat.webp in P. Gus reports T.
 
-select plan(16);
+select plan(19);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -188,5 +188,20 @@ select results_eq(
               (select count(*)::int from case_participants where case_id = '00000000-0000-0000-0000-0000000c1801'
                                                              and user_id = '00000000-0000-0000-0000-0000000018a2') $$,
     $$ values (1, 0) $$, 'Gus is still clicked out of X, and Maja did not make herself owner of K');
+
+-- Team planning (0036): an admin of an organization with planning sees a case's metadata – never its content.
+select pg_temp.login('00000000-0000-0000-0000-0000000018a1');
+select is(pg_temp.try($q$ select * from team_case('00000000-0000-0000-0000-0000000018f1', '00000000-0000-0000-0000-0000000c1801') $q$),
+    'planning_not_included', 'Adam: no team planning without a paid plan');
+select pg_temp.logout();
+update organizations set plan_tier = 'growth' where id = '00000000-0000-0000-0000-0000000018f1';
+select pg_temp.login('00000000-0000-0000-0000-0000000018a1');
+select is((select title || ' ' || has_access from team_case('00000000-0000-0000-0000-0000000018f1', '00000000-0000-0000-0000-0000000c1801'))
+          || ' / ' || pg_temp.view(),
+    'M-K false / cases:0 messages:0 topics:0 people:0 files:0 storage:0 others_inbox:0 org_members:3 audit:yes reports:1 live:0 others_live:0 found:0/0',
+    'Adam with planning: the title and metadata from team planning, still no content');
+select pg_temp.login('00000000-0000-0000-0000-0000000018c1');
+select is(pg_temp.try($q$ select * from team_case('00000000-0000-0000-0000-0000000018f1', '00000000-0000-0000-0000-0000000c1801') $q$),
+    'forbidden', 'Ute: not another organization''s cases');
 
 select * from finish();

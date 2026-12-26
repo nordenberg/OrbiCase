@@ -1,7 +1,7 @@
 -- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
 -- consultants show only with the engagement.
 
-select plan(11);
+select plan(20);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -65,7 +65,7 @@ select is((select string_agg(distinct right(t.user_id::text, 2) || ':' || t.is_o
     'b1:true c1:false', 'The team: own members and consultants with an engagement, not other members');
 select is((select coalesce(title, '-') || ' / ' || project_title from team_load('00000000-0000-0000-0000-0000000025f1')
             where case_id = '00000000-0000-0000-0000-0000000c2502'),
-    '- / Projekt Hemlig', 'The admin sees the project''s name but not the title of a case without access');
+    'Delrapport / Projekt Hemlig', 'The admin sees the project''s name and the titles of the organization''s cases (0036)');
 select is((select count(*)::int from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'), 1,
     'The consultant: only the case here, not the one at home');
 select is((select right(pool_org::text, 2) from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'),
@@ -82,6 +82,35 @@ select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-000000
     'At most 400 days');
 select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f4') $$), 'planning_not_included',
     'An organization without planning has no team planning');
+
+-- Opening and changing a case from team planning (0036).
+select is((select title || ' / ' || project_title || ' / ' || has_access from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
+    'Delrapport / Projekt Hemlig / false', 'The admin sees the case''s metadata without access to it');
+select is(pg_temp.try($$ select * from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2504') $$), 'not_found',
+    'Not a case owned by another organization');
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025e1') $$),
+    'assignee_needs_access', 'The new assignee must be in the organization');
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1') $$),
+    'ok', 'The admin changes deadline and assignee');
+select is((select due_date || ' ' || right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
+    '2026-04-15 c1', 'The change is made');
+select is(pg_temp.try($$ select team_update_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502', '2026-04-15', '00000000-0000-0000-0000-0000000025c1') $$),
+    'ok', 'Saving without a change');
+select is(pg_temp.try($$ update cases set assignee_id = '00000000-0000-0000-0000-0000000025a1' where id = '00000000-0000-0000-0000-0000000c2502' $$) || ' ' ||
+          (select right(assignee_id::text, 2) from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502')),
+    'ok c1', 'Outside team planning the admin still cannot change the case');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000025b1');
+select is(pg_temp.try($$ select * from team_case('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2502') $$), 'forbidden',
+    'Only admins open cases from team planning');
+
+reset role;
+select is((select string_agg(e.metadata::text, ' ') || ' ' || count(*) || ' ' ||
+                  bool_and(exists (select 1 from case_access a where a.case_id = e.case_id and a.user_id = '00000000-0000-0000-0000-0000000025c1'))
+             from case_events e where e.case_id = '00000000-0000-0000-0000-0000000c2502' and e.event_type = 'planning_update'
+              and e.actor_id = '00000000-0000-0000-0000-0000000025a1'),
+    '{"assignee": {"to": "00000000-0000-0000-0000-0000000025c1", "from": "00000000-0000-0000-0000-0000000025b1"}, "due_date": {"to": "2026-04-15", "from": "2026-04-10"}} 1 true',
+    'One event in the thread with who and what changed; the new assignee gets access');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000025e1');
 select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') $$), 'forbidden',

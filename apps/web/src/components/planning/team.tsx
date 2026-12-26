@@ -185,7 +185,7 @@ function useViewState(orgId: string) {
         if (n.size) p.set("open", [...n].join(",")); else p.delete("open");
       }),
       /** A case's address, with the way back here; remembers where on the page I was. */
-      caseHref: (id: string) => `/cases/${id}?from=${encodeURIComponent(url)}`,
+      caseHref: (id: string) => `/planning/team/case/${id}?org=${orgId}&from=${encodeURIComponent(url)}`,
       leave: () => sessionStorage.setItem(`scroll:${url}`, String(window.scrollY)),
       restoreScroll: () => {
         const y = sessionStorage.getItem(`scroll:${url}`);

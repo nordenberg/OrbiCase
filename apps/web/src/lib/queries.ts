@@ -1052,6 +1052,41 @@ export function useTeamLoad(org: string | null | undefined) {
   });
 }
 
+type TeamCaseFn = Database["public"]["Functions"]["team_case"]["Returns"][number];
+/** A case's metadata for the organization's admin (0036) – never its content. */
+export type TeamCase = Omit<TeamCaseFn, "project_title" | "due_date" | "start_date" | "remaining_minutes" | "priority" | "assignee_id"> & {
+  project_title: string | null; due_date: string | null; start_date: string | null;
+  remaining_minutes: number | null; priority: number | null; assignee_id: string | null;
+};
+
+export function useTeamCase(org: string | null | undefined, id: string) {
+  return useQuery({
+    queryKey: ["teamCase", org, id],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("team_case", { p_org: org!, p_case: id });
+      if (error) throw error;
+      return ((data ?? []) as TeamCase[])[0] ?? null;
+    },
+  });
+}
+
+/** Change deadline and assignee from team planning; the database logs it in the case's thread. */
+export function useTeamUpdateCase(org: string, id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { due: string; assignee: string }) => {
+      const { error } = await getSupabase().rpc("team_update_case", { p_org: org, p_case: id, p_due: p.due, p_assignee: p.assignee });
+      if (error) throw error;
+    },
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["teamCase", org, id] }),
+      qc.invalidateQueries({ queryKey: ["planningLoad"] }),
+      qc.invalidateQueries({ queryKey: caseKey(id) }),
+    ]),
+  });
+}
+
 export function useTeamTime(org: string | null | undefined, from: string, to: string, enabled = true) {
   return useQuery({
     queryKey: ["planningTime", "team", org, from, to],
