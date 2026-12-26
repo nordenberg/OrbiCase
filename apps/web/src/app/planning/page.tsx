@@ -146,7 +146,7 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
         <div className="min-w-0 space-y-4">
           {included && <LoadCard user={me} poolName={poolName} />}
           {(included || customers.length > 0) && <EngagementsCard user={me} customers={customers} />}
-          {teams.map((o) => <TeamCard key={o.id} org={o} me={me} />)}
+          {teams.map((o) => <TeamCard key={o.id} org={o} />)}
           {included && <Schedule user={me} />}
           {included && <MyDaysOff user={me} />}
           {own && included && own.is_admin && own.org_type === "business" && <OrgDays org={own} />}

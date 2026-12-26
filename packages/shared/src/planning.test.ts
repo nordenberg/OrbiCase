@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange, deadlineMargins, shortByDeadline, lowestMargin } from "./planning";
+import { addDays, groupRanges, hoursField, isoWeek, isoWeekday, mondayOf, parseHours, scheduleAsLateAsPossible, planByPool, bookedOn, FREE_POOL, planningRange, deadlineMargins, shortByDeadline, lowestMargin, weekStarts, weeklyMargins, hoursByWeek } from "./planning";
 
 describe("dates", () => {
   it("adds days across months and years", () => {
@@ -200,5 +200,31 @@ describe("shortByDeadline and lowestMargin", () => {
     ];
     expect([...shortByDeadline(margins)]).toEqual([["A", 120], ["C", 120]]);
     expect(lowestMargin({ margins })?.day).toBe("d3");
+  });
+});
+
+describe("weeks for the team planning", () => {
+  const weeks = weekStarts("2026-04-01", 2); // Wednesday → Mondays 30 Mar and 6 Apr
+  const days = ["2026-04-01", "2026-04-02", "2026-04-03", "2026-04-06", "2026-04-07"].map((day) => ({ day, minutes: 360 }));
+  const plan = planByPool(
+    days.map((d) => ({ day: d.day, org_id: null, minutes: d.minutes, effective: d.minutes, wanted: null })),
+    [{ case_id: "A", pool_org: null, due_date: "2026-04-02", start_date: null, remaining_minutes: 900, priority: null },
+     { case_id: "B", pool_org: null, due_date: "2026-04-20", start_date: null, remaining_minutes: 120, priority: null }],
+    "2026-04-01").get(FREE_POOL)!;
+
+  it("starts weeks on Mondays, from next week at the weekend", () => {
+    expect(weeks).toEqual(["2026-03-30", "2026-04-06"]);
+    expect(weekStarts("2026-04-04", 1)).toEqual(["2026-04-06"]);
+  });
+
+  it("takes the lowest of a week's deadlines and its end", () => {
+    // week 1: by Thursday 12 h for 15 h → −3 h; week 2: by Sunday 30 h for 15 h → +15 h
+    expect(weeklyMargins(plan, weeks)).toEqual([-180, 900]);
+  });
+
+  it("puts hours in their deadline's week, later ones apart", () => {
+    expect(hoursByWeek([{ due_date: "2026-03-20", remaining_minutes: 60 }, { due_date: "2026-04-07", remaining_minutes: 120 },
+      { due_date: "2026-05-01", remaining_minutes: 30 }, { due_date: null, remaining_minutes: 99 }], weeks))
+      .toEqual({ weeks: [60, 120], later: 30, total: 210 });
   });
 });

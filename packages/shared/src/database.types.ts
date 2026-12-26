@@ -673,6 +673,9 @@ isOneToOne: false
 "check_planning_access":
 { Args: { "p_org": string,"p_user": string }; Returns: undefined
                            },
+"check_team_access":
+{ Args: { "p_org": string }; Returns: undefined
+                           },
 "close_reports":
 { Args: { "p_event": string,"p_status": string }; Returns: undefined
                            },
@@ -900,6 +903,21 @@ isOneToOne: false
                            },
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
+                           },
+"team_load":
+{ Args: { "p_org": string }; Returns: {
+              "case_id": string,"due_date": string,"is_own": boolean,"owner_org_id": string,"owner_org_name": string,"pool_org": string,"priority": number,"project_id": string,"project_title": string,"remaining_minutes": number,"start_date": string,"title": string,"user_id": string
+            }[]
+                           },
+"team_members":
+{ Args: { "p_org": string }; Returns: {
+              "is_own": boolean,"user_id": string
+            }[]
+                           },
+"team_time":
+{ Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: {
+              "day": string,"effective": number,"minutes": number,"org_id": string,"user_id": string,"wanted": number
+            }[]
                            },
 "thread_page":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_case": string,"p_limit"?: number }; Returns: {

@@ -24,19 +24,28 @@ const PEOPLE = [
   { key: "cecilia", name: "Cecilia Carlsson (demo)" },
 ];
 
-// [org, person, title, deadline in working days from today, effective hours left, priority]
+// Projects: [key, org, title]
+const PROJECTS = [
+  ["portal", "firm", "Kundportal"],
+  ["release", "firm", "Release 2"],
+  ["infra", "firm", "Drift och säkerhet"],
+  ["economy", "customer", "Nytt ekonomisystem"],
+];
+
+// [project (null = no project), person, title, deadline in working days from today, effective hours left, priority]
 const CASES = [
-  ["firm", "anna", "Kravspecifikation kundportal", 4, 18, 1],
-  ["firm", "anna", "Workshop: förberedelser", 7, 6, null],
-  ["firm", "anna", "Testplan release 2", 12, 20, 2],
-  ["firm", "anna", "Dokumentation API", 15, 10, null],
-  ["firm", "bo", "Uppgradera servrar", 5, 8, 2],
-  ["firm", "bo", "Säkerhetsgenomgång", 10, 12, null],
-  ["firm", "bo", "Budgetunderlag 2027", 14, 6, 3],
-  ["firm", "cecilia", "Offert till ny kund", 3, 6, 1],
-  ["firm", "cecilia", "Intern utbildning", 6, 10, null],
-  ["customer", "cecilia", "Rapport till styrgruppen", 4, 6, 1],
-  ["customer", "cecilia", "Integration ekonomisystem", 8, 16, null],
+  ["portal", "anna", "Kravspecifikation kundportal", 4, 18, 1],
+  ["portal", "cecilia", "Offert till ny kund", 3, 6, 1],
+  ["portal", "bo", "Inloggning och behörigheter", 9, 10, null],
+  ["release", "anna", "Testplan release 2", 12, 20, 2],
+  ["release", "anna", "Dokumentation API", 15, 10, null],
+  ["release", "cecilia", "Utbildning för support", 6, 10, null],
+  ["infra", "bo", "Uppgradera servrar", 5, 8, 2],
+  ["infra", "bo", "Säkerhetsgenomgång", 10, 12, null],
+  [null, "anna", "Workshop: förberedelser", 7, 6, null],
+  [null, "bo", "Budgetunderlag 2027", 14, 6, 3],
+  ["economy", "cecilia", "Rapport till styrgruppen", 4, 6, 1],
+  ["economy", "cecilia", "Integration ekonomisystem", 8, 16, null],
 ];
 
 async function main(cmd) {
@@ -111,11 +120,17 @@ async function create(db, admin) {
                   values ($1, $2, current_date, null, 1, date_trunc('week', current_date)::date,
                           array[480, 480, 0, 0, 0, 0, 0]::smallint[], 'org', $3, now(), $1)`, [user.cecilia, org.customer, admin]);
 
-  for (const [o, who, title, days, hours, prio] of CASES) {
+  const project = {};
+  for (const [key, o, title] of PROJECTS) {
+    project[key] = { org: o, id: (await db.query(
+      `insert into cases (owner_org_id, title, kind, access_mode, created_by) values ($1, $2, 'project', 'org', $3) returning id`,
+      [org[o], title, o === "firm" ? user.anna : user.cecilia])).rows[0].id };
+  }
+  for (const [p, who, title, days, hours, prio] of CASES) {
     await db.query(
-      `insert into cases (owner_org_id, title, access_mode, assignee_id, due_date, remaining_minutes, priority, created_by)
-       values ($1, $2, 'org', $3, add_working_days(current_date, $4), $5, $6, $3)`,
-      [org[o], title, user[who], days, hours * 60, prio]);
+      `insert into cases (owner_org_id, parent_case_id, title, access_mode, assignee_id, due_date, remaining_minutes, priority, created_by)
+       values ($1, $2, $3, 'inherit', $4, add_working_days(current_date, $5), $6, $7, $4)`,
+      [org[p ? project[p].org : "firm"], p ? project[p].id : null, title, user[who], days, hours * 60, prio]);
   }
 }
 

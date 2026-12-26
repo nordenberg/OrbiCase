@@ -1027,3 +1027,39 @@ export function usePlanningPeople(org: string | null | undefined) {
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Team planning (0034, 3.H.5): an organization's people and projects in two calls.
+// ---------------------------------------------------------------------------
+export type TeamLoadRow = Omit<Database["public"]["Functions"]["team_load"]["Returns"][number],
+  "title" | "pool_org" | "project_id" | "project_title" | "due_date" | "start_date" | "priority" | "owner_org_name"> & {
+  title: string | null; pool_org: string | null; project_id: string | null; project_title: string | null;
+  due_date: string | null; start_date: string | null; priority: number | null; owner_org_name: string | null;
+};
+export type TeamTimeRow = Omit<Database["public"]["Functions"]["team_time"]["Returns"][number], "org_id" | "wanted"> & {
+  org_id: string | null; wanted: number | null;
+};
+
+export function useTeamLoad(org: string | null | undefined) {
+  return useQuery({
+    queryKey: ["planningLoad", "team", org],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("team_load", { p_org: org! });
+      if (error) throw error;
+      return (data ?? []) as TeamLoadRow[];
+    },
+  });
+}
+
+export function useTeamTime(org: string | null | undefined, from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: ["planningTime", "team", org, from, to],
+    enabled: Boolean(org) && Boolean(from) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("team_time", { p_org: org!, p_from: from, p_to: to });
+      if (error) throw error;
+      return (data ?? []) as TeamTimeRow[];
+    },
+  });
+}

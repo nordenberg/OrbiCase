@@ -78,7 +78,7 @@ select results_eq(
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
               ('save_engagement'), ('search_cases'), ('search_posts'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'),
               ('set_topic_resolved'), ('set_work_cycle'), ('start_planning_trial'), ('subcase_assignees'),
-              ('suggest_invite_role'), ('topic_to_subcase') $$,
+              ('suggest_invite_role'), ('team_load'), ('team_time'), ('topic_to_subcase') $$,
     'Only the reviewed SECURITY DEFINER functions are callable');
 
 select * from finish();

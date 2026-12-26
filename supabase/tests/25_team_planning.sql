@@ -1,0 +1,88 @@
+-- Team planning (0034): who is in the team, what the admin sees of projects and cases, and that
+-- consultants show only with the engagement.
+
+select plan(10);
+
+create function pg_temp.login(p_user uuid) returns void language sql as $$
+    select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
+           set_config('role', 'authenticated', true);
+$$;
+create function pg_temp.try(p_sql text) returns text language plpgsql as $$
+begin
+    execute p_sql;
+    return 'ok';
+exception when others then
+    return sqlerrm;
+end $$;
+grant execute on function pg_temp.try(text) to authenticated;
+
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+values
+  ('00000000-0000-0000-0000-0000000025a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ada@team25.se', now(), '{"full_name":"Ada"}'),
+  ('00000000-0000-0000-0000-0000000025b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'kim@team25.se', now(), '{"full_name":"Kim"}'),
+  ('00000000-0000-0000-0000-0000000025c1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lo@lan25.se', now(), '{"full_name":"Lo"}'),
+  ('00000000-0000-0000-0000-0000000025d1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mo@annan25.se', now(), '{"full_name":"Mo"}'),
+  ('00000000-0000-0000-0000-0000000025e1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'x@x25.se', now(), '{"full_name":"X"}');
+insert into organizations (id, name, slug, plan_tier) values
+  ('00000000-0000-0000-0000-0000000025f1', 'Team25', 'team25', 'growth'),
+  ('00000000-0000-0000-0000-0000000025f2', 'Lan25', 'lan25', 'growth'),
+  ('00000000-0000-0000-0000-0000000025f3', 'Annan25', 'annan25', 'growth'),
+  ('00000000-0000-0000-0000-0000000025f4', 'Gratis25', 'gratis25', 'free');
+insert into organization_members (org_id, user_id, role) values
+  ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025a1', 'admin'),
+  ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025b1', 'member'),
+  ('00000000-0000-0000-0000-0000000025f2', '00000000-0000-0000-0000-0000000025c1', 'member'),
+  ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025c1', 'member'),
+  ('00000000-0000-0000-0000-0000000025f3', '00000000-0000-0000-0000-0000000025d1', 'member'),
+  ('00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000025d1', 'member'),
+  ('00000000-0000-0000-0000-0000000025f4', '00000000-0000-0000-0000-0000000025a1', 'admin');
+-- Lo's and Mo's own organizations are their employers.
+update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000025f2' where user_id = '00000000-0000-0000-0000-0000000025c1';
+update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000025f3' where user_id = '00000000-0000-0000-0000-0000000025d1';
+-- Lo is lent to Team25 on Mondays, accepted.
+insert into engagements (user_id, org_id, starts_on, weeks, week1_start, minutes, proposed_side, accepted_at)
+values ('00000000-0000-0000-0000-0000000025c1', '00000000-0000-0000-0000-0000000025f1', '2026-03-30', 1, '2026-03-30',
+        array[480,0,0,0,0,0,0], 'org', now());
+
+-- A project at Team25 that only Kim is in, with a case for Kim; Lo's case here and at Lan25.
+insert into cases (id, owner_org_id, title, kind, access_mode, created_by) values
+  ('00000000-0000-0000-0000-0000000c2501', '00000000-0000-0000-0000-0000000025f1', 'Projekt Hemlig', 'project', 'owners', '00000000-0000-0000-0000-0000000025b1');
+insert into cases (id, owner_org_id, parent_case_id, title, access_mode, assignee_id, due_date, remaining_minutes, created_by) values
+  ('00000000-0000-0000-0000-0000000c2502', '00000000-0000-0000-0000-0000000025f1', '00000000-0000-0000-0000-0000000c2501', 'Delrapport', 'inherit',
+   '00000000-0000-0000-0000-0000000025b1', '2026-04-10', 300, '00000000-0000-0000-0000-0000000025b1');
+insert into cases (id, owner_org_id, title, access_mode, assignee_id, due_date, remaining_minutes, created_by) values
+  ('00000000-0000-0000-0000-0000000c2503', '00000000-0000-0000-0000-0000000025f1', 'Los ärende här', 'owners',
+   '00000000-0000-0000-0000-0000000025c1', '2026-04-10', 120, '00000000-0000-0000-0000-0000000025c1'),
+  ('00000000-0000-0000-0000-0000000c2504', '00000000-0000-0000-0000-0000000025f2', 'Los ärende hemma', 'owners',
+   '00000000-0000-0000-0000-0000000025c1', '2026-04-10', 120, '00000000-0000-0000-0000-0000000025c1');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000025b1');
+select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f1') $$), 'forbidden', 'Only admins see the team');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000025a1');
+select is((select string_agg(distinct right(t.user_id::text, 2) || ':' || t.is_own, ' ')
+             from team_load('00000000-0000-0000-0000-0000000025f1') t),
+    'b1:true c1:false', 'The team: own members and consultants with an engagement, not other members');
+select is((select coalesce(title, '-') || ' / ' || project_title from team_load('00000000-0000-0000-0000-0000000025f1')
+            where case_id = '00000000-0000-0000-0000-0000000c2502'),
+    '- / Projekt Hemlig', 'The admin sees the project''s name but not the title of a case without access');
+select is((select count(*)::int from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'), 1,
+    'The consultant: only the case here, not the one at home');
+select is((select right(pool_org::text, 2) from team_load('00000000-0000-0000-0000-0000000025f1') where user_id = '00000000-0000-0000-0000-0000000025c1'),
+    'f1', 'planned in the engagement''s time');
+select is((select string_agg(coalesce(right(org_id::text, 2), 'free') || ':' || minutes, ' ' order by org_id nulls first)
+             from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') where user_id = '00000000-0000-0000-0000-0000000025c1'),
+    'f1:480', 'The consultant''s time: only the engagement, not the free time');
+select is((select string_agg(coalesce(right(org_id::text, 2), 'free') || ':' || minutes, ' ')
+             from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') where user_id = '00000000-0000-0000-0000-0000000025b1'),
+    'free:480', 'An own member''s whole time');
+select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-01-01', '2027-06-01') $$), 'invalid',
+    'At most 400 days');
+select is(pg_temp.try($$ select * from team_load('00000000-0000-0000-0000-0000000025f4') $$), 'planning_not_included',
+    'An organization without planning has no team planning');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000025e1');
+select is(pg_temp.try($$ select * from team_time('00000000-0000-0000-0000-0000000025f1', '2026-03-30', '2026-03-30') $$), 'forbidden',
+    'An outsider sees nothing');
+
+select * from finish();

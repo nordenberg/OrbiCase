@@ -256,6 +256,12 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - **När projektet stängs** stängs poolerna; kvarvarande tid visas som ej förbrukad reservation i uppföljningen.
 
 **5. Planeringsvy** (första versionen byggd 2026-12-25 på `/planning`: kortet Team per organisation man administrerar, Belastning som marginal per deadline per person och del)
+- **Teamplanering** (beslut 2026-12-26, `0034`, sidan `/planning/team`, ersätter ett Excel-blad med en kolumn per person – som inte fungerar för stora team): två vyer med åtta veckor som kolumner (från nästa vecka på helgen) plus "Senare".
+  - **Personer:** en rad per person med veckans lägsta marginal (rött/grönt), timmar kvar och lägsta marginal framåt med datum; de mest belastade överst; raden "Teamet totalt". Fäll ut en person → projektens timmar per vecka.
+  - **Projekt:** en rad per projekt med timmar kvar per vecka; "någon hinner inte" om en person i projektet har minus. Fäll ut → personerna med deras timmar i projektet och deras marginal.
+  - Timmar räknas i veckan för ärendets deadline (passerad deadline = denna vecka). Projekt = ärendets huvudärende med `kind = 'project'`; övrigt samlas under "Övriga ärenden", arbete i andra organisationer under "Hos <organisation>".
+  - **Vem som är med:** medlemmar som har organisationen som egen (hela sin tid) och konsulter med godkänt uppdrag här (bara uppdragets tid och organisationens ärenden).
+  - **Vad admin ser:** projektets namn, deadlines och timmar – inte beskrivning, tråd eller filer; ett enskilt ärendes rubrik bara med åtkomst. Hämtas i två anrop oavsett teamets storlek (`team_load`, `team_time`).
 - Rutnät: personer × veckor (växla till dagar). Cell = belastning per projekt (ärenden + tidpooler) mot effektiv kapacitet, grön/gul/röd.
 - Projektkoll per projekt: projektets uppskattning (`remaining_minutes` på projektet) jämfört med planerat = ärendenas kvarvarande tid i underträdet + tidpooler. Varning: `⚠️ A: 24 h ej fördelade` eller `Ärendena överstiger projektets uppskattning`.
 - Avstämning: påminnelse till projektets ägare varje vecka (oftare nära deadline) – "Hur mycket är kvar i A?" + översyn av poolerna.

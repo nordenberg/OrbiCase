@@ -272,3 +272,49 @@ export function lowestMargin(plan: { margins: readonly MarginRow[] }): MarginRow
   for (const r of plan.margins) if (!low || r.margin <= low.margin) low = r;
   return low;
 }
+
+// ---------------------------------------------------------------------------
+// Weeks, for the team planning (3.H.5, decision 2026-12-26)
+// ---------------------------------------------------------------------------
+
+/** The Mondays of `n` weeks from this week – from next week on a Saturday or Sunday. */
+export function weekStarts(today: string, n: number): string[] {
+  const first = isoWeekday(today) >= 6 ? addDays(mondayOf(today), 7) : mondayOf(today);
+  return Array.from({ length: n }, (_, i) => addDays(first, i * 7));
+}
+
+/**
+ * The lowest margin each week: the lowest of the week's deadlines and of the week's end (time up
+ * to Sunday − everything due by then), so a week without deadlines shows its room too.
+ */
+export function weeklyMargins(plan: { capacity: Map<string, number>; margins: readonly MarginRow[] }, weeks: readonly string[]): number[] {
+  const days = [...plan.capacity.keys()].sort();
+  return weeks.map((start, i) => {
+    const end = addDays(start, 6);
+    let available = 0;
+    for (const d of days) if (d <= end) available += plan.capacity.get(d)!;
+    let due = 0, low = Number.POSITIVE_INFINITY;
+    for (const r of plan.margins) {
+      if (r.day > end) break;
+      due = r.due;
+      if (r.day >= start || i === 0) low = Math.min(low, r.margin);
+    }
+    return Math.min(low, available - due);
+  });
+}
+
+/** Hours per week by deadline (a passed deadline counts this week), and what is due later. */
+export function hoursByWeek(work: readonly { due_date: string | null; remaining_minutes: number }[], weeks: readonly string[]): { weeks: number[]; later: number; total: number } {
+  const out = weeks.map(() => 0);
+  let later = 0, total = 0;
+  const last = weeks.length ? addDays(weeks[weeks.length - 1]!, 6) : "";
+  for (const w of work) {
+    if (!w.due_date) continue;
+    total += w.remaining_minutes;
+    if (w.due_date > last) { later += w.remaining_minutes; continue; }
+    let i = weeks.findIndex((s) => w.due_date! <= addDays(s, 6));
+    if (i < 0) i = 0;
+    out[i]! += w.remaining_minutes;
+  }
+  return { weeks: out, later, total };
+}

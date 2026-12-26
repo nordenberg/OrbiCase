@@ -124,63 +124,44 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
 // ---------------------------------------------------------------------------
 
 /**
- * The team of an organization I administer: per person the first deadline that does not hold and
- * the free time the coming two weeks. People who plan here are shown with all their time;
- * consultants with an engagement with its time; others can be offered an engagement.
+ * An organization I administer, on my planning page: the way to its team planning, and the members
+ * with another own organization, who can be offered an engagement.
  */
-export function TeamCard({ org, me }: { org: PlanningOrg; me: string }) {
+export function TeamCard({ org }: { org: PlanningOrg }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const people = usePlanningPeople(org.id);
   const engagements = useEngagements({ org: org.id });
   const [proposing, setProposing] = useState<string | null>(null);
+  const others = (people.data ?? []).filter((p) => !p.is_own);
 
   return (
-    <Card title={t("planning.team")} meta={org.name} padding="none">
-      <p className="px-4 pt-3 text-sm text-zinc-500">{t("planning.teamHelp")}</p>
-      {(people.error || engagements.error) && <p className="px-4 py-2 text-sm text-red-600">{errorText(people.error ?? engagements.error)}</p>}
-      <div className="overflow-x-auto px-4 py-3">
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-zinc-100">
-            {people.data?.length === 0 && <tr><td className="py-2 text-zinc-500">{t("planning.noPeople")}</td></tr>}
-            {people.data?.map((p) => {
-              const own = engagements.data?.filter((e) => e.user_id === p.user_id) ?? [];
-              const active = own.some((e) => e.accepted_at);
-              const href = p.user_id === me ? "/planning" : p.is_own ? `/planning?user=${p.user_id}` : `/planning?user=${p.user_id}&org=${org.id}`;
+    <Card title={t("planning.team")} meta={org.name}
+      actions={<Link href={`/planning/team?org=${org.id}`} className="text-xs font-medium text-zinc-700 hover:underline">{t("planning.openTeam")}</Link>}>
+      <p className="text-sm text-zinc-500">{t("planning.teamHelp")}</p>
+      {(people.error || engagements.error) && <p className="mt-2 text-sm text-red-600">{errorText(people.error ?? engagements.error)}</p>}
+      {others.length > 0 && (
+        <>
+          <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-zinc-600">{t("planning.otherMembers")}</h3>
+          <ul className="mt-1 divide-y divide-zinc-100 text-sm">
+            {others.map((p) => {
+              const e = engagements.data?.find((x) => x.user_id === p.user_id);
               return (
-                <tr key={p.user_id} className="align-top">
-                  <td className="whitespace-nowrap py-1.5 pr-3">
-                    {p.is_own || active ? <Link href={href} className="font-medium hover:underline">{p.display_name}</Link>
-                      : <span className="font-medium">{p.display_name}</span>}
-                    {!p.is_own && active && <span className="ml-2 text-xs text-zinc-500">{t("planning.engagementTime")}</span>}
-                  </td>
-                  {p.is_own || active
-                    ? <TeamRow user={p.user_id} org={p.is_own ? null : org.id} />
-                    : (
-                      <td className="py-1.5 text-xs text-zinc-500">
-                        <span className="mr-2">{t("planning.otherOwn")}</span>
-                        {own[0] ? <EngagementStatus e={own[0]} />
-                          : proposing !== p.user_id && <BarButton onClick={() => setProposing(p.user_id)}>{t("planning.proposeEngagement")}</BarButton>}
-                        {proposing === p.user_id && (
-                          <EngagementForm user={p.user_id} org={org.id} onDone={() => setProposing(null)} />
-                        )}
-                      </td>
-                    )}
-                </tr>
+                <li key={p.user_id} className="py-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{p.display_name}</span>
+                    {e ? <EngagementStatus e={e} />
+                      : proposing !== p.user_id && <BarButton onClick={() => setProposing(p.user_id)}>{t("planning.proposeEngagement")}</BarButton>}
+                  </div>
+                  {proposing === p.user_id && <EngagementForm user={p.user_id} org={org.id} onDone={() => setProposing(null)} />}
+                </li>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </>
+      )}
     </Card>
   );
-}
-
-function TeamRow({ user, org }: { user: string; org: string | null }) {
-  const errorText = useErrorText();
-  const { plans, error, today } = usePlan(user, org);
-  if (error) return <td className="py-1.5 text-xs text-red-600">{errorText(error)}</td>;
-  return <td className="py-1.5">{plans && <Summary plans={[...plans.values()]} today={today} />}</td>;
 }
 
 /** Time left in a case, "10 h (−2)" on red when that much does not fit before its deadline. */
