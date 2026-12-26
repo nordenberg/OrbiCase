@@ -140,6 +140,7 @@ export const sv = {
     teamTotal: "Teamet totalt",
     atOrg: "Hos {{org}}",
     lentTo: "Utlånad till {{org}}",
+    backToTeam: "Tillbaka till teamplaneringen",
     otherCases: "Övriga ärenden",
     peopleCount_one: "{{count}} person",
     peopleCount_other: "{{count}} personer",

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   addDays, FREE_POOL, hoursByWeek, isoWeek, lowestMargin, planByPool, planningRange, todayIso, weeklyMargins, weekStarts,
@@ -46,12 +47,15 @@ function lentWeeks(rows: TeamTimeRow[], weeks: string[]): number[] {
  * Seen from the own organization, time lent to a customer is taken in full (decision 2026-12-26):
  * an own member's margin counts only the time not lent, the customer's cases are left out, and the
  * engagement shows as "lent to <customer>" with its hours.
+ * Projects unfold into their cases; a case opens with a way back here (decision 2026-12-26): the
+ * tab and what is unfolded live in the address, and the scroll position is kept for the way back.
  */
 export function TeamPlanning({ org }: { org: PlanningOrg }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
-  const [tab, setTab] = useState<"people" | "projects">("people");
+  const view = useViewState(org.id);
+  const tab = view.tab;
   const today = todayIso();
   const weeks = useMemo(() => weekStarts(today, WEEKS), [today]);
   const load = useTeamLoad(org.id);
@@ -112,13 +116,15 @@ export function TeamPlanning({ org }: { org: PlanningOrg }) {
   }, [people, weeks, projectKey, projectLabel, t]);
 
   const error = load.error ?? time.error ?? names.error;
+  const ready = Boolean(load.data && time.data);
+  useEffect(() => { if (ready) view.restoreScroll(); }, [ready, view]);
 
   return (
     <Card padding="none" title={t("planning.teamPlanning")} meta={org.name}
       actions={(
         <div className="flex gap-1 rounded-lg bg-zinc-300 p-0.5 text-xs" role="group">
-          <Seg active={tab === "people"} onClick={() => setTab("people")}>{t("planning.byPeople")}</Seg>
-          <Seg active={tab === "projects"} onClick={() => setTab("projects")}>{t("planning.byProjects")}</Seg>
+          <Seg active={tab === "people"} onClick={() => view.setTab("people")}>{t("planning.byPeople")}</Seg>
+          <Seg active={tab === "projects"} onClick={() => view.setTab("projects")}>{t("planning.byProjects")}</Seg>
         </div>
       )}>
       <p className="px-4 pt-3 text-sm text-zinc-500">{tab === "people" ? t("planning.byPeopleHelp") : t("planning.byProjectsHelp")}</p>
@@ -142,14 +148,80 @@ export function TeamPlanning({ org }: { org: PlanningOrg }) {
               </tr>
             </thead>
             {tab === "people"
-              ? <PeopleRows people={people} weeks={weeks} org={org} projectKey={projectKey} projectLabel={projectLabel} />
-              : <ProjectRows projects={projects} people={people} weeks={weeks} />}
+              ? <PeopleRows people={people} weeks={weeks} org={org} projectKey={projectKey} projectLabel={projectLabel} view={view} />
+              : <ProjectRows projects={projects} people={people} weeks={weeks} view={view} />}
           </table>
           {people.length === 0 && <p className="px-2 py-2 text-sm text-zinc-500">{t("planning.noPeople")}</p>}
         </div>
       )}
     </Card>
   );
+}
+
+type View = ReturnType<typeof useViewState>;
+
+/** The tab and the unfolded rows, kept in the address so that the way back from a case finds them. */
+function useViewState(orgId: string) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const query = params.toString();
+  return useMemo(() => {
+    const open = new Set((params.get("open") ?? "").split(",").filter(Boolean));
+    const here = (next: URLSearchParams) => { next.set("org", orgId); return `${pathname}?${next.toString()}`; };
+    const go = (change: (p: URLSearchParams) => void) => {
+      const next = new URLSearchParams(query);
+      change(next);
+      router.replace(here(next), { scroll: false });
+    };
+    const url = here(new URLSearchParams(query));
+    return {
+      tab: params.get("tab") === "projects" ? "projects" as const : "people" as const,
+      setTab: (tab: "people" | "projects") => go((p) => { if (tab === "people") p.delete("tab"); else p.set("tab", tab); }),
+      isOpen: (key: string) => open.has(key),
+      toggle: (key: string) => go((p) => {
+        const n = new Set(open);
+        if (n.has(key)) n.delete(key); else n.add(key);
+        if (n.size) p.set("open", [...n].join(",")); else p.delete("open");
+      }),
+      /** A case's address, with the way back here; remembers where on the page I was. */
+      caseHref: (id: string) => `/cases/${id}?from=${encodeURIComponent(url)}`,
+      leave: () => sessionStorage.setItem(`scroll:${url}`, String(window.scrollY)),
+      restoreScroll: () => {
+        const y = sessionStorage.getItem(`scroll:${url}`);
+        if (y === null) return;
+        sessionStorage.removeItem(`scroll:${url}`);
+        requestAnimationFrame(() => window.scrollTo(0, Number(y)));
+      },
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `params` changes with `query`
+  }, [query, orgId, pathname, router]);
+}
+
+/** One case under an unfolded project: clickable when I may open it, hours in its deadline's week. */
+function CaseRows({ rows, weeks, view, indent }: { rows: TeamLoadRow[]; weeks: string[]; view: View; indent: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const sorted = [...rows].sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  return sorted.map((l) => {
+    const h = hoursByWeek([l], weeks);
+    return (
+      <tr key={`${l.user_id}:${l.case_id}`} className="bg-zinc-100/60 text-xs text-zinc-600">
+        <td className={`py-1 pr-2 ${indent}`}>
+          {l.title ? (
+            <Link href={view.caseHref(l.case_id)} onClick={view.leave} className="text-zinc-800 hover:underline">{l.title}</Link>
+          ) : (
+            <span className="italic text-zinc-500">{t("planning.hiddenCase")}</span>
+          )}
+          {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
+        </td>
+        <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
+        {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
+        <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
+        <td />
+      </tr>
+    );
+  });
 }
 
 function lowest(plans: PoolPlan[]): MarginRow | null {
@@ -161,33 +233,31 @@ function lowest(plans: PoolPlan[]): MarginRow | null {
   return low;
 }
 
-function PeopleRows({ people, weeks, org, projectKey, projectLabel }: {
+function PeopleRows({ people, weeks, org, projectKey, projectLabel, view }: {
   people: Person[]; weeks: string[]; org: PlanningOrg;
-  projectKey: (l: TeamLoadRow) => string; projectLabel: (l: TeamLoadRow) => string;
+  projectKey: (l: TeamLoadRow) => string; projectLabel: (l: TeamLoadRow) => string; view: View;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const total = weeks.map((_, i) => people.reduce((sum, p) => sum + p.weekly[i]!, 0));
 
   return (
     <tbody className="divide-y divide-zinc-100">
       {people.map((p) => {
-        const isOpen = open.has(p.id);
+        const isOpen = view.isOpen(p.id);
         const groups = new Map<string, TeamLoadRow[]>();
         for (const l of p.load) groups.set(projectKey(l), [...(groups.get(projectKey(l)) ?? []), l]);
         return (
           <Fragment key={p.id}>
             <tr className="hover:bg-zinc-50">
               <td className="whitespace-nowrap px-2 py-1.5">
-                <button onClick={() => toggle(p.id)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
+                <button onClick={() => view.toggle(p.id)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
                 <Link href={p.isOwn ? `/planning?user=${p.id}` : `/planning?user=${p.id}&org=${org.id}`} className="font-medium hover:underline">{p.name}</Link>
                 {!p.isOwn && <span className="ml-2 text-xs text-zinc-500">{t("planning.engagementTime")}</span>}
               </td>
-              <td className="px-2 text-right tabular-nums text-zinc-600">{format.hours(p.hours.total)}</td>
+              <td className="px-2 text-right tabular-nums text-zinc-600">{format.hoursUp(p.hours.total)}</td>
               {p.weekly.map((m, i) => <td key={i} className="px-1 py-1 text-right"><Margin minutes={m} /></td>)}
-              <td className="px-2 text-right tabular-nums text-zinc-500">{p.hours.later ? format.hours(p.hours.later) : ""}</td>
+              <td className="px-2 text-right tabular-nums text-zinc-500">{p.hours.later ? format.hoursUp(p.hours.later) : ""}</td>
               <td className="whitespace-nowrap px-2 text-right text-xs">
                 {p.low && <span className={p.low.margin < 0 ? "text-red-700" : "text-emerald-700"}>
                   {signed(format, p.low.margin)} h · {format.date(p.low.day)}
@@ -198,20 +268,28 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel }: {
               <tr key={`lent:${l.org}`} className="bg-zinc-50/60 text-xs text-zinc-600">
                 <td className="py-1 pl-9 pr-2 italic">{t("planning.lentTo", { org: l.name })}</td>
                 <td />
-                {l.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums italic">{m ? format.hours(m) : ""}</td>)}
+                {l.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums italic">{m ? format.hoursUp(m) : ""}</td>)}
                 <td colSpan={2} />
               </tr>
             ))}
             {isOpen && [...groups].map(([key, rows]) => {
               const h = hoursByWeek(rows, weeks);
+              const sub = `${p.id}/${key}`;
+              const subOpen = view.isOpen(sub);
               return (
-                <tr key={key} className="bg-zinc-50/60 text-xs text-zinc-600">
-                  <td className="py-1 pl-9 pr-2">{projectLabel(rows[0]!)}</td>
-                  <td className="px-2 text-right tabular-nums">{format.hours(h.total)}</td>
-                  {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hours(m) : ""}</td>)}
-                  <td className="px-2 text-right tabular-nums">{h.later ? format.hours(h.later) : ""}</td>
+                <Fragment key={key}>
+                <tr className="bg-zinc-50/60 text-xs text-zinc-600">
+                  <td className="py-1 pl-6 pr-2">
+                    <button onClick={() => view.toggle(sub)} className="mr-1 w-4 text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
+                    {projectLabel(rows[0]!)}
+                  </td>
+                  <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
+                  {h.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
+                  <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td />
                 </tr>
+                {subOpen && <CaseRows rows={rows} weeks={weeks} view={view} indent="pl-14" />}
+                </Fragment>
               );
             })}
           </Fragment>
@@ -220,7 +298,7 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel }: {
       {people.length > 1 && (
         <tr className="border-t-2 border-zinc-300 font-medium">
           <td className="px-2 py-1.5">{t("planning.teamTotal")}</td>
-          <td className="px-2 text-right tabular-nums text-zinc-600">{format.hours(people.reduce((s, p) => s + p.hours.total, 0))}</td>
+          <td className="px-2 text-right tabular-nums text-zinc-600">{format.hoursUp(people.reduce((s, p) => s + p.hours.total, 0))}</td>
           {total.map((m, i) => <td key={i} className="px-1 py-1 text-right"><Margin minutes={m} /></td>)}
           <td colSpan={2} />
         </tr>
@@ -229,17 +307,15 @@ function PeopleRows({ people, weeks, org, projectKey, projectLabel }: {
   );
 }
 
-function ProjectRows({ projects, people, weeks }: { projects: Project[]; people: Person[]; weeks: string[] }) {
+function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; people: Person[]; weeks: string[]; view: View }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const byId = new Map(people.map((p) => [p.id, p]));
 
   return (
     <tbody className="divide-y divide-zinc-100">
       {projects.map((pr) => {
-        const isOpen = open.has(pr.key);
+        const isOpen = view.isOpen(`pr/${pr.key}`);
         const ids = pr.lent ? people.filter((p) => p.lent.some((l) => l.org === pr.lent)).map((p) => p.id) : pr.load.map((l) => l.user_id);
         const members = [...new Set(ids)].map((id) => byId.get(id)).filter((p): p is Person => Boolean(p));
         const short = !pr.lent && members.some((p) => (p.low?.margin ?? 0) < 0);
@@ -247,35 +323,46 @@ function ProjectRows({ projects, people, weeks }: { projects: Project[]; people:
           <Fragment key={pr.key}>
             <tr className="hover:bg-zinc-50">
               <td className="px-2 py-1.5">
-                <button onClick={() => toggle(pr.key)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
+                <button onClick={() => view.toggle(`pr/${pr.key}`)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
                 <span className={pr.lent ? "font-medium italic" : "font-medium"}>{pr.label}</span>
                 <span className="ml-2 text-xs text-zinc-500">{t("planning.peopleCount", { count: members.length })}</span>
                 {short && <span className="ml-2 rounded bg-red-100 px-1 text-xs text-red-800">{t("planning.someoneShort")}</span>}
               </td>
-              <td className="px-2 text-right tabular-nums text-zinc-600">{pr.lent ? "" : format.hours(pr.hours.total)}</td>
-              {pr.hours.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hours(m) : ""}</td>)}
-              <td className="px-2 text-right tabular-nums text-zinc-500">{pr.hours.later ? format.hours(pr.hours.later) : ""}</td>
+              <td className="px-2 text-right tabular-nums text-zinc-600">{pr.lent ? "" : format.hoursUp(pr.hours.total)}</td>
+              {pr.hours.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
+              <td className="px-2 text-right tabular-nums text-zinc-500">{pr.hours.later ? format.hoursUp(pr.hours.later) : ""}</td>
               <td />
             </tr>
             {isOpen && members.map((p) => {
               const lentRow = pr.lent ? p.lent.find((l) => l.org === pr.lent) : undefined;
-              const h = lentRow ? { weeks: lentRow.weeks, later: 0, total: 0 } : hoursByWeek(pr.load.filter((l) => l.user_id === p.id), weeks);
+              const theirs = pr.load.filter((l) => l.user_id === p.id);
+              const h = lentRow ? { weeks: lentRow.weeks, later: 0, total: 0 } : hoursByWeek(theirs, weeks);
+              const sub = `pr/${pr.key}/${p.id}`;
+              const subOpen = !lentRow && view.isOpen(sub);
               return (
-                <tr key={p.id} className="bg-zinc-50/60 text-xs text-zinc-600">
-                  <td className="py-1 pl-9 pr-2">{p.name}</td>
-                  <td className="px-2 text-right tabular-nums">{lentRow ? "" : format.hours(h.total)}</td>
+                <Fragment key={p.id}>
+                <tr className="bg-zinc-50/60 text-xs text-zinc-600">
+                  <td className="py-1 pl-6 pr-2">
+                    {lentRow ? <span className="mr-1 inline-block w-4" /> : (
+                      <button onClick={() => view.toggle(sub)} className="mr-1 w-4 text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
+                    )}
+                    {p.name}
+                  </td>
+                  <td className="px-2 text-right tabular-nums">{lentRow ? "" : format.hoursUp(h.total)}</td>
                   {h.weeks.map((m, i) => (
                     <td key={i} className={`px-1 text-right tabular-nums ${m && !lentRow && p.weekly[i]! < 0 ? "font-medium text-red-700" : ""}`}>
-                      {m ? format.hours(m) : ""}
+                      {m ? format.hoursUp(m) : ""}
                     </td>
                   ))}
-                  <td className="px-2 text-right tabular-nums">{h.later ? format.hours(h.later) : ""}</td>
+                  <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
                   <td className="whitespace-nowrap px-2 text-right">
                     {p.low && <span className={p.low.margin < 0 ? "text-red-700" : "text-emerald-700"}>
                       {signed(format, p.low.margin)} h · {format.date(p.low.day)}
                     </span>}
                   </td>
                 </tr>
+                {subOpen && <CaseRows rows={theirs} weeks={weeks} view={view} indent="pl-14" />}
+                </Fragment>
               );
             })}
           </Fragment>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { compareDue, normalizeCaseTitle } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
@@ -24,6 +24,9 @@ export function CaseView() {
   const query = useCase(id);
   const c = query.data;
   const markRead = useUpdateInboxItem().mutate;
+  // Opened from team planning: a clear way back to the view as I left it (decision 2026-12-26).
+  const from = useSearchParams().get("from");
+  const back = from?.startsWith("/planning/team") ? from : null;
 
   // Opening the case marks my inbox row as read.
   useEffect(() => {
@@ -35,6 +38,11 @@ export function CaseView() {
 
   return (
     <main className={`${PAGE} py-6`}>
+      {back && (
+        <Link href={back} className="mb-3 inline-flex items-center gap-1 rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700">
+          ← {t("planning.backToTeam")}
+        </Link>
+      )}
       <Breadcrumb id={id} />
 
       {query.isPending && <p className="mt-6 text-sm text-zinc-500">{t("common.loading")}</p>}

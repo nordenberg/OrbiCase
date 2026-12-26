@@ -141,6 +141,7 @@ export const en: Messages = {
     teamTotal: "Team in all",
     atOrg: "At {{org}}",
     lentTo: "Lent to {{org}}",
+    backToTeam: "Back to team planning",
     otherCases: "Other cases",
     peopleCount_one: "{{count}} person",
     peopleCount_other: "{{count}} people",
