@@ -20,10 +20,12 @@ type Person = { user_id: string; name: string };
  * one found by the contact person's address. The list is grouped by customer.
  * `fixedUser`: planning one person (an admin's view of a member) – only that person.
  */
-export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = false }: {
+export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = false, myself = false }: {
   me: string; orgs: PlanningOrg[]; fixedUser?: string; defaultLender?: string;
   /** In the team planning: the organization is the page's, no choice. */
   fixedLender?: boolean;
+  /** On my own planning: "My engagements" – only me, made for myself. */
+  myself?: boolean;
 }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -31,7 +33,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
   const home = lenders.find((o) => o.is_home);
   const [pick, setPick] = useState<string | null | undefined>(undefined);
   // Default: my own (home) organization if I am its admin, else myself.
-  const lender = pick !== undefined ? pick : (defaultLender ?? (fixedUser ? lenders[0]?.id : home?.id) ?? null);
+  const lender = myself ? null : pick !== undefined ? pick : (defaultLender ?? (fixedUser ? lenders[0]?.id : home?.id) ?? null);
   const people = usePlanningPeople(lender);
   const all: Person[] = lender
     ? (people.data ?? []).filter((p) => p.is_own).map((p) => ({ user_id: p.user_id, name: p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown")) }))
@@ -51,9 +53,9 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
   const nameOf = (e: Engagement) => consultants.find((p) => p.user_id === e.user_id)?.name ?? e.user_name ?? "";
 
   return (
-    <Card title={t("lending.title")}
+    <Card title={myself ? t("lending.myTitle") : t("lending.title")}
       actions={!adding && consultants.length > 0 && <BarButton onClick={() => setAdding(true)}>{t("planning.newEngagement")}</BarButton>}>
-      <div className={`flex flex-wrap items-center gap-2 text-sm ${fixedLender ? "hidden" : ""}`}>
+      <div className={`flex flex-wrap items-center gap-2 text-sm ${fixedLender || myself ? "hidden" : ""}`}>
         <span className="text-zinc-600">{t("lending.from")}</span>
         {lenders.length > 0 && !fixedUser ? (
           <select value={lender ?? ""} onChange={(e) => { setPick(e.target.value || null); setAdding(false); }} className={INPUT}>
@@ -64,7 +66,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
           <span className="font-medium">{lender ? lenders.find((o) => o.id === lender)?.name : t("lending.myself")}</span>
         )}
       </div>
-      <p className={`${fixedLender ? "" : "mt-1"} text-xs text-zinc-500`}>{t("lending.help")}</p>
+      <p className={`${fixedLender || myself ? "" : "mt-1"} text-xs text-zinc-500`}>{myself ? t("lending.myHelp") : t("lending.help")}</p>
       {(q.isError || people.isError) && <p className="mt-2 text-sm text-red-600">{errorText(q.error ?? people.error)}</p>}
       {adding && (
         <LendingForm lender={lender} consultants={consultants} preselected={fixedUser ? [fixedUser] : consultants.length === 1 ? [consultants[0].user_id] : []}

@@ -578,6 +578,8 @@ export const sv = {
   },
   lending: {
     title: "Uppdrag",
+    myTitle: "Mina uppdrag",
+    myHelp: "Dina uppdrag hos kunder. Här föreslår du uppdrag för dig själv – uppdrag för teamet görs i teamplaneringen.",
     name: "Namn på uppdraget (valfritt)",
     namePlaceholder: "t.ex. Nytt intranät",
     from: "Utlåning från",

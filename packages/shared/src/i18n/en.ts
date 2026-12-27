@@ -579,6 +579,8 @@ export const en: Messages = {
   },
   lending: {
     title: "Engagements",
+    myTitle: "My engagements",
+    myHelp: "Your engagements with customers. Here you propose engagements for yourself – the team’s are made in the team planning.",
     name: "Name of the engagement (optional)",
     namePlaceholder: "e.g. New intranet",
     from: "Lending from",
