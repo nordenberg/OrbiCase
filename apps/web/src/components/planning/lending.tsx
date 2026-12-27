@@ -234,7 +234,7 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
                     )) : (
                       <td colSpan={7} className="px-1 text-xs text-zinc-500">{t("planning.weeksOption", { count: r.cycle.weeks })}</td>
                     )}
-                    <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-zinc-600">{format.hours(Math.round(perWeek))}</td>
+                    <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-zinc-600">{t("case.hoursValue", { hours: format.hours(Math.round(perWeek)) })}</td>
                     <td className="whitespace-nowrap py-0.5 pl-2">
                       <button type="button" onClick={() => setRow(i, { more: !r.more })} title={t("lending.moreWeeksHint")}
                         className="rounded px-1.5 text-xs text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800">{r.more ? t("lending.lessWeeks") : t("lending.moreWeeks")}</button>

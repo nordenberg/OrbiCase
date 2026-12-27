@@ -585,7 +585,7 @@ export const sv = {
     help: "Uppdrag lånar ut konsulter från organisationen till en kund. Kundens administratör godkänner.",
     consultants: "Konsulter",
     consultant: "Konsult",
-    perWeekShort: "h/v",
+    perWeekShort: "Per vecka",
     moreWeeks: "Fler veckor",
     lessWeeks: "En vecka",
     moreWeeksHint: "Schema som upprepas över flera veckor",

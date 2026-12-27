@@ -586,7 +586,7 @@ export const en: Messages = {
     help: "Engagements lend consultants from the organization to a customer. The customer’s administrator accepts.",
     consultants: "Consultants",
     consultant: "Consultant",
-    perWeekShort: "h/wk",
+    perWeekShort: "Per week",
     moreWeeks: "More weeks",
     lessWeeks: "One week",
     moreWeeksHint: "A schedule that repeats over several weeks",
