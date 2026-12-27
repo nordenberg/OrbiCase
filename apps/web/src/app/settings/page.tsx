@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES, pickLocale } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import { ProfileCard } from "@/components/profile-card";
 import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
@@ -38,7 +39,9 @@ export default function SettingsPage() {
       <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{t("settings.title")}</h1>
 
-        <Card title={t("settings.myLanguage")} className="mt-6">
+        <ProfileCard me={me} />
+
+        <Card title={t("settings.myLanguage")} className="mt-4">
           <p className="text-sm text-zinc-500">{t("settings.myLanguageHelp")}</p>
           {mine.isSuccess && (
             <select

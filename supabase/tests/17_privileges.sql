@@ -68,7 +68,7 @@ select results_eq(
        where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')
        order by 1 $$,
     $$ values ('accept_engagement'), ('all_have_case_access'), ('availability'), ('begin_upload'), ('can_contribute'), ('can_listen'),
-              ('can_manage_availability'), ('can_read_file'), ('can_see_event'), ('can_see_revision'),
+              ('can_manage_availability'), ('can_read_file'), ('can_see_event'), ('can_see_person'), ('can_see_revision'),
               ('can_write_file'), ('case_breadcrumb'), ('case_fields'), ('case_files'), ('case_people'), ('current_origin'),
               ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'), ('engagements_for'), ('event_case_admin'),
               ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('is_case_owner'), ('is_org_member'), ('is_system_admin'),
@@ -76,7 +76,7 @@ select results_eq(
               ('open_report_count'), ('open_reports'), ('planning_load'), ('planning_people'), ('planning_time'),
               ('post_message'), ('project_fields'), ('purge_event'), ('remove_attachment'),
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
-              ('save_engagement'), ('search_cases'), ('search_posts'), ('set_case_field'), ('set_case_helper'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_org_days_off'), ('set_project_fields'),
+              ('save_engagement'), ('search_cases'), ('search_posts'), ('set_case_field'), ('set_case_helper'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_my_avatar'), ('set_my_name'), ('set_org_days_off'), ('set_project_fields'),
               ('set_topic_resolved'), ('set_work_cycle'), ('start_planning_trial'), ('subcase_assignees'),
               ('suggest_invite_role'), ('sys_create_org'), ('sys_orgs'), ('sys_set_admin'), ('sys_update_org'), ('team_add_subcase'), ('team_case'), ('team_create_project'), ('team_load'), ('team_people'), ('team_post_message'), ('team_time'),
               ('team_update_case'), ('topic_to_subcase') $$,

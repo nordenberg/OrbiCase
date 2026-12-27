@@ -475,6 +475,16 @@ export const sv = {
     dismiss: "Avvisa anmälan",
     confirmRemove: "Ta bort inlägget? Deltagarna ser att det togs bort, och texten sparas i historiken.",
   },
+  profile: {
+    title: "Min profil",
+    help: "Ditt namn och foto är det andra ser – i ärenden, trådar och planeringen. Fotot syns bara för dem du delar organisation eller ärende med.",
+    firstName: "Förnamn",
+    lastName: "Efternamn",
+    addPhoto: "Lägg till foto",
+    changePhoto: "Byt foto",
+    removePhoto: "Ta bort fotot",
+    saved: "Sparat",
+  },
   settings: {
     planning: "Planering",
     planningHelp: "Visar planeringen: länken i sidhuvudet, din tid i inkorgen, röda markeringar för ärenden som inte hinns och marginalen under deadline. Avslaget döljs allt – inget tas bort, och ditt schema, dina lediga dagar och uppdrag finns kvar.",

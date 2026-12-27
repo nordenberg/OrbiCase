@@ -611,14 +611,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "display_name": string | null,"focus_factor": number,"home_org_id": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
+                    "avatar_path": string | null,"display_name": string | null,"first_name": string | null,"focus_factor": number,"home_org_id": string | null,"last_name": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "display_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "display_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -703,6 +703,9 @@ isOneToOne: false
               "day": string,"effective": number,"holiday_code": string,"minutes": number,"off_kind": string,"off_note": string,"org_label": string,"reason": string,"scheduled": number
             }[]
                            },
+"avatar_owner":
+{ Args: { "p_path": string }; Returns: string
+                           },
 "begin_upload":
 { Args: { "p_case": string,"p_mime": string,"p_name": string,"p_size": number,"p_source"?: string }; Returns: {
               "file_id": string,"storage_path": string
@@ -722,6 +725,9 @@ isOneToOne: false
                            },
 "can_see_event":
 { Args: { "p_actor": string,"p_case_id": string,"p_visible": (string)[] }; Returns: boolean
+                           },
+"can_see_person":
+{ Args: { "p_user": string }; Returns: boolean
                            },
 "can_see_revision":
 { Args: { "p_event": string,"p_is_public": boolean }; Returns: boolean
@@ -744,7 +750,7 @@ isOneToOne: false
                            },
 "case_people":
 { Args: { "p_case_id": string }; Returns: {
-              "display_name": string,"is_erased": boolean,"role": string,"user_id": string
+              "avatar_path": string,"display_name": string,"is_erased": boolean,"role": string,"user_id": string
             }[]
                            },
 "case_search_tsv":
@@ -805,6 +811,9 @@ isOneToOne: false
                            },
 "event_search_tsv":
 { Args: { "p_text": string }; Returns: unknown
+                           },
+"field_value_ok":
+{ Args: { "p_case": string,"p_field": Json,"p_value": Json }; Returns: boolean
                            },
 "find_user_by_email":
 { Args: { "p_email": string }; Returns: string
@@ -987,6 +996,12 @@ isOneToOne: false
                            },
 "set_home_org":
 { Args: { "p_org": string }; Returns: undefined
+                           },
+"set_my_avatar":
+{ Args: { "p_path": string }; Returns: string
+                           },
+"set_my_name":
+{ Args: { "p_first": string,"p_last": string }; Returns: undefined
                            },
 "set_org_days_off":
 { Args: { "p_from": string,"p_label": string,"p_minutes": number,"p_org": string,"p_to": string }; Returns: undefined

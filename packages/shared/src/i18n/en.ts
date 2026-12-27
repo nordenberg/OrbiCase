@@ -476,6 +476,16 @@ export const en: Messages = {
     dismiss: "Dismiss the report",
     confirmRemove: "Delete the post? The participants will see that it was deleted, and the text is kept in the history.",
   },
+  profile: {
+    title: "My profile",
+    help: "Your name and photo are what others see – in cases, threads and planning. The photo is visible only to people you share an organization or a case with.",
+    firstName: "First name",
+    lastName: "Last name",
+    addPhoto: "Add photo",
+    changePhoto: "Change photo",
+    removePhoto: "Remove photo",
+    saved: "Saved",
+  },
   settings: {
     planning: "Planning",
     planningHelp: "Shows planning: the link in the header, your time in the inbox, red marks for cases that do not fit and the margin under the deadline. Off hides it all – nothing is removed, and your schedule, days off and engagements stay.",

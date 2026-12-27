@@ -34,7 +34,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [x] Steg 1 i byggplanen (inloggning, inkorg, skapa ärende, ärendesida) och delar av steg 2 (tråd, underärenden). Språk: svenska + engelska, standard per organisation.
 
 **Personer och medlemskap (beslut 2026-12-27, 3.I) – i den här ordningen**
-- [ ] Namn (för- och efternamn) och foto under Inställningar; visas med organisation överallt där personer listas.
+- [x] Namn (för- och efternamn) och foto under Inställningar (`0048`); fotot visas i Deltagare och tråden. Kvar: organisationen bredvid namnet där personer listas, foto i fler listor (planeringen, inkorgen).
 - [ ] Adress per medlemskap och primär adress för kontot; påminnelse om privat adress; organisationens adress kopplas loss när medlemskapet tas bort.
 - [ ] Inbjudan till organisation (som anställd) med godkännande; personen byter inte själv egen organisation.
 - [ ] Uppdrag som väg in hos kunden: medlemskapet skapas när uppdraget godkänns och följer dess period; notis till personen.

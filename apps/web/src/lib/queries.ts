@@ -1348,3 +1348,81 @@ export function useSetCaseField(caseId: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: caseKey(caseId) }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// My profile: name and photo (0048, 3.I)
+// ---------------------------------------------------------------------------
+export type MyProfile = { first_name: string | null; last_name: string | null; display_name: string | null; avatar_path: string | null };
+
+export function useMyProfile(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myProfile", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("user_preferences")
+        .select("first_name, last_name, display_name, avatar_path").eq("user_id", me!).maybeSingle();
+      if (error) throw error;
+      return data as MyProfile | null;
+    },
+  });
+}
+
+export function useSaveMyName(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { first: string; last: string }) => {
+      const { error } = await getSupabase().rpc("set_my_name", { p_first: p.first, p_last: p.last });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["myProfile", me] });
+      void qc.invalidateQueries({ queryKey: ["people"] });
+    },
+  });
+}
+
+/** Upload a photo (already a small WebP) and point my profile at it; the old one is deleted. Null removes it. */
+export function useSetMyPhoto(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File | null) => {
+      const s = getSupabase();
+      let path: string | null = null;
+      if (file) {
+        path = `${me}/${crypto.randomUUID()}.webp`;
+        const up = await s.storage.from("avatars").upload(path, file, { contentType: "image/webp" });
+        if (up.error) throw up.error;
+      }
+      const { data: old, error } = await s.rpc("set_my_avatar", { p_path: path as string });
+      if (error) throw error;
+      if (old) await s.storage.from("avatars").remove([old]);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["myProfile", me] });
+      void qc.invalidateQueries({ queryKey: ["people"] });
+    },
+  });
+}
+
+/** Short-lived links to photos, fetched together (the bucket is private, 0048). */
+export function usePhotoUrls(paths: (string | null | undefined)[]) {
+  const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))].sort();
+  return useQuery({
+    queryKey: ["photoUrls", wanted],
+    enabled: wanted.length > 0,
+    staleTime: 50 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().storage.from("avatars").createSignedUrls(wanted, 3600);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path!, d.signedUrl] as [string, string])) as Record<string, string>;
+    },
+  });
+}
+
+/** Photos of a list of people: user id → link (people without a photo are left out). */
+export function usePeoplePhotos(people: { user_id: string; avatar_path?: string | null }[]) {
+  const urls = usePhotoUrls(people.map((p) => p.avatar_path)).data ?? {};
+  const out: Record<string, string> = {};
+  for (const p of people) if (p.avatar_path && urls[p.avatar_path]) out[p.user_id] = urls[p.avatar_path];
+  return out;
+}

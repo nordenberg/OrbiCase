@@ -57,7 +57,11 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 /** A round badge with the person's initial – makes it quick to see who wrote what. */
-export function Avatar({ name, muted = false }: { name: string; muted?: boolean }) {
+/** A person's photo, or their initial on a calm colour when they have none (3.I). */
+export function Avatar({ name, muted = false, src, size = "sm" }: { name: string; muted?: boolean; src?: string; size?: "sm" | "lg" }) {
+  const box = size === "lg" ? "h-14 w-14 text-xl" : "h-6 w-6 text-[11px]";
+  // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link; next/image would proxy it
+  if (src) return <img src={src} alt="" aria-hidden className={`${box} shrink-0 rounded-full object-cover`} />;
   const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
   // A stable colour per name, from a small calm palette.
   const palette = ["bg-sky-600", "bg-emerald-600", "bg-violet-600", "bg-rose-600", "bg-amber-600", "bg-teal-600", "bg-indigo-600"];
@@ -66,7 +70,7 @@ export function Avatar({ name, muted = false }: { name: string; muted?: boolean 
   return (
     <span
       aria-hidden
-      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${
+      className={`inline-flex ${box} shrink-0 items-center justify-center rounded-full font-semibold text-white ${
         muted ? "bg-zinc-400" : palette[h % palette.length]
       }`}
     >

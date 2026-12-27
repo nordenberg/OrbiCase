@@ -287,6 +287,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 **Vem är en person**
 - En människa = **ett konto** hela livet, oavsett antal organisationer. Kontots id syns aldrig.
 - Under Inställningar: **förnamn, efternamn och foto**. Namnet identifierar inte – det känns igen med foto och organisation ("Anna Svensson · Ecrucial AB").
+  - Byggt i `0048`: namnet sätts med `set_my_name` och blir `display_name` (som allt annat läser). Fotot krymps i webbläsaren till WebP (högst 256 px) och ligger i den privata hinken `avatars` som `<user_id>/<uuid>.webp`; bara den som delar organisation eller ärende med personen kan läsa det (`can_see_person`), via kortlivade länkar. Byts fotot tas det gamla bort.
 - **Inget eget @-namn.** E-postadresser är nycklarna (inbjudningar, e-postbryggan); @-omnämnanden i en tråd väljs bland ärendets deltagare.
 
 **Adresser**
@@ -302,7 +303,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 | **Gäst** i enskilda ärenden | Bara de ärendena | Ärendets ägare bjuder in (3.G) |
 - **Medlemskap bara genom admins inbjudan** – aldrig att man lägger till sig själv. En kund kan inte lägga till någon annans anställda; vägen in för en konsult är uppdraget.
 - Saknar man arbetsgivare är den privata arbetsytan den egna organisationen. En frilans är admin i sin egen firma och är själv ena parten i sina uppdrag.
-- **Byta egen organisation** sker genom att den gamla arbetsgivaren tar bort medlemskapet (personen faller tillbaka på den privata arbetsytan) och den nya bjuder in. Personen byter inte själv. *(Antaget enligt rekommendation 2026-12-27 – bekräftas.)*
+- **Byta egen organisation** sker genom att den gamla arbetsgivaren tar bort medlemskapet (personen faller tillbaka på den privata arbetsytan) och den nya bjuder in. Personen byter inte själv. (Bekräftat 2026-12-27.)
 - Licensen betalas av den egna organisationen; kunden betalar inte för inlånade konsulter.
 
 **Utlåning**
@@ -316,7 +317,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - Pågående ärenden (status öppen eller väntar) i organisationen där personen är **ansvarig** eller **ensam ägare** måste flyttas till en annan person innan avslutet träder i kraft. Har ärendet en annan ägare krävs inget för ägarskapet.
 - Avslutet visar listan; admin väljer ny ansvarig/ägare per ärende (eller samma för alla). Först när listan är tom upphör medlemskapet.
 - Når ett uppdrag sitt slutdatum utan att listan är tom: tiden upphör (planeras inte längre), men medlemskapet ligger kvar i läget **avslutas** – personen kan inte få nya ärenden – tills överlämningen är klar. Kundens admin får notis i förväg (t.ex. 14 dagar före slutdatum) med listan och ärendena markeras i teamplaneringen.
-- Efter avslut upphör all åtkomst till organisationens ärenden; kunden kan välja att ha kvar personen som gäst i enskilda ärenden. *(Antaget enligt rekommendation 2026-12-27 – bekräftas.)*
+- Efter avslut upphör all åtkomst till organisationens ärenden; kunden kan välja att ha kvar personen som gäst i enskilda ärenden. (Bekräftat 2026-12-27.)
 - Varje överlämning skrivs i ärendets tråd och i `audit_log`.
 
 **Söka personer**
