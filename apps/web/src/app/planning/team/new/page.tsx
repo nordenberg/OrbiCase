@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/components/app-header";
+import { PersonChecklist, PersonPicker } from "@/components/person-picker";
 import { emptySubcase, INPUT, readSubcase, SubcaseFields, type SubcaseDraft } from "@/components/planning/team-forms";
 import { Card, PAGE } from "@/components/ui";
 import { useErrorText } from "@/lib/i18n";
@@ -77,23 +78,14 @@ function NewProject() {
             </label>
             <label className="grid grid-cols-[8rem_1fr] items-center gap-2">
               <span className="text-xs text-zinc-500">{t("planning.projectOwner")}</span>
-              <select value={ownerId} onChange={(e) => setOwner(e.target.value)} className={INPUT}>
-                {people.map((p) => (
-                  <option key={p.user_id} value={p.user_id}>{p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}</option>
-                ))}
-              </select>
+              <PersonPicker value={ownerId} onChange={setOwner} label={t("planning.projectOwner")} org={org} me={me}
+                candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name }))} />
             </label>
             <div className="grid grid-cols-[8rem_1fr] gap-2">
               <span className="pt-1 text-xs text-zinc-500">{t("planning.projectMembers")}</span>
               <div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  {people.filter((p) => p.user_id !== ownerId).map((p) => (
-                    <label key={p.user_id} className="flex items-center gap-1.5">
-                      <input type="checkbox" checked={members.has(p.user_id)} onChange={() => toggle(p.user_id)} />
-                      {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
-                    </label>
-                  ))}
-                </div>
+                <PersonChecklist selected={members} onToggle={toggle} org={org} me={me}
+                  candidates={people.filter((p) => p.user_id !== ownerId).map((p) => ({ user_id: p.user_id, name: p.display_name }))} />
                 <p className="mt-1 text-xs text-zinc-500">{t("planning.projectMembersHelp")}</p>
               </div>
             </div>
@@ -102,7 +94,7 @@ function NewProject() {
         <Card title={t("planning.subcases")}>
           <div className="space-y-2">
             {subs.map((s, i) => (
-              <SubcaseFields key={i} value={s} people={team} onChange={(v) => setSubs((all) => all.map((x, j) => (j === i ? v : x)))} />
+              <SubcaseFields key={i} value={s} people={team} org={org} onChange={(v) => setSubs((all) => all.map((x, j) => (j === i ? v : x)))} />
             ))}
             <button type="button" onClick={() => setSubs((all) => [...all, emptySubcase(all.at(-1)?.assignee)])}
               className="text-sm text-zinc-600 hover:text-zinc-900">{t("planning.addRow")}</button>

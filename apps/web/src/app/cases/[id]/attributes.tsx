@@ -6,6 +6,7 @@ import { CASE_STATUSES, hoursToMinutes, minutesToHours, PRIORITIES, statusKey, t
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useMyPlanningOn, usePlan } from "@/lib/planning";
 import { FieldInput } from "@/components/field-input";
+import { PersonPicker } from "@/components/person-picker";
 import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
 import { Card } from "@/components/ui";
 import { useCase, useCaseFields, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
@@ -63,18 +64,9 @@ export function Attributes({ c }: { c: CaseRow }) {
       </Field>
 
       <Field label={t("case.assignee")}>
-        <select
-          value={c.assignee_id ?? ""}
-          onChange={(e) => save({ assignee_id: e.target.value || null })}
-          className={INPUT}
-        >
-          <option value="">{t("case.noAssignee")}</option>
-          {people.map((p) => (
-            <option key={p.user_id} value={p.user_id}>
-              {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
-            </option>
-          ))}
-        </select>
+        <PersonPicker value={c.assignee_id ?? ""} onChange={(id) => save({ assignee_id: id || null })}
+          candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name }))} org={c.owner_org_id} me={me}
+          emptyLabel={t("case.noAssignee")} label={t("case.assignee")} />
       </Field>
 
       <Field label={t("case.dueDate")}>
@@ -194,7 +186,7 @@ function CaseFieldValues({ c, people, me }: { c: CaseRow; people: Person[]; me: 
         const label = f.unit ? `${f.label} (${f.unit})` : f.label;
         return (
           <Field key={f.key} label={label}>
-            <FieldInput field={f} value={v} onSave={(x) => save(f.key, x)} people={people} me={me} label={label} />
+            <FieldInput field={f} value={v} onSave={(x) => save(f.key, x)} people={people} me={me} label={label} org={c.owner_org_id} />
           </Field>
         );
       })}

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { PersonPicker } from "@/components/person-picker";
 import { hoursToMinutes } from "@orbicase/shared";
 import { useErrorText } from "@/lib/i18n";
 import { useTeamAddSubcase, useTeamPostMessage, type TeamPerson } from "@/lib/queries";
@@ -20,8 +21,8 @@ export function readSubcase(d: SubcaseDraft) {
 }
 
 /** One subcase's fields: title, assignee, deadline, hours (empty: the usual defaults). */
-export function SubcaseFields({ value, onChange, people }: {
-  value: SubcaseDraft; onChange: (v: SubcaseDraft) => void; people: TeamPerson[];
+export function SubcaseFields({ value, onChange, people, org }: {
+  value: SubcaseDraft; onChange: (v: SubcaseDraft) => void; people: TeamPerson[]; org: string;
 }) {
   const { t } = useTranslation();
   const set = (patch: Partial<SubcaseDraft>) => onChange({ ...value, ...patch });
@@ -29,10 +30,8 @@ export function SubcaseFields({ value, onChange, people }: {
     <div className="grid grid-cols-[1fr_10rem_9rem_4.5rem] gap-2">
       <input value={value.title} onChange={(e) => set({ title: e.target.value })} placeholder={t("planning.subcaseTitle")}
         aria-label={t("planning.subcaseTitle")} maxLength={500} className={INPUT} />
-      <select value={value.assignee} onChange={(e) => set({ assignee: e.target.value })} aria-label={t("case.assignee")} className={INPUT}>
-        <option value="">{t("case.assignee")}…</option>
-        {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name ?? t("common.unknown")}</option>)}
-      </select>
+      <PersonPicker value={value.assignee} onChange={(id) => set({ assignee: id })} label={t("case.assignee")} org={org}
+        candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name }))} />
       <input type="date" value={value.due} onChange={(e) => set({ due: e.target.value })} aria-label={t("case.dueDate")} className={INPUT} />
       <input inputMode="decimal" value={value.hours} onChange={(e) => set({ hours: e.target.value })} placeholder="2"
         aria-label={t("case.remainingHours")} aria-invalid={hoursToMinutes(value.hours) === undefined} className={`${INPUT} text-right`} />
@@ -56,7 +55,7 @@ export function AddSubcase({ org, parent, people }: { org: string; parent: strin
   return (
     <form onSubmit={submit} className="space-y-2 text-sm">
       <p className="text-xs text-zinc-500">{t("planning.addSubcaseHelp")}</p>
-      <SubcaseFields value={draft} onChange={(v) => { setDraft(v); setDone(false); }} people={people} />
+      <SubcaseFields value={draft} onChange={(v) => { setDraft(v); setDone(false); }} people={people} org={org} />
       <div className="flex items-center gap-3">
         <button type="submit" disabled={!ready || add.isPending} className={BUTTON}>{t("planning.addSubcase")}</button>
         {done && <span className="text-xs text-emerald-700">{t("planning.subcaseAdded")}</span>}

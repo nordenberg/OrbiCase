@@ -6,6 +6,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { hoursToMinutes, minutesToHours, PRIORITIES } from "@orbicase/shared";
 import { CaseHelpers } from "@/components/case-helpers";
+import { PersonPicker } from "@/components/person-picker";
 import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
 import { AddSubcase, TeamComment } from "@/components/planning/team-forms";
 import { AppHeader } from "@/components/app-header";
@@ -115,13 +116,9 @@ function TeamCaseForm({ org, c }: { org: string; c: TeamCase }) {
         <input type="date" required value={due} onChange={(e) => { setDue(e.target.value); setSaved(false); }} className={INPUT} />
       </Field>
       <Field label={t("case.assignee")}>
-        <select required value={assignee} onChange={(e) => { setAssignee(e.target.value); setSaved(false); }} className={INPUT}>
-          {!assignee && <option value="">{t("case.noAssignee")}</option>}
-          {c.assignee_id && !people.some((p) => p.user_id === c.assignee_id) && (
-            <option value={c.assignee_id}>{t("planning.notInTeam")}</option>
-          )}
-          {people.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name ?? t("common.unknown")}</option>)}
-        </select>
+        <PersonPicker value={assignee} onChange={(id) => { if (id) { setAssignee(id); setSaved(false); } }} label={t("case.assignee")} org={org}
+          candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name }))}
+          emptyLabel={assignee ? undefined : t("case.noAssignee")} outsideLabel={t("planning.notInTeam")} />
       </Field>
       <Field label={t("case.remainingHours")}>
         <input inputMode="decimal" value={hours} onChange={(e) => { setHours(e.target.value); setSaved(false); }}

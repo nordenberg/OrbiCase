@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { hoursToMinutes, minutesToHours } from "@orbicase/shared";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useSetCaseHelper, type CaseHelper } from "@/lib/queries";
+import { PersonPicker } from "@/components/person-picker";
 
 type Candidate = { user_id: string; name: string };
 
@@ -64,10 +65,8 @@ export function CaseHelpers({ caseId, remaining, assigneeId, helpers, candidates
       ))}
       {canEdit && free.length > 0 && total - given > 0 && (
         <form onSubmit={add} className="flex items-center gap-2">
-          <select value={user} onChange={(e) => setUser(e.target.value)} className={`${INPUT} min-w-0 flex-1`} aria-label={t("case.helperPerson")}>
-            <option value="">{t("case.addHelper")}…</option>
-            {free.map((c) => <option key={c.user_id} value={c.user_id}>{c.name}</option>)}
-          </select>
+          <PersonPicker value={user} onChange={setUser} label={t("case.addHelper")} org={org} className="min-w-0 flex-1"
+            candidates={free.map((c) => ({ user_id: c.user_id, name: c.name }))} />
           <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} placeholder={minutesToHours(total - given)}
             aria-label={t("case.helperHoursLabel")} aria-invalid={hours !== "" && minutes === undefined}
             className={`${INPUT} w-16 text-right`} />

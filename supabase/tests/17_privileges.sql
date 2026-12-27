@@ -73,7 +73,7 @@ select results_eq(
               ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'), ('engagements_for'), ('event_case_admin'),
               ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('is_case_owner'), ('is_org_member'), ('is_system_admin'),
               ('my_locale'), ('my_personal_org_id'), ('my_planning_orgs'), ('note_invite_attempt'),
-              ('open_report_count'), ('open_reports'), ('planning_load'), ('planning_people'), ('planning_time'),
+              ('open_report_count'), ('open_reports'), ('person_cards'), ('planning_load'), ('planning_people'), ('planning_time'),
               ('post_message'), ('project_fields'), ('purge_event'), ('remove_attachment'),
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
               ('save_engagement'), ('search_cases'), ('search_posts'), ('set_case_field'), ('set_case_helper'), ('set_day_adjustment'), ('set_days_off'), ('set_home_org'), ('set_my_avatar'), ('set_my_name'), ('set_org_days_off'), ('set_project_fields'),

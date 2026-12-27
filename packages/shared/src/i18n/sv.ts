@@ -475,6 +475,12 @@ export const sv = {
     dismiss: "Avvisa anmälan",
     confirmRemove: "Ta bort inlägget? Deltagarna ser att det togs bort, och texten sparas i historiken.",
   },
+  person: {
+    search: "Sök på namn eller företag…",
+    noMatch: "Ingen träff",
+    lent: "Utlånad",
+    external: "Extern",
+  },
   profile: {
     title: "Min profil",
     help: "Ditt namn och foto är det andra ser – i ärenden, trådar och planeringen. Fotot syns bara för dem du delar organisation eller ärende med.",

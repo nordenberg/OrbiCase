@@ -1426,3 +1426,24 @@ export function usePeoplePhotos(people: { user_id: string; avatar_path?: string 
   for (const p of people) if (p.avatar_path && urls[p.avatar_path]) out[p.user_id] = urls[p.avatar_path];
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Person cards for the person picker (0049, 3.I)
+// ---------------------------------------------------------------------------
+export type PersonRelation = "member" | "lent" | "external";
+export type PersonCard = { user_id: string; display_name: string | null; avatar_path: string | null; own_org_name: string | null; relation: PersonRelation | null };
+
+/** Who these people are relative to the organization: name, photo, own company and relation. */
+export function usePersonCards(org: string | null | undefined, ids: string[]) {
+  const wanted = [...new Set(ids.filter(Boolean))].sort();
+  return useQuery({
+    queryKey: ["personCards", org ?? null, wanted],
+    enabled: wanted.length > 0,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("person_cards", { p_org: org as string, p_users: wanted });
+      if (error) throw error;
+      return Object.fromEntries(((data ?? []) as PersonCard[]).map((c) => [c.user_id, c])) as Record<string, PersonCard>;
+    },
+  });
+}

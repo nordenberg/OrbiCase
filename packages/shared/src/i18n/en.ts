@@ -476,6 +476,12 @@ export const en: Messages = {
     dismiss: "Dismiss the report",
     confirmRemove: "Delete the post? The participants will see that it was deleted, and the text is kept in the history.",
   },
+  person: {
+    search: "Search by name or company…",
+    noMatch: "No match",
+    lent: "On loan",
+    external: "External",
+  },
   profile: {
     title: "My profile",
     help: "Your name and photo are what others see – in cases, threads and planning. The photo is visible only to people you share an organization or a case with.",

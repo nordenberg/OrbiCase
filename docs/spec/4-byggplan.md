@@ -39,7 +39,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [ ] Inbjudan till organisation (som anställd) med godkännande; personen byter inte själv egen organisation.
 - [ ] Uppdrag som väg in hos kunden: medlemskapet skapas när uppdraget godkänns och följer dess period; notis till personen.
 - [ ] Överlämning vid avslut: lista över pågående ärenden där personen är ansvarig eller ensam ägare, flytt per ärende, läget "avslutas", notis före slutdatum.
-- [ ] Personsökning bland dem man delar organisation eller ärende med, och exakt e-post.
+- [x] Personväljare med foto, egen organisation och etikett mot ärendets organisation (`0049`), i alla personval. Kvar: söka fram personer som ännu inte finns i listan (exakt e-post vid inbjudan).
 
 **Nästa (beslut 2026-12-21, i den här ordningen)**
 - [x] **Inbjudningar till ärenden** (`0014`, 3.G) – kvar: inbjudningsmejl (Postmark), begränsning av antal inbjudningar per timme, flytta ägarskap (3.D). Ursprunglig beskrivning: bjud in en person med e-post. Uppslaget e-post → användare görs i **en egen funktion**, så att den senare kan fråga den globala katalogen (`email_directory`, avsnitt 6) i stället för den egna regionens konton. Flytta ägarskap (3.D) byggs i samma veva.

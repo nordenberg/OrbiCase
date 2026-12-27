@@ -75,7 +75,7 @@ export function CaseView() {
 
           <aside className="space-y-4">
             <DetailsCard c={c} />
-            <People caseId={c.id} remaining={c.remaining_minutes} assigneeId={c.assignee_id} />
+            <People caseId={c.id} orgId={c.owner_org_id} remaining={c.remaining_minutes} assigneeId={c.assignee_id} />
             <Files caseId={c.id} />
           </aside>
         </div>

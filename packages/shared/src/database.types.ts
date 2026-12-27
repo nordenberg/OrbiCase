@@ -907,6 +907,11 @@ isOneToOne: false
 "participants_of":
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
                            },
+"person_cards":
+{ Args: { "p_org": string,"p_users": (string)[] }; Returns: {
+              "avatar_path": string,"display_name": string,"own_org_name": string,"relation": string,"user_id": string
+            }[]
+                           },
 "planning_load":
 { Args: { "p_org"?: string,"p_user": string }; Returns: {
               "case_id": string,"due_date": string,"owner_org_id": string,"pool_org": string,"priority": number,"remaining_minutes": number,"start_date": string,"title": string

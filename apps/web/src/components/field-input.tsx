@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Json } from "@orbicase/shared";
 import type { ProjectField } from "@/lib/queries";
+import { PersonPicker } from "@/components/person-picker";
 
 export type FieldPerson = { user_id: string; display_name: string | null };
 const INPUT = "w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm";
@@ -12,9 +13,9 @@ const INPUT = "w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-
  * One input for a field's value, by its type (3.C): a case's value or a field's default. Text and
  * numbers save when leaving the field, the rest on change; null clears. The database checks it.
  */
-export function FieldInput({ field, value, onSave, people, me, label }: {
+export function FieldInput({ field, value, onSave, people, me, label, org }: {
   field: ProjectField; value: Json | undefined; onSave: (v: Json | null) => void;
-  people: FieldPerson[]; me: string | undefined; label?: string;
+  people: FieldPerson[]; me: string | undefined; label?: string; org?: string | null;
 }) {
   const { t } = useTranslation();
   const v = value;
@@ -52,15 +53,8 @@ export function FieldInput({ field, value, onSave, people, me, label }: {
       );
     case "person":
       return (
-        <select aria-label={aria} value={typeof v === "string" ? v : ""} onChange={(e) => onSave(e.target.value || null)} className={INPUT}>
-          <option value="">{t("fields.choose")}</option>
-          {typeof v === "string" && !people.some((p) => p.user_id === v) && <option value={v}>{t("common.unknown")}</option>}
-          {people.map((p) => (
-            <option key={p.user_id} value={p.user_id}>
-              {p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown"))}
-            </option>
-          ))}
-        </select>
+        <PersonPicker value={typeof v === "string" ? v : ""} onChange={(id) => onSave(id || null)} label={aria}
+          candidates={people.map((p) => ({ user_id: p.user_id, name: p.display_name }))} org={org} me={me} emptyLabel={t("fields.choose")} />
       );
   }
 }

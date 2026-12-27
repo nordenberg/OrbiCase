@@ -10,12 +10,13 @@ import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   suggestInviteRole, useCaseHelpers, useConvertTopic, useDeleteEvent, useEditEvent, useInvite, useIsOrgAdmin, useMe,
   useMyReports, usePeople, usePostMessage, usePurgeEvent, useRemoveParticipant, useReportEvent, useResolveTopic,
-  usePeoplePhotos, useRevisions, useSetCaseHelper, useThread, type ThreadRow, type TopicState,
+  usePeoplePhotos, usePersonCards, useRevisions, useSetCaseHelper, useThread, type ThreadRow, type TopicState,
 } from "@/lib/queries";
 import { MessageFiles } from "./thread-attachments";
 import { ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
 import { RichView } from "@/components/rich-view";
 import { ParticipantHours } from "@/components/case-helpers";
+import { RelationBadge } from "@/components/person-picker";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean; avatar_path: string | null };
 type Ev = ThreadRow;
@@ -519,7 +520,7 @@ function Composer({ caseId, people, myId }: { caseId: string; people: Person[]; 
  * hours are what they help with, taken from the assignee's share (0037); the assignee's row shows
  * that share. Owners first, then those with time, then the rest.
  */
-export function People({ caseId, remaining, assigneeId }: { caseId: string; remaining: number | null; assigneeId: string | null }) {
+export function People({ caseId, orgId, remaining, assigneeId }: { caseId: string; orgId: string; remaining: number | null; assigneeId: string | null }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
@@ -528,6 +529,7 @@ export function People({ caseId, remaining, assigneeId }: { caseId: string; rema
   const setHelper = useSetCaseHelper(caseId);
   const all = ((usePeople(caseId).data ?? []) as Person[]).filter((p) => p.role);
   const photos = usePeoplePhotos(all);
+  const cards = usePersonCards(orgId, all.map((p) => p.user_id)).data ?? {};
   const iAmOwner = all.some((p) => p.user_id === me && p.role === "owner");
   const canSetHours = all.some((p) => p.user_id === me && (p.role === "owner" || p.role === "participant"));
   const remove = useRemoveParticipant(caseId);
@@ -545,7 +547,7 @@ export function People({ caseId, remaining, assigneeId }: { caseId: string; rema
           const name = p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : (p.display_name ?? t("common.unknown"));
           return (
             <li key={p.user_id} className="group flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2"><Avatar name={name} src={photos[p.user_id]} /><span className="truncate">{name}</span></span>
+              <span className="flex min-w-0 items-center gap-2"><Avatar name={name} src={photos[p.user_id]} /><span className="truncate">{name}</span><RelationBadge relation={cards[p.user_id]?.relation} /></span>
               <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
                 {iAmOwner && p.role !== "owner" && (
                   <button
