@@ -401,14 +401,14 @@ isOneToOne: false
                   ]
                 },"org_invitations": {
                   Row: {
-                    "accepted": boolean | null,"answered_at": string | null,"created_at": string,"email": string,"id": string,"invited_by": string,"org_id": string,"role": string
+                    "accepted": boolean | null,"answered_at": string | null,"answered_by": string | null,"created_at": string,"email": string,"expires_at": string,"id": string,"invited_by": string,"org_id": string,"role": string,"token": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted"?: boolean | null,"answered_at"?: string | null,"created_at"?: string,"email": string,"id"?: string,"invited_by": string,"org_id": string,"role"?: string
+                    "accepted"?: boolean | null,"answered_at"?: string | null,"answered_by"?: string | null,"created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"invited_by": string,"org_id": string,"role"?: string,"token"?: string
                   }
                   Update: {
-                    "accepted"?: boolean | null,"answered_at"?: string | null,"created_at"?: string,"email"?: string,"id"?: string,"invited_by"?: string,"org_id"?: string,"role"?: string
+                    "accepted"?: boolean | null,"answered_at"?: string | null,"answered_by"?: string | null,"created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string,"org_id"?: string,"role"?: string,"token"?: string
                   }
                   Relationships: [
                     {
@@ -716,8 +716,14 @@ isOneToOne: false
 "answer_org_invitation":
 { Args: { "p_accept": boolean,"p_id": string }; Returns: undefined
                            },
+"answer_org_invitation_by_link":
+{ Args: { "p_accept": boolean,"p_token": string }; Returns: undefined
+                           },
 "apply_inbox":
 { Args: { "p_cases": (string)[],"p_kind": string,"p_payload": Json,"p_users": (string)[] }; Returns: undefined
+                           },
+"apply_org_answer":
+{ Args: { "p_accept": boolean,"p_by_link": boolean,"p_id": string }; Returns: undefined
                            },
 "attach_uploads":
 { Args: { "p_case": string,"p_event": string,"p_files": (string)[] }; Returns: undefined
@@ -802,6 +808,9 @@ isOneToOne: false
                            },
 "close_reports":
 { Args: { "p_event": string,"p_status": string }; Returns: undefined
+                           },
+"create_org_invitation":
+{ Args: { "p_email": string,"p_org": string,"p_role": string }; Returns: string
                            },
 "current_origin":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -949,9 +958,17 @@ isOneToOne: false
 "org_has_project_fields":
 { Args: { "p_org": string }; Returns: boolean
                            },
+"org_invitation_by_link":
+{ Args: { "p_token": string }; Returns: {
+              "email": string,"invited_by_name": string,"mine": boolean,"org_name": string,"role": string,"state": string
+            }[]
+                           },
+"org_invitation_token":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "org_people":
 { Args: { "p_org": string }; Returns: {
-              "address": string,"avatar_path": string,"display_name": string,"invitation_id": string,"invited_at": string,"invited_email": string,"is_own": boolean,"role": string,"user_id": string
+              "address": string,"avatar_path": string,"display_name": string,"expired": boolean,"invitation_id": string,"invited_at": string,"invited_email": string,"is_own": boolean,"role": string,"user_id": string
             }[]
                            },
 "own_org":
@@ -1061,6 +1078,9 @@ isOneToOne: false
 "set_home_org":
 { Args: { "p_org": string }; Returns: undefined
                            },
+"set_member_role":
+{ Args: { "p_org": string,"p_role": string,"p_user": string }; Returns: undefined
+                           },
 "set_my_avatar":
 { Args: { "p_path": string }; Returns: string
                            },
@@ -1093,8 +1113,19 @@ isOneToOne: false
 "sync_inbox_rows":
 { Args: { "p_case_ids": (string)[],"p_users": (string)[] }; Returns: undefined
                            },
+"sys_cancel_invitation":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "sys_create_org":
 { Args: { "p_is_demo"?: boolean,"p_name": string,"p_plan": string }; Returns: string
+                           },
+"sys_invite_admin":
+{ Args: { "p_email": string,"p_org": string }; Returns: string
+                           },
+"sys_open_invitations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"email": string,"expired": boolean,"id": string,"org_id": string,"role": string
+            }[]
                            },
 "sys_orgs":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -6,7 +6,8 @@ import { LIST_PRICE_SEK, PLAN_TIERS, type PlanTier } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
 import { Card, PAGE } from "@/components/ui";
 import { useErrorText } from "@/lib/i18n";
-import { useIsSystemAdmin, useMe, useSysChange, useSysOrgs, type SysOrg } from "@/lib/queries";
+import { CopyInvitationLink } from "@/components/org-invitations";
+import { useIsSystemAdmin, useMe, useSysChange, useSysInvitations, useSysInvite, useSysOrgs, type SysOrg } from "@/lib/queries";
 
 /**
  * System admin (decision 2026-12-26, 0040): organizations, their plan, an agreed price per user
@@ -89,6 +90,8 @@ function OrgRow({ o }: { o: SysOrg }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const change = useSysChange();
+  const invite = useSysInvite();
+  const invitations = (useSysInvitations(true).data ?? []).filter((v) => v.org_id === o.id);
   const [price, setPrice] = useState(o.price_per_user_ore == null ? "" : String(o.price_per_user_ore / 100));
   const [email, setEmail] = useState("");
   const list = LIST_PRICE_SEK[o.plan_tier as PlanTier] ?? 0;
@@ -102,7 +105,9 @@ function OrgRow({ o }: { o: SysOrg }) {
   const addAdmin = (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    change.mutate({ kind: "admin", org: o.id, email: email.trim(), admin: true }, { onSuccess: () => setEmail("") });
+    // A company's admin says yes to an invitation (0052); demo organizations are set directly.
+    if (o.is_demo) change.mutate({ kind: "admin", org: o.id, email: email.trim(), admin: true }, { onSuccess: () => setEmail("") });
+    else invite.mutate({ kind: "invite", org: o.id, email: email.trim() }, { onSuccess: () => setEmail("") });
   };
 
   return (
@@ -134,10 +139,26 @@ function OrgRow({ o }: { o: SysOrg }) {
         <form onSubmit={addAdmin} className="flex items-center gap-1">
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("admin.addAdmin")}
             aria-label={t("admin.addAdmin")} className={`${INPUT} w-56 text-xs`} />
-          <button type="submit" disabled={!email.trim() || change.isPending} className={BUTTON}>{t("admin.makeAdmin")}</button>
+          <button type="submit" disabled={!email.trim() || change.isPending || invite.isPending} className={BUTTON}>
+            {o.is_demo ? t("admin.makeAdmin") : t("admin.inviteAdmin")}
+          </button>
         </form>
       </div>
+      {invitations.length > 0 && (
+        <ul className="space-y-1 text-xs">
+          {invitations.map((v) => (
+            <li key={v.id} className="flex flex-wrap items-center gap-3">
+              <span className="text-zinc-500">{t("admin.invited")}:</span>
+              <span>{v.email}</span>
+              {v.expired ? <span className="text-red-700">{t("org.expired")}</span> : <CopyInvitationLink id={v.id} />}
+              <button type="button" onClick={() => invite.mutate({ kind: "cancel", id: v.id })}
+                className="text-zinc-400 hover:text-red-700">{t("org.cancelInvite")}</button>
+            </li>
+          ))}
+        </ul>
+      )}
       {change.isError && <p className="text-xs text-red-600">{errorText(change.error)}</p>}
+      {invite.isError && <p className="text-xs text-red-600">{errorText(invite.error)}</p>}
     </li>
   );
 }

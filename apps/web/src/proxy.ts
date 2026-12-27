@@ -78,12 +78,15 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = "";
+    // An invitation link comes back to itself after signing in.
+    url.search = path.startsWith("/invite/") ? `?next=${encodeURIComponent(path)}` : "";
     return withCsp(NextResponse.redirect(url));
   }
   if (signedIn && path === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/inbox";
+    const nextPath = request.nextUrl.searchParams.get("next") ?? "";
+    url.pathname = nextPath.startsWith("/invite/") && /^\/[A-Za-z0-9/_-]*$/.test(nextPath) ? nextPath : "/inbox";
+    url.search = "";
     return withCsp(NextResponse.redirect(url));
   }
   return withCsp(response);

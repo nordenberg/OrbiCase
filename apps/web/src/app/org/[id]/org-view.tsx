@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Avatar, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls } from "@/lib/queries";
+import { CopyInvitationLink } from "@/components/org-invitations";
+import { useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
 /** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
 export function OrgView() {
@@ -21,6 +22,7 @@ export function OrgView() {
   const invited = rows.filter((r) => r.invitation_id);
   const urls = usePhotoUrls(members.map((m) => m.avatar_path)).data ?? {};
   const change = useOrgInvite(id);
+  const setRole = useSetMemberRole(id);
 
   return (
     <main className={`${PAGE} py-6`}>
@@ -39,11 +41,21 @@ export function OrgView() {
                     {m.address && <span className="truncate text-xs text-zinc-500">{m.address}</span>}
                   </span>
                   <span className="text-xs text-zinc-500">{m.is_own ? t("org.employee") : t("org.customerMember")}</span>
-                  <span className="w-20 text-right text-xs text-zinc-600">{t(`org.roles.${m.role as "owner" | "admin" | "member"}`)}</span>
+                  {m.role === "owner" ? (
+                    <span className="w-32 text-right text-xs text-zinc-600">{t("org.roles.owner")}</span>
+                  ) : (
+                    <select value={m.role} disabled={setRole.isPending} aria-label={t("people.role")}
+                      onChange={(e) => setRole.mutate({ user: m.user_id!, role: e.target.value === "admin" ? "admin" : "member" })}
+                      className="w-32 rounded-md border border-zinc-300 px-1.5 py-0.5 text-xs">
+                      <option value="member">{t("org.roles.member")}</option>
+                      <option value="admin">{t("org.roles.admin")}</option>
+                    </select>
+                  )}
                 </li>
               );
             })}
           </ul>
+          {setRole.isError && <p className="mt-2 text-xs text-red-600">{errorText(setRole.error)}</p>}
         </Card>
 
         <Card title={t("org.invite")} className="mt-4">
@@ -53,7 +65,10 @@ export function OrgView() {
               {invited.map((v) => (
                 <li key={v.invitation_id} className="flex flex-wrap items-center gap-3 py-2">
                   <span className="min-w-0 flex-1 truncate">{v.invited_email}</span>
-                  <span className="text-xs text-zinc-500">{t("org.invitedAt", { date: format.date(v.invited_at!) })}</span>
+                  <span className={`text-xs ${v.expired ? "text-red-700" : "text-zinc-500"}`}>
+                    {v.expired ? t("org.expired") : t("org.invitedAt", { date: format.date(v.invited_at!) })}
+                  </span>
+                  {!v.expired && <CopyInvitationLink id={v.invitation_id!} />}
                   <span className="text-xs text-zinc-600">{t(`org.roles.${v.role as "admin" | "member"}`)}</span>
                   <button type="button" onClick={() => change.mutate({ kind: "cancel", id: v.invitation_id! })}
                     className="text-xs text-zinc-400 hover:text-red-700">{t("org.cancelInvite")}</button>

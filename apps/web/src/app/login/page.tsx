@@ -31,7 +31,11 @@ export default function LoginPage() {
 function LoginForm() {
   const { t } = useTranslation();
   const errorText = useErrorText();
-  const linkError = useSearchParams().get("error") === "link";
+  const params = useSearchParams();
+  const linkError = params.get("error") === "link";
+  // Back to an invitation link after signing in (proxy.ts); only a local path.
+  const nextParam = params.get("next") ?? "";
+  const next = /^\/[A-Za-z0-9/_-]*$/.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "";
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -41,7 +45,7 @@ function LoginForm() {
     setState("sending");
     const { error } = await getSupabase().auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/confirm${next ? `?next=${encodeURIComponent(next)}` : ""}` },
     });
     if (error) {
       setState("error");

@@ -1540,7 +1540,7 @@ export function useAnswerOrgInvitation(me: string | null | undefined) {
 
 export type OrgPerson = {
   user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; is_own: boolean | null;
-  address: string | null; invitation_id: string | null; invited_email: string | null; invited_at: string | null;
+  address: string | null; invitation_id: string | null; invited_email: string | null; invited_at: string | null; expired: boolean | null;
 };
 
 export function useOrgPeople(org: string) {
@@ -1566,5 +1566,80 @@ export function useOrgInvite(org: string) {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["orgPeople", org] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Invitation links, roles, the system admin's invitations (0052, 3.I)
+// ---------------------------------------------------------------------------
+/** The link of an open invitation; the admin sends it until the app sends email itself. */
+export async function invitationLink(id: string): Promise<string> {
+  const { data, error } = await getSupabase().rpc("org_invitation_token", { p_id: id });
+  if (error) throw error;
+  return `${window.location.origin}/invite/${data as string}`;
+}
+
+export type InvitationByLink = { org_name: string; role: string; email: string; invited_by_name: string | null; state: "open" | "expired" | "answered"; mine: boolean };
+
+export function useInvitationByLink(token: string) {
+  return useQuery({
+    queryKey: ["invitationByLink", token],
+    enabled: Boolean(token),
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("org_invitation_by_link", { p_token: token });
+      if (error) throw error;
+      return ((data ?? []) as InvitationByLink[])[0] ?? null;
+    },
+  });
+}
+
+export function useAnswerByLink(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (accept: boolean) => {
+      const { error } = await getSupabase().rpc("answer_org_invitation_by_link", { p_token: token, p_accept: accept });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useSetMemberRole(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { user: string; role: "member" | "admin" }) => {
+      const { error } = await getSupabase().rpc("set_member_role", { p_org: org, p_user: p.user, p_role: p.role });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["orgPeople", org] }),
+  });
+}
+
+export type SysInvitation = { id: string; org_id: string; email: string; role: string; created_at: string; expired: boolean };
+
+export function useSysInvitations(enabled: boolean) {
+  return useQuery({
+    queryKey: ["sysInvitations"],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("sys_open_invitations");
+      if (error) throw error;
+      return (data ?? []) as SysInvitation[];
+    },
+  });
+}
+
+export function useSysInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op: { kind: "invite"; org: string; email: string } | { kind: "cancel"; id: string }) => {
+      const sb = getSupabase();
+      const { error } = op.kind === "invite"
+        ? await sb.rpc("sys_invite_admin", { p_org: op.org, p_email: op.email })
+        : await sb.rpc("sys_cancel_invitation", { p_id: op.id });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["sysInvitations"] }),
   });
 }

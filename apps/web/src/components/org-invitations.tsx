@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText } from "@/lib/i18n";
-import { useAnswerOrgInvitation, useMe, useMyOrgInvitations } from "@/lib/queries";
+import { invitationLink, useAnswerOrgInvitation, useMe, useMyOrgInvitations } from "@/lib/queries";
 
 /**
  * Invitations to become an employee of an organization (3.I, 0051), shown where I will see them:
@@ -35,5 +36,25 @@ export function OrgInvitations({ className = "" }: { className?: string }) {
       ))}
       {answer.isError && <p className="text-xs text-red-600">{errorText(answer.error)}</p>}
     </div>
+  );
+}
+
+/** Copies an open invitation's link, for the admin to send until the app sends email (0052). */
+export function CopyInvitationLink({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(await invitationLink(id));
+      setState("copied");
+      setTimeout(() => setState("idle"), 2500);
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <button type="button" onClick={() => void copy()} className="text-xs text-sky-700 hover:underline">
+      {state === "copied" ? t("orgInvite.copied") : state === "failed" ? t("orgInvite.copyFailed") : t("orgInvite.copyLink")}
+    </button>
   );
 }
