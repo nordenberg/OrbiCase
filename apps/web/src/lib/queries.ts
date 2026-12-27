@@ -919,7 +919,6 @@ export function useOrgDaysOff(org: string | null | undefined, from: string) {
 /** One mutation for every planning change; afterwards everything planning-related is fetched again. */
 type PlanningChange =
   | { op: "trial"; org: string }
-  | { op: "home"; org: string | null }
   | { op: "cycle"; user: string; weeks: number; week1Start: string; minutes: number[] }
   | { op: "daysOff"; user: string; from: string; to: string; minutes: number; kind: string; note: string }
   | { op: "removeDaysOff"; user: string; from: string; to: string }
@@ -939,7 +938,6 @@ export function usePlanningChange() {
       const s = getSupabase();
       const { error } =
         c.op === "trial" ? await s.rpc("start_planning_trial", { p_org: c.org })
-        : c.op === "home" ? await s.rpc("set_home_org", { p_org: c.org as string })
         : c.op === "cycle" ? await s.rpc("set_work_cycle", { p_user: c.user, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "daysOff" ? await s.rpc("set_days_off", { p_user: c.user, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_kind: c.kind, p_note: c.note })
         : c.op === "removeDaysOff" ? await s.rpc("remove_days_off", { p_user: c.user, p_from: c.from, p_to: c.to })
@@ -1505,5 +1503,68 @@ export function useChangeLoginEmail() {
         { emailRedirectTo: `${window.location.origin}/auth/confirm?next=/settings` });
       if (error) throw error;
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Invitations to an organization (0051, 3.I)
+// ---------------------------------------------------------------------------
+export type MyOrgInvitation = { id: string; org_name: string; role: string; email: string; invited_by_name: string | null; created_at: string };
+
+export function useMyOrgInvitations(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myOrgInvitations", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_org_invitations");
+      if (error) throw error;
+      return (data ?? []) as MyOrgInvitation[];
+    },
+  });
+}
+
+export function useAnswerOrgInvitation(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; accept: boolean }) => {
+      const { error } = await getSupabase().rpc("answer_org_invitation", { p_id: p.id, p_accept: p.accept });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["myOrgInvitations", me] });
+      void qc.invalidateQueries({ queryKey: ["myAddresses", me] });
+      void qc.invalidateQueries({ queryKey: ["myCompanies", me] });
+    },
+  });
+}
+
+export type OrgPerson = {
+  user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; is_own: boolean | null;
+  address: string | null; invitation_id: string | null; invited_email: string | null; invited_at: string | null;
+};
+
+export function useOrgPeople(org: string) {
+  return useQuery({
+    queryKey: ["orgPeople", org],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("org_people", { p_org: org });
+      if (error) throw error;
+      return (data ?? []) as OrgPerson[];
+    },
+  });
+}
+
+export function useOrgInvite(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op: { kind: "invite"; email: string; role: "member" | "admin" } | { kind: "cancel"; id: string }) => {
+      const s = getSupabase();
+      const { error } = op.kind === "invite"
+        ? await s.rpc("invite_to_org", { p_org: org, p_email: op.email, p_role: op.role })
+        : await s.rpc("cancel_org_invitation", { p_id: op.id });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["orgPeople", org] }),
   });
 }

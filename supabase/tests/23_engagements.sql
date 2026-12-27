@@ -60,11 +60,14 @@ select is(own_org('00000000-0000-0000-0000-0000000023a1'), '00000000-0000-0000-0
 select is(own_org('00000000-0000-0000-0000-0000000023d1'), '00000000-0000-0000-0000-0000000023f3'::uuid,
     'a business before the personal workspace, also without planning');
 
+reset role;
+update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000023f3' where user_id = '00000000-0000-0000-0000-0000000023a1';
 select pg_temp.login('00000000-0000-0000-0000-0000000023a1');
-select set_home_org('00000000-0000-0000-0000-0000000023f3');
 select is(pg_temp.try($$ select pg_temp.pt('00000000-0000-0000-0000-0000000023a1', '2026-03-30') $$), 'planning_not_included',
     'Choosing an own organization without planning: no planning of my own');
-select set_home_org(null);
+reset role;
+update user_preferences set home_org_id = null where user_id = '00000000-0000-0000-0000-0000000023a1';
+select pg_temp.login('00000000-0000-0000-0000-0000000023a1');
 select is(pg_temp.pt('00000000-0000-0000-0000-0000000023a1', '2026-03-30'), 'free:480', 'Without engagements: all time is free');
 
 -- ---------------------------------------------------------------------------

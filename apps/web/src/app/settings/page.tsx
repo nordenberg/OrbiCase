@@ -3,7 +3,9 @@
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES, pickLocale } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
+import Link from "next/link";
 import { ProfileCard } from "@/components/profile-card";
+import { OrgInvitations } from "@/components/org-invitations";
 import { AddressesCard } from "@/components/addresses-card";
 import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
@@ -40,6 +42,7 @@ export default function SettingsPage() {
       <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{t("settings.title")}</h1>
 
+        <OrgInvitations className="mt-6" />
         <ProfileCard me={me} />
         <AddressesCard me={me} />
 
@@ -102,6 +105,7 @@ export default function SettingsPage() {
               {orgs.data!.map((o) => (
                 <li key={o.id} className="flex items-center gap-3 text-sm">
                   <span className="min-w-40">{o.name}</span>
+                  <Link href={`/org/${o.id}`} className="text-xs text-sky-700 hover:underline">{t("org.members")}</Link>
                   <select
                     value={o.locale}
                     onChange={(e) => setOrgLocale.mutate({ orgId: o.id, locale: e.target.value })}

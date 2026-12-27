@@ -57,11 +57,12 @@ select is((select p.home_org_id = i.id from user_preferences p, ids i where p.us
     true, 'Becoming admin made it Bo''s own organization');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000028b1');
-select is(pg_temp.try($$ select set_home_org(null) $$), 'admin_only_in_own_org', 'An admin cannot move their own organization away');
+select is(pg_temp.try($$ select set_home_org(null) $$), 'permission denied for function set_home_org', 'A person does not move their own organization away (0051)');
 select pg_temp.login('00000000-0000-0000-0000-0000000028a1');
 select sys_set_admin((select id from ids where name = 'org'), 'bo@s28.se', false);
 select pg_temp.login('00000000-0000-0000-0000-0000000028b1');
-select is(pg_temp.try($$ select set_home_org(null) $$), 'ok', 'Once no longer admin, they can');
+select is((select p.home_org_id = i.id from user_preferences p, ids i where p.user_id = '00000000-0000-0000-0000-0000000028b1' and i.name = 'org'),
+    true, 'No longer admin, the organization stays their own');
 
 select pg_temp.logout();
 select is(pg_temp.try($$ insert into organization_members (org_id, user_id, role)

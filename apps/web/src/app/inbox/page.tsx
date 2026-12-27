@@ -8,6 +8,7 @@ import {
   flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle,
   type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
+import { OrgInvitations } from "@/components/org-invitations";
 import { AppHeader } from "@/components/app-header";
 import { RemainingHours, Summary } from "@/components/planning/load";
 import { DueDate, PAGE, StatusBadge } from "@/components/ui";
@@ -153,6 +154,7 @@ export default function InboxPage() {
     <>
       <AppHeader />
       <main className={`${PAGE} py-6`}>
+        <OrgInvitations className="mb-4" />
         <div className="mb-4 flex items-center justify-between gap-4">
           <nav className="flex gap-1 text-sm">
             <Pill active={tab === "inbox"} onClick={() => switchTab("inbox")}>{t("inbox.tabInbox")}</Pill>

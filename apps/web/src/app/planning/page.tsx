@@ -111,12 +111,9 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
       </div>
       {orgs.length > 1 && own && (
         <div className="mt-3 text-sm text-zinc-600">
-          <label className="flex flex-wrap items-center gap-2">
-            {t("planning.ownOrg")}
-            <select value={own.id} onChange={(e) => change.mutate({ op: "home", org: e.target.value })} className={INPUT}>
-              {orgs.map((o) => <option key={o.id} value={o.id}>{o.org_type === "personal" ? t("common.you") : o.name}</option>)}
-            </select>
-          </label>
+          <p>
+            {t("planning.ownOrg")}: <span className="font-medium text-zinc-800">{own.org_type === "personal" ? t("common.you") : own.name}</span>
+          </p>
           <p className="mt-1 max-w-3xl text-xs text-zinc-500">{t("planning.ownOrgHelp")}</p>
         </div>
       )}
