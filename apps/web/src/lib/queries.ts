@@ -934,10 +934,12 @@ type PlanningChange =
   | { op: "orgDaysOff"; org: string; from: string; to: string; minutes: number; label: string }
   | { op: "removeOrgDaysOff"; org: string; from: string; to: string }
   | { op: "saveEngagement"; id: string | null; user: string | null; org: string | null; starts: string; ends: string | null;
-      weeks: number; week1Start: string; minutes: number[]; address?: string }
+      weeks: number; week1Start: string; minutes: number[]; address?: string;
+      /** The engagement's name (0064); onlyName: nothing else changed, so no new approval is needed. */
+      name?: string | null; onlyName?: boolean }
   | { op: "proposeByEmail"; org: string; email: string; starts: string; ends: string | null;
       weeks: number; week1Start: string; minutes: number[] }
-  | { op: "proposeEngagements"; lender: string | null; users: string[]; org: string | null; email: string | null; adminContact: boolean;
+  | { op: "proposeEngagements"; lender: string | null; users: string[]; org: string | null; email: string | null; adminContact: boolean; name: string | null;
       starts: string; ends: string | null; weeks: number; week1Start: string; minutes: number[] }
   | { op: "acceptMany"; ids: string[] }
   | { op: "removeMany"; ids: string[] }
@@ -949,9 +951,14 @@ type PlanningChange =
 /** Save an engagement and, for a new one with an address at the customer, that address (0056). */
 async function saveEngagement(c: Extract<PlanningChange, { op: "saveEngagement" }>) {
   const s = getSupabase();
+  if (c.onlyName && c.id) return await s.rpc("set_engagement_name", { p_id: c.id, p_name: c.name as string });
   const r = await s.rpc("save_engagement", {
     p_id: c.id as string, p_user: c.user as string, p_org: c.org as string, p_starts: c.starts,
     p_ends: c.ends as string, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes });
+  if (!r.error && c.name !== undefined) {
+    const n = await s.rpc("set_engagement_name", { p_id: r.data as string, p_name: c.name as string });
+    if (n.error) return n;
+  }
   if (r.error || !c.address) return r;
   return await s.rpc("set_engagement_address", { p_id: r.data as string, p_email: c.address });
 }
@@ -984,7 +991,7 @@ export function usePlanningChange() {
             p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "proposeEngagements" ? await s.rpc("propose_engagements", {
             p_lender: c.lender as string, p_users: c.users, p_org: c.org as string, p_email: c.email as string,
-            p_admin_contact: c.adminContact, p_starts: c.starts, p_ends: c.ends as string, p_weeks: c.weeks,
+            p_admin_contact: c.adminContact, p_name: c.name as string, p_starts: c.starts, p_ends: c.ends as string, p_weeks: c.weeks,
             p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "acceptMany" ? await eachEngagement("accept_engagement", c.ids)
         : c.op === "removeMany" ? await eachEngagement("remove_engagement", c.ids)
@@ -1007,8 +1014,8 @@ export function usePlanningChange() {
 // Own organization and engagements (0031, 3.H.1): time per pool, load, people.
 // The generated types say "never null"; these say what the functions actually return.
 // ---------------------------------------------------------------------------
-export type Engagement = Omit<Database["public"]["Functions"]["engagements_for"]["Returns"][number], "ends_on" | "accepted_at" | "user_name"> & {
-  ends_on: string | null; accepted_at: string | null; user_name: string | null; my_side: "person" | "org" | "both";
+export type Engagement = Omit<Database["public"]["Functions"]["engagements_for"]["Returns"][number], "ends_on" | "accepted_at" | "user_name" | "name"> & {
+  name: string | null; ends_on: string | null; accepted_at: string | null; user_name: string | null; my_side: "person" | "org" | "both";
 };
 export type PlanningTimeRow = Omit<Database["public"]["Functions"]["planning_time"]["Returns"][number], "org_id" | "engagement_id" | "wanted"> & {
   org_id: string | null; engagement_id: string | null; wanted: number | null;
@@ -1895,7 +1902,7 @@ export function useLendingCustomers(lender: string | null, enabled = true) {
 }
 
 export type EngagementRequest = {
-  id: string; batch_id: string; org_id: string; org_name: string; user_name: string; user_org_name: string | null;
+  id: string; batch_id: string; name: string | null; org_id: string; org_name: string; user_name: string; user_org_name: string | null;
   starts_on: string; ends_on: string | null; minutes: number[]; weeks: number; contact_email: string | null;
 };
 /** Proposals from a person's side waiting for me as the customer's admin (0061). */

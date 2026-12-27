@@ -2,7 +2,7 @@
 -- consultants in one round, to a known customer or one found by the contact; the customer's admin
 -- sees the round together. Nobody lends people of another organization.
 
-select plan(10);
+select plan(12);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -39,26 +39,29 @@ update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000044f2'
 
 select pg_temp.login('00000000-0000-0000-0000-0000000044a2');
 select is(pg_temp.try($$ select propose_engagements('00000000-0000-0000-0000-0000000044f1', array['00000000-0000-0000-0000-0000000044a2'::uuid],
-                          null, 'kmem@kund44.se', false, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
+                          null, 'kmem@kund44.se', false, null, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
     'A consultant who is not admin cannot lend from the organization');
 select is(pg_temp.try($$ select propose_engagements(null, array['00000000-0000-0000-0000-0000000044a3'::uuid],
-                          null, 'kmem@kund44.se', false, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
+                          null, 'kmem@kund44.se', false, null, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
     'nor lend a colleague as themselves');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000044a1');
 select is((select count(*)::int from lending_customers('00000000-0000-0000-0000-0000000044f1')), 0, 'No known customers yet');
 select is(pg_temp.try($$ select propose_engagements('00000000-0000-0000-0000-0000000044f1',
                           array['00000000-0000-0000-0000-0000000044a2', '00000000-0000-0000-0000-0000000044b2']::uuid[],
-                          null, 'kmem@kund44.se', false, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
+                          null, 'kmem@kund44.se', false, null, '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
     'Only the organization''s own people can be lent');
 select is(pg_temp.try($$ select propose_engagements('00000000-0000-0000-0000-0000000044f1',
                           array['00000000-0000-0000-0000-0000000044a2', '00000000-0000-0000-0000-0000000044a3']::uuid[],
-                          null, 'kmem@kund44.se', true, '2027-03-01', '2027-06-30', 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'ok',
+                          null, 'kmem@kund44.se', true, 'Nytt intranät', '2027-03-01', '2027-06-30', 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'ok',
     'The admin lends two consultants to the customer found by the contact');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000044b1');
 select is((select count(distinct batch_id)::int || ':' || count(*)::int || ':' || count(contact_email)::int from engagement_requests()), '1:2:0',
     'The customer''s admin sees one round of two, with the admin as contact');
+select is((select string_agg(distinct name, ',') from engagement_requests()), 'Nytt intranät', 'with the engagement''s name');
+select is(pg_temp.try($$ select set_engagement_name((select id from engagement_requests() limit 1), 'Intranät 2027') $$), 'ok',
+    'The customer''s admin may rename it');
 select is(pg_temp.try($$ select accept_engagement(id) from engagement_requests() $$), 'ok', 'and accepts both');
 reset role;
 select is((select count(*)::int from organization_members where org_id = '00000000-0000-0000-0000-0000000044f2' and not is_employee), 2,
@@ -68,7 +71,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000044a1');
 select is((select string_agg(name, ',') from lending_customers('00000000-0000-0000-0000-0000000044f1')), 'Kund44',
     'Now a known customer of the lending organization');
 select is(pg_temp.try($$ select propose_engagements('00000000-0000-0000-0000-0000000044f1', array['00000000-0000-0000-0000-0000000044a2'::uuid],
-                          '00000000-0000-0000-0000-0000000044f2', null, false, '2027-09-01', null, 1, '2027-08-30', array[0,240,0,0,0,0,0]) $$), 'ok',
+                          '00000000-0000-0000-0000-0000000044f2', null, false, null, '2027-09-01', null, 1, '2027-08-30', array[0,240,0,0,0,0,0]) $$), 'ok',
     'A new engagement with a known customer needs no contact');
 
 select * from finish();

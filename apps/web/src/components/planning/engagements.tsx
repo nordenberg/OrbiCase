@@ -75,7 +75,7 @@ export function EngagementRow({ e, who, onEdit }: { e: Engagement; who: string; 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{who}</span>
+        <span><span className="font-medium">{who}</span>{e.name && <span className="ml-2 text-zinc-600">{t("engagementNotice.named", { name: e.name })}</span>}</span>
         <EngagementStatus e={e} />
       </div>
       <div className="mt-0.5 text-xs text-zinc-600">
@@ -127,6 +127,7 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
   const [customer, setCustomer] = useState(org ?? customers?.[0]?.id ?? "");
   const [starts, setStarts] = useState(engagement?.starts_on ?? today);
   const [ends, setEnds] = useState(engagement?.ends_on ?? "");
+  const [name, setName] = useState(engagement?.name ?? "");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [cycle, setCycle] = useState<CycleValue>(() => engagement
@@ -145,8 +146,15 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
       }, { onSuccess: onDone });
       return;
     }
+    // Only the name changed: no new approval (0064).
+    const week1Start = cycle.weeks > 1 ? cycle.week1 : mondayOf(starts);
+    const onlyName = Boolean(engagement) && engagement!.starts_on === starts && (engagement!.ends_on ?? "") === ends
+      && engagement!.weeks === cycle.weeks && engagement!.week1_start === week1Start
+      && engagement!.minutes.join() === minutes!.join();
     change.mutate({
       op: "saveEngagement",
+      name: engagement ? (name.trim() || null) : undefined,
+      onlyName,
       id: engagement?.id ?? null,
       user: engagement ? null : user,
       org: engagement ? null : customer,
@@ -161,6 +169,12 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
 
   return (
     <form onSubmit={save} className="mt-3 rounded-md border border-zinc-200 bg-zinc-50 p-3">
+      {engagement && (
+        <label className="mb-2 flex flex-col gap-0.5 text-sm">
+          <span className="text-xs text-zinc-500">{t("lending.name")}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={`${INPUT} max-w-sm`} />
+        </label>
+      )}
       <div className="flex flex-wrap items-end gap-2 text-sm">
         {byEmail && (
           <label className="flex min-w-56 flex-1 flex-col gap-0.5">

@@ -101,6 +101,7 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
   const customer = customerRaw ?? customers[0]?.id ?? NEW_CUSTOMER;
   const isNew = customer === NEW_CUSTOMER;
   const [contact, setContact] = useState("");
+  const [name, setName] = useState("");
   const [found, setFound] = useState<CustomerLookup | null>(null);
   const [adminContact, setAdminContact] = useState(false);
   const [starts, setStarts] = useState(today);
@@ -120,24 +121,44 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
     if (!valid) return;
     change.mutate({
       op: "proposeEngagements", lender, users: chosen, org: isNew ? null : customer,
-      email: contact.trim() || null, adminContact: isNew && adminContact,
+      email: contact.trim() || null, adminContact: isNew && adminContact, name: name.trim() || null,
       starts, ends: ends || null, weeks: cycle.weeks, week1Start: cycle.weeks > 1 ? cycle.week1 : mondayOf(starts), minutes: minutes!,
     }, { onSuccess: onDone });
   }
 
   return (
     <form onSubmit={save} className="mt-3 rounded-md border border-zinc-200 bg-zinc-50 p-3 text-sm">
+      <label className="mb-3 flex flex-col gap-0.5">
+        <span className="text-xs text-zinc-500">{t("lending.name")}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder={t("lending.namePlaceholder")}
+          className={`${INPUT} max-w-sm`} />
+      </label>
       {consultants.length > 1 && (
+        // One dropdown per consultant: choosing in the last one adds a new empty row (works for large organizations).
         <fieldset>
           <legend className="text-xs text-zinc-500">{t("lending.consultants")}</legend>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {consultants.map((p) => (
-              <label key={p.user_id} className="flex items-center gap-1.5">
-                <input type="checkbox" checked={chosen.includes(p.user_id)}
-                  onChange={(e) => setChosen((c) => e.target.checked ? [...c, p.user_id] : c.filter((x) => x !== p.user_id))} />
-                {p.name}
-              </label>
-            ))}
+          <div className="mt-1 space-y-1">
+            {[...chosen, ""].map((id, i) => {
+              const left = consultants.filter((p) => p.user_id === id || !chosen.includes(p.user_id));
+              if (!id && left.length === 0) return null;
+              return (
+                <div key={id || "new"} className="flex items-center gap-2">
+                  <select value={id} aria-label={t("lending.consultants")} className={`${INPUT} min-w-56`}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setChosen((c) => (id ? c.map((x, j) => (j === i ? v : x)).filter(Boolean) : v ? [...c, v] : c));
+                    }}>
+                    {!id && <option value="">{t("lending.chooseConsultant")}</option>}
+                    {left.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+                  </select>
+                  {id && (
+                    <button type="button" onClick={() => setChosen((c) => c.filter((x) => x !== id))}
+                      aria-label={t("lending.removeConsultant")} title={t("lending.removeConsultant")}
+                      className="rounded px-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800">✕</button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </fieldset>
       )}

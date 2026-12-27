@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"engagements": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"batch_id": string | null,"contact_email": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
+                    "accepted_at": string | null,"accepted_by": string | null,"batch_id": string | null,"contact_email": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"name": string | null,"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"name"?: string | null,"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"name"?: string | null,"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
                   }
                   Relationships: [
                     {
@@ -906,7 +906,7 @@ isOneToOne: false
                            },
 "engagement_requests":
 { Args: Record<PropertyKey, never>; Returns: {
-              "batch_id": string,"contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
+              "batch_id": string,"contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"name": string,"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
             }[]
                            },
 "engagement_tie_address":
@@ -914,7 +914,7 @@ isOneToOne: false
                            },
 "engagements_for":
 { Args: { "p_org"?: string,"p_user"?: string }; Returns: {
-              "accepted_at": string,"can_accept": boolean,"ends_on": string,"id": string,"minutes": (number)[],"my_side": string,"org_id": string,"org_name": string,"proposed_side": string,"starts_on": string,"user_id": string,"user_name": string,"week1_start": string,"weeks": number
+              "accepted_at": string,"can_accept": boolean,"ends_on": string,"id": string,"minutes": (number)[],"my_side": string,"name": string,"org_id": string,"org_name": string,"proposed_side": string,"starts_on": string,"user_id": string,"user_name": string,"week1_start": string,"weeks": number
             }[]
                            },
 "erase_user":
@@ -1172,7 +1172,7 @@ isOneToOne: false
 { Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "propose_engagements":
-{ Args: { "p_admin_contact": boolean,"p_email": string,"p_ends": string,"p_lender": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_users": (string)[],"p_week1_start": string,"p_weeks": number }; Returns: string
+{ Args: { "p_admin_contact": boolean,"p_email": string,"p_ends": string,"p_lender": string,"p_minutes": (number)[],"p_name": string,"p_org": string,"p_starts": string,"p_users": (string)[],"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
@@ -1248,6 +1248,9 @@ isOneToOne: false
                            },
 "set_engagement_address":
 { Args: { "p_email": string,"p_id": string }; Returns: undefined
+                           },
+"set_engagement_name":
+{ Args: { "p_id": string,"p_name": string }; Returns: undefined
                            },
 "set_home_org":
 { Args: { "p_org": string }; Returns: undefined

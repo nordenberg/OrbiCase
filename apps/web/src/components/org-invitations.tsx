@@ -91,6 +91,7 @@ function EngagementNotices({ className = "" }: { className?: string }) {
       {batches(requests).map(({ r, all }) => (
         <div key={r.batch_id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
           <p className="min-w-0 flex-1">
+            {r.name && <span className="mr-1 font-medium">{t("engagementNotice.named", { name: r.name })}</span>}
             {t("engagementNotice.request", {
               who: all.map((x) => x.user_name).join(", ") + (r.user_org_name ? ` (${r.user_org_name})` : ""), org: r.org_name,
               period: periodOf(r.starts_on, r.ends_on),
