@@ -340,10 +340,8 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, orgLabel, la
             <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>
           )}
         </span>
-        {/* The lowest level (a case without subcases) says which organization it belongs to. */}
-        {!isHeading && (
-          <span className="w-28 shrink-0 truncate text-right text-xs text-zinc-500" title={orgLabel}>{orgLabel}</span>
-        )}
+        {/* Every case says which organization it belongs to – main cases too, so the column is whole. */}
+        <span className="w-28 shrink-0 truncate text-right text-xs font-normal text-zinc-500" title={orgLabel}>{orgLabel}</span>
         <StatusBadge status={row.case_status} />
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
         <span className="w-20 shrink-0 text-right">
