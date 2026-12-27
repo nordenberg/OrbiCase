@@ -282,3 +282,42 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - Avstämning: påminnelse till projektets ägare varje vecka (oftare nära deadline) – "Hur mycket är kvar i A?" + översyn av poolerna.
 - Import av befintlig plan och tillgänglighet från Excel/CSV vid onboarding.
 - Senare: knapp som föreslår fördelning (tidigast deadline först) och tidrapportering för planerat vs utfört.
+
+### I. Personer, adresser och medlemskap (beslut 2026-12-27, inte byggt)
+**Vem är en person**
+- En människa = **ett konto** hela livet, oavsett antal organisationer. Kontots id syns aldrig.
+- Under Inställningar: **förnamn, efternamn och foto**. Namnet identifierar inte – det känns igen med foto och organisation ("Anna Svensson · Ecrucial AB").
+- **Inget eget @-namn.** E-postadresser är nycklarna (inbjudningar, e-postbryggan); @-omnämnanden i en tråd väljs bland ärendets deltagare.
+
+**Adresser**
+- Kontot har en **primär adress** (inloggning, återställning, notiser när inget annat gäller). Rekommenderat men inget krav: en privat adress. Registrerar man sig med en jobbadress påminner appen (Inställningar) tills en privat finns.
+- Varje medlemskap har **sin adress** – den organisationen anger när den bjuder in. Den visas för kollegor där och tar emot notiser om organisationens ärenden. Den privata adressen hör till den privata arbetsytan.
+- **Organisationen äger adresserna på sin domän, personen äger kontot.** När medlemskapet tas bort kopplas organisationens adress loss: den går inte längre att logga in med eller få notiser till. Får en ny anställd samma adress blir det ett nytt konto. Saknar personen annan adress varnas admin före borttagningen och personen får ett meddelande.
+
+**Tre sätt att höra till en organisation**
+| Hur | Vad det ger | Vägen dit |
+|---|---|---|
+| **Anställd** – egen organisation, exakt en | Hela tiden planeras här (3.H) | Admin bjuder in som anställd, personen godkänner |
+| **Utlånad** – kund | Bara uppdragets tid och period | Ett **uppdrag** godkänt av båda organisationerna; medlemskapet hos kunden skapas och upphör med uppdraget |
+| **Gäst** i enskilda ärenden | Bara de ärendena | Ärendets ägare bjuder in (3.G) |
+- **Medlemskap bara genom admins inbjudan** – aldrig att man lägger till sig själv. En kund kan inte lägga till någon annans anställda; vägen in för en konsult är uppdraget.
+- Saknar man arbetsgivare är den privata arbetsytan den egna organisationen. En frilans är admin i sin egen firma och är själv ena parten i sina uppdrag.
+- **Byta egen organisation** sker genom att den gamla arbetsgivaren tar bort medlemskapet (personen faller tillbaka på den privata arbetsytan) och den nya bjuder in. Personen byter inte själv. *(Antaget enligt rekommendation 2026-12-27 – bekräftas.)*
+- Licensen betalas av den egna organisationen; kunden betalar inte för inlånade konsulter.
+
+**Utlåning**
+1. **Förslag** från kundens admin eller den egna organisationens admin (frilans: personen själv): person, period (från–till eller tills vidare), tid (fasta dagar/timmar per dag eller vecka i en cykel, som idag).
+2. **Godkännande** av den andra organisationen. Personen får en **notis** – godkänner inte själv.
+3. Under uppdraget: medlem hos kunden, kan bli ansvarig, syns i kundens teamplanering med bara uppdragets tid; hemma som "Utlånad till X" (byggt, 3.H).
+4. Ändring: ena sidan föreslår, andra godkänner (byggt).
+5. **Avslut** (slutdatum eller förtida avslut av någon sida) – se nedan.
+
+**Överlämning är ett krav vid avslut** (gäller både uppdrag som slutar och anställning som tas bort)
+- Pågående ärenden (status öppen eller väntar) i organisationen där personen är **ansvarig** eller **ensam ägare** måste flyttas till en annan person innan avslutet träder i kraft. Har ärendet en annan ägare krävs inget för ägarskapet.
+- Avslutet visar listan; admin väljer ny ansvarig/ägare per ärende (eller samma för alla). Först när listan är tom upphör medlemskapet.
+- Når ett uppdrag sitt slutdatum utan att listan är tom: tiden upphör (planeras inte längre), men medlemskapet ligger kvar i läget **avslutas** – personen kan inte få nya ärenden – tills överlämningen är klar. Kundens admin får notis i förväg (t.ex. 14 dagar före slutdatum) med listan och ärendena markeras i teamplaneringen.
+- Efter avslut upphör all åtkomst till organisationens ärenden; kunden kan välja att ha kvar personen som gäst i enskilda ärenden. *(Antaget enligt rekommendation 2026-12-27 – bekräftas.)*
+- Varje överlämning skrivs i ärendets tråd och i `audit_log`.
+
+**Söka personer**
+- Ingen global personsökning. Man söker bland dem man delar organisation eller ärende med; en ny person hittas med **exakt e-postadress**. Träffar visar foto, namn och organisation.
