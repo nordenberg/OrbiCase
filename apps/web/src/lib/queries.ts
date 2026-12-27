@@ -26,7 +26,7 @@ export function useInbox(view: InboxTab, sort: InboxSort, scope: InboxScope, me:
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       let query = getSupabase().from("user_inbox_items").select("*").eq("inbox_state", view);
-      if (scope === "mine") query = query.or(`assignee_id.eq.${me},my_remaining_minutes.gt.0,and(assignee_id.is.null,my_role.eq.owner)`);
+      if (scope === "mine") query = query.or(`assignee_id.eq.${me},my_remaining_minutes.gt.0,mentioned.eq.true,and(assignee_id.is.null,my_role.eq.owner)`);
       query = sort === "due"
         ? query.order("due_date", { ascending: true, nullsFirst: false }).order("last_activity_at", { ascending: false })
         : query.order("last_activity_at", { ascending: false });
@@ -85,7 +85,7 @@ export function useCreateCase() {
         case_status: "open", parent_case_id: null, assignee_id: assignee ?? null, due_date: due ?? null, priority: null,
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
         subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: minutes ?? 0,
-        last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
+        last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null, mentioned: false,
         last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [], path_ids: [],
       };
       // Shown at the top until the database answers; then it takes its place in the sort order.

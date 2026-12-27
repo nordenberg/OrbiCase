@@ -389,6 +389,8 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, orgLabel, la
         <span className={`h-2 w-2 shrink-0 rounded-full ${row.is_unread ? "bg-blue-600" : "bg-transparent"}`} />
         <span className="min-w-0 flex-1 truncate">
           {label && <span className="mr-2 text-xs text-zinc-500">{label} ›</span>}
+          {/* Someone mentioned me in the thread (0068): shown under "my cases" too, until I mark it done. */}
+          {row.mentioned && <span className="mr-1.5 rounded bg-blue-100 px-1 text-xs font-semibold text-blue-800" title={t("inbox.mentioned")}>@</span>}
           <span className={row.is_unread ? "font-semibold" : ""}>{row.case_title ?? t("common.otherRegionCase")}</span>
           {row.last_message_preview && (
             <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>

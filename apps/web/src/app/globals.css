@@ -6,6 +6,8 @@
 
 /* Description editor (Tiptap, 3.B/3.E) */
 .case-doc { outline: none; min-height: 3rem; }
+/* @-mentions: the name in blue on a faint blue, so it stands out from the text. */
+.case-doc .mention { display: inline; color: var(--color-blue-800); background: var(--color-blue-50); border-radius: 0.25rem; padding: 0 0.2em; font-weight: 500; }
 .thread-doc { min-height: 0; }
 .thread-doc[contenteditable="true"] { min-height: 2.5rem; }
 .thread-doc img:not([style*="width"]) { max-height: 24rem; }

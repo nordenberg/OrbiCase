@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useImageUrl } from "@/lib/queries";
+import { PersonName } from "@/components/person-name";
 
 /**
  * A saved Tiptap document shown as plain elements – no editor (fast for long threads; the editor
@@ -44,6 +45,11 @@ function Node({ n }: { n: DocNode }): ReactNode {
     case "blockquote": return <blockquote>{kids}</blockquote>;
     case "codeBlock": return <pre><code>{kids}</code></pre>;
     case "hardBreak": return <br />;
+    case "mention": return (
+      <PersonName id={typeof n.attrs?.id === "string" ? n.attrs.id : null} className="mention">
+        @{typeof n.attrs?.label === "string" ? n.attrs.label : ""}
+      </PersonName>
+    );
     case "horizontalRule": return <hr />;
     case "image": return <StaticImage src={n.attrs?.src} alt={n.attrs?.alt} width={n.attrs?.width} />;
     case "table": return <div className="tableWrapper"><table><tbody>{kids}</tbody></table></div>;
