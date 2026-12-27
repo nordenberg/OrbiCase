@@ -322,3 +322,5 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 
 **Söka personer**
 - Ingen global personsökning. Man söker bland dem man delar organisation eller ärende med; en ny person hittas med **exakt e-postadress**. Träffar visar foto, namn och organisation.
+- **Fotot är en del av varje personval** (beslut 2026-12-27): sökträffar och alla ställen där man väljer en person (ansvarig, deltagare, timmar, teamplaneringen, nytt projekt) visar foto + namn + organisation, så att man ser att det är rätt person. Dagens enkla rullistor kan inte visa bilder och byts mot en gemensam personväljare med sökning.
+- Vid inbjudan med exakt e-post visas namn och foto bara om man redan delar organisation eller ärende med personen (`can_see_person`); annars visas bara adressen – en adress ska inte räcka för att ta reda på vem som står bakom den.
