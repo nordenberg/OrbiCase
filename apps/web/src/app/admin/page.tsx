@@ -116,6 +116,7 @@ function OrgRow({ o }: { o: SysOrg }) {
         <span className="min-w-48 font-medium">{o.name}</span>
         {o.is_demo && <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-xs text-zinc-700">{t("admin.demo")}</span>}
         <span className="text-xs text-zinc-500">{t("admin.members")}: {o.members}</span>
+        <span className="text-xs text-zinc-500">{t("admin.licenses")}: {o.licenses}</span>
         <PlanSelect value={o.plan_tier} onChange={(p) => change.mutate({ kind: "update", org: o.id, plan: p, price: o.price_per_user_ore })} />
         <label className="flex items-center gap-1.5 text-xs text-zinc-500">
           {t("admin.price")}

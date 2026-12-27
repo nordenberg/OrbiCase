@@ -37,7 +37,8 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [x] Namn (för- och efternamn) och foto under Inställningar (`0048`); fotot visas i Deltagare och tråden. Kvar: organisationen bredvid namnet där personer listas, foto i fler listor (planeringen, inkorgen).
 - [x] Adress per medlemskap och inloggningsadress (`0050`): Inställningar → Mina adresser; påminnelse om privat adress; företagets adress tas bort från kontot när medlemskapet tas bort; notiser om ett företags ärenden går till adressen där. Kvar: egna mejl för att bekräfta extra adresser (Postmark) – tills dess läggs en ny adress till genom att byta inloggningsadress.
 - [x] Inbjudan till organisation (som anställd) med godkännande (`0051`); personen byter inte själv egen organisation. Inbjudningslänk som bevis för adressen, rolländring och systemadmin bjuder in admin (`0052`). Kvar: inbjudningsmejl (Postmark) – skickar samma länk; företag som skapar sig själva (med Stripe).
-- [ ] Uppdrag som väg in hos kunden: medlemskapet skapas när uppdraget godkänns och följer dess period; notis till personen.
+- [x] Anställd i flera företag (`0053`): huvudarbetsgivare och licens väljs av personen; sekundär arbetsgivare utan planering eller med egen tid utöver huvudtiden.
+- [ ] Uppdrag som väg in hos kunden (4b): medlemskapet (inte anställd) skapas när uppdraget godkänns och följer dess period; adressen hos kunden anges i uppdraget; notis till personen. Samma uppdrag ger delad tid hos en sekundär arbetsgivare.
 - [ ] Överlämning vid avslut: lista över pågående ärenden där personen är ansvarig eller ensam ägare, flytt per ärende, läget "avslutas", notis före slutdatum.
 - [x] Personväljare med foto, egen organisation och etikett mot ärendets organisation (`0049`), i alla personval. Kvar: söka fram personer som ännu inte finns i listan (exakt e-post vid inbjudan).
 

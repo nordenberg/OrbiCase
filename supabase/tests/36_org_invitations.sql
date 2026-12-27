@@ -1,8 +1,8 @@
 -- Inviting to an organization (0051): only its admin invites; the person with the address
 -- accepts or declines; accepting makes it their own organization and ties the address;
--- someone employed elsewhere cannot accept.
+-- someone employed elsewhere becomes a secondary employee (0053).
 
-select plan(12);
+select plan(13);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -29,6 +29,7 @@ insert into organizations (id, name, slug) values
 insert into organization_members (org_id, user_id, role) values
   ('00000000-0000-0000-0000-0000000036f1', '00000000-0000-0000-0000-0000000036a1', 'admin'),
   ('00000000-0000-0000-0000-0000000036f2', '00000000-0000-0000-0000-0000000036c1', 'member');
+update organization_members set is_employee = true where user_id = '00000000-0000-0000-0000-0000000036c1' and org_id = '00000000-0000-0000-0000-0000000036f2';
 update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000036f2' where user_id = '00000000-0000-0000-0000-0000000036c1';
 -- Bo also has his work address verified on his account.
 insert into user_identities (user_id, email, label, identity_type, is_verified) values
@@ -50,10 +51,12 @@ select is((select count(*)::int from org_people('00000000-0000-0000-0000-0000000
 
 select pg_temp.login('00000000-0000-0000-0000-0000000036c1');
 select is((select string_agg(org_name || ':' || role, ' ') from my_org_invitations()), 'Firma36:admin', 'Cia sees hers');
-select is(pg_temp.try($$ select answer_org_invitation((select id from ids where name = 'cia'), true) $$), 'already_employed',
-    'but is employed elsewhere and cannot accept');
 select is(pg_temp.try($$ select answer_org_invitation((select id from ids where name = 'bo'), true) $$), 'not_found',
     'Nobody answers someone else''s invitation');
+select is(pg_temp.try($$ select answer_org_invitation((select id from ids where name = 'cia'), true) $$), 'ok',
+    'Employed elsewhere, she accepts');
+select is((select string_agg(name || ':' || is_primary, ' ' order by name) from my_employers()),
+    'Annan36:true Firma36:false', 'and Firma36 is a secondary employer');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000036b1');
 select is(pg_temp.try($$ select answer_org_invitation((select id from ids where name = 'bo'), true) $$), 'ok',

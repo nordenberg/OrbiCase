@@ -40,7 +40,7 @@ export function OrgView() {
                     <span className="truncate">{name}</span>
                     {m.address && <span className="truncate text-xs text-zinc-500">{m.address}</span>}
                   </span>
-                  <span className="text-xs text-zinc-500">{m.is_own ? t("org.employee") : t("org.customerMember")}</span>
+                  <span className="text-xs text-zinc-500">{t(m.employment === "primary" ? "org.employee" : m.employment === "secondary" ? "org.secondaryEmployee" : "org.customerMember")}</span>
                   {m.role === "owner" ? (
                     <span className="w-32 text-right text-xs text-zinc-600">{t("org.roles.owner")}</span>
                   ) : (

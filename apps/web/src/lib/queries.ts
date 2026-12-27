@@ -1539,7 +1539,7 @@ export function useAnswerOrgInvitation(me: string | null | undefined) {
 }
 
 export type OrgPerson = {
-  user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; is_own: boolean | null;
+  user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; employment: "primary" | "secondary" | null;
   address: string | null; invitation_id: string | null; invited_email: string | null; invited_at: string | null; expired: boolean | null;
 };
 
@@ -1641,5 +1641,44 @@ export function useSysInvite() {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["sysInvitations"] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Employed by several companies (0053, 3.I)
+// ---------------------------------------------------------------------------
+export type MyEmployer = {
+  org_id: string; name: string; is_primary: boolean; pays_license: boolean; is_admin: boolean; has_planning: boolean;
+  time_weeks: number | null; time_week1_start: string | null; time_minutes: number[] | null;
+};
+
+export function useMyEmployers(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myEmployers", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_employers");
+      if (error) throw error;
+      return (data ?? []) as MyEmployer[];
+    },
+  });
+}
+
+export function useEmploymentChange(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op:
+      | { kind: "choose"; primary: string; license: string }
+      | { kind: "time"; org: string; weeks: number; week1Start: string; minutes: number[] | null }) => {
+      const sb = getSupabase();
+      const { error } = op.kind === "choose"
+        ? await sb.rpc("set_my_employment", { p_primary: op.primary, p_license: op.license })
+        : await sb.rpc("set_employer_time", {
+            p_user: me!, p_org: op.org, p_weeks: op.weeks, p_week1_start: op.week1Start, p_minutes: op.minutes as number[],
+          });
+      if (error) throw error;
+    },
+    // The primary employer decides the calendar and the pools: everything planning-related changes.
+    onSettled: () => qc.invalidateQueries(),
   });
 }

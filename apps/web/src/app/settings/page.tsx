@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ProfileCard } from "@/components/profile-card";
 import { OrgInvitations } from "@/components/org-invitations";
 import { AddressesCard } from "@/components/addresses-card";
+import { EmployersCard } from "@/components/employers-card";
 import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
@@ -45,6 +46,7 @@ export default function SettingsPage() {
         <OrgInvitations className="mt-6" />
         <ProfileCard me={me} />
         <AddressesCard me={me} />
+        {me && <EmployersCard me={me} />}
 
         <Card title={t("settings.myLanguage")} className="mt-4">
           <p className="text-sm text-zinc-500">{t("settings.myLanguageHelp")}</p>

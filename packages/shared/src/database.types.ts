@@ -241,6 +241,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"employer_time": {
+                  Row: {
+                    "minutes": (number)[],"org_id": string,"updated_at": string,"updated_by": string | null,"user_id": string,"week1_start": string,"weeks": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "minutes": (number)[],"org_id": string,"updated_at"?: string,"updated_by"?: string | null,"user_id": string,"week1_start": string,"weeks"?: number
+                  }
+                  Update: {
+                    "minutes"?: (number)[],"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string,"week1_start"?: string,"weeks"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "employer_time_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"engagements": {
                   Row: {
                     "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
@@ -421,14 +441,14 @@ isOneToOne: false
                   ]
                 },"organization_members": {
                   Row: {
-                    "org_id": string,"role": string,"user_id": string
+                    "is_employee": boolean,"org_id": string,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "org_id": string,"role"?: string,"user_id": string
+                    "is_employee"?: boolean,"org_id": string,"role"?: string,"user_id": string
                   }
                   Update: {
-                    "org_id"?: string,"role"?: string,"user_id"?: string
+                    "is_employee"?: boolean,"org_id"?: string,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -637,19 +657,25 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "avatar_path": string | null,"display_name": string | null,"first_name": string | null,"focus_factor": number,"home_org_id": string | null,"last_name": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
+                    "avatar_path": string | null,"display_name": string | null,"first_name": string | null,"focus_factor": number,"home_org_id": string | null,"last_name": string | null,"license_org_id": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "user_preferences_home_org_id_fkey"
       columns: ["home_org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_preferences_license_org_id_fkey"
+      columns: ["license_org_id"]
 isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
@@ -836,6 +862,11 @@ isOneToOne: false
 "effective_fields":
 { Args: { "p_case": string }; Returns: Json
                            },
+"employer_time_days":
+{ Args: { "p_from": string,"p_org": string,"p_to": string,"p_user": string }; Returns: {
+              "day": string,"minutes": number
+            }[]
+                           },
 "engagement_counts":
 { Args: { "e": Omit<Database["public"]['Tables']["engagements"]['Row'], Database["public"]['Tables']["engagements"]['ComputedFields']>,"p_org": string }; Returns: boolean
                            },
@@ -886,6 +917,9 @@ isOneToOne: false
 "is_system_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"license_org":
+{ Args: { "p_user": string }; Returns: string
+                           },
 "live_notify":
 { Args: { "p_part": string,"p_topic": string }; Returns: undefined
                            },
@@ -905,6 +939,11 @@ isOneToOne: false
                            },
 "my_emails":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_employers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "has_planning": boolean,"is_admin": boolean,"is_primary": boolean,"name": string,"org_id": string,"pays_license": boolean,"time_minutes": (number)[],"time_week1_start": string,"time_weeks": number
+            }[]
                            },
 "my_locale":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -968,7 +1007,7 @@ isOneToOne: false
                            },
 "org_people":
 { Args: { "p_org": string }; Returns: {
-              "address": string,"avatar_path": string,"display_name": string,"expired": boolean,"invitation_id": string,"invited_at": string,"invited_email": string,"is_own": boolean,"role": string,"user_id": string
+              "address": string,"avatar_path": string,"display_name": string,"employment": string,"expired": boolean,"invitation_id": string,"invited_at": string,"invited_email": string,"role": string,"user_id": string
             }[]
                            },
 "own_org":
@@ -1075,6 +1114,9 @@ isOneToOne: false
 "set_days_off":
 { Args: { "p_from": string,"p_kind": string,"p_minutes": number,"p_note": string,"p_to": string,"p_user": string }; Returns: undefined
                            },
+"set_employer_time":
+{ Args: { "p_minutes": (number)[],"p_org": string,"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: undefined
+                           },
 "set_home_org":
 { Args: { "p_org": string }; Returns: undefined
                            },
@@ -1083,6 +1125,9 @@ isOneToOne: false
                            },
 "set_my_avatar":
 { Args: { "p_path": string }; Returns: string
+                           },
+"set_my_employment":
+{ Args: { "p_license": string,"p_primary": string }; Returns: undefined
                            },
 "set_my_name":
 { Args: { "p_first": string,"p_last": string }; Returns: undefined
@@ -1129,7 +1174,7 @@ isOneToOne: false
                            },
 "sys_orgs":
 { Args: Record<PropertyKey, never>; Returns: {
-              "admins": Json,"created_at": string,"id": string,"is_demo": boolean,"members": number,"name": string,"plan_tier": string,"price_per_user_ore": number
+              "admins": Json,"created_at": string,"id": string,"is_demo": boolean,"licenses": number,"members": number,"name": string,"plan_tier": string,"price_per_user_ore": number
             }[]
                            },
 "sys_set_admin":
