@@ -58,28 +58,31 @@ function restoreInbox(qc: QueryClient, snap: ReturnType<typeof snapshotInbox>) {
   for (const [key, data] of snap) qc.setQueryData(key, data);
 }
 
-type NewCase = { id: string; title: string; org?: { id: string; name: string | null } | null; due?: string | null; minutes?: number | null };
+type NewCase = { id: string; title: string; org?: { id: string; name: string | null } | null; due?: string | null; minutes?: number | null;
+  /** The responsible person: the creator by default (decision 2026-12-27). */
+  assignee?: string | null };
 
 /** Title + Enter → new case. The row shows at once (optimistic) and is replaced when the database answers. */
 export function useCreateCase() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, title, org, due, minutes }: NewCase) => {
+    mutationFn: async ({ id, title, org, due, minutes, assignee }: NewCase) => {
       // No INSERT … RETURNING: the client picks the id and reads afterwards (see the policy on cases).
       // Deadline and time left left out = the defaults (0047).
       const { error } = await getSupabase().from("cases").insert({
         id, title, ...(org ? { owner_org_id: org.id } : {}),
         ...(due ? { due_date: due } : {}), ...(minutes != null ? { remaining_minutes: minutes } : {}),
+        ...(assignee ? { assignee_id: assignee } : {}),
       });
       if (error) throw error;
     },
-    onMutate: async ({ id, title, org, due, minutes }) => {
+    onMutate: async ({ id, title, org, due, minutes, assignee }) => {
       await qc.cancelQueries({ queryKey: inboxKey("inbox") });
       const previous = snapshotInbox(qc);
       const optimistic: InboxItem = {
         user_id: "", case_origin: "", case_id: id, identity_id: null, identity_type: "personal",
         my_role: "owner", owner_org_id: org?.id ?? "", org_name: org?.name ?? null, case_title: title, case_kind: "case",
-        case_status: "open", parent_case_id: null, assignee_id: null, due_date: due ?? null, priority: null,
+        case_status: "open", parent_case_id: null, assignee_id: assignee ?? null, due_date: due ?? null, priority: null,
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
         subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: minutes ?? 0,
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,

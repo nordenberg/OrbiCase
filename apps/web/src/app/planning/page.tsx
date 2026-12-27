@@ -12,7 +12,7 @@ import { AppHeader } from "@/components/app-header";
 import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "@/components/planning/cycle-grid";
 import { EngagementsCard } from "@/components/planning/engagements";
 import { LoadCard, WEEKS_AHEAD } from "@/components/planning/load";
-import { LendingCard } from "@/components/planning/lending";
+import { customerName, LendingCard } from "@/components/planning/lending";
 import { BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
@@ -65,9 +65,15 @@ const isPaid = (o: PlanningOrg) => ["personal_plus", "growth", "scale", "enterpr
 function usePoolName(user: string) {
   const { t } = useTranslation();
   const engagements = useEngagements({ user });
+  // A customer outside the system gets a star, as in the engagements card.
+  const customers = useEngagementCustomers(user).data;
   return useCallback(
-    (pool: string) => (pool === FREE_POOL ? t("planning.freeTime") : engagements.data?.find((e) => e.org_id === pool)?.org_name ?? "…"),
-    [engagements.data, t],
+    (pool: string) => {
+      if (pool === FREE_POOL) return t("planning.freeTime");
+      const name = engagements.data?.find((e) => e.org_id === pool)?.org_name;
+      return name ? customerName(name, Boolean(customers?.find((c) => c.id === pool)?.managed)) : "…";
+    },
+    [engagements.data, customers, t],
   );
 }
 

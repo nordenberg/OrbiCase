@@ -92,7 +92,7 @@ export default function InboxPage() {
     if (!t || minutes === undefined) return;
     createCase.mutate({
       id: crypto.randomUUID(), title: t, org: newCaseOrg && { id: newCaseOrg.id, name: newCaseOrg.org_type === "personal" ? null : newCaseOrg.name },
-      due: due || null, minutes,
+      due: due || null, minutes, assignee: me ?? null,
     });
     setTitle("");
     setDue(null);
@@ -171,6 +171,8 @@ export default function InboxPage() {
     onSelect: () => select(row),
     onToggleDone: () => toggleDone(row),
     missing: missing.get(row.case_id) ?? 0,
+    // My private workspace says "Private"; any other organization its name.
+    orgLabel: caseOrgs.find((o) => o.id === row.owner_org_id)?.org_type === "personal" ? t("caseOrg.private") : (row.org_name ?? ""),
   });
 
   return (
@@ -290,7 +292,7 @@ export default function InboxPage() {
   );
 }
 
-type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void; missing: number };
+type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void; missing: number; orgLabel: string };
 
 function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; rowProps: (r: InboxItem) => RowProps }) {
   const { t } = useTranslation();
@@ -319,7 +321,7 @@ function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; r
 const HEADING_ROW = "bg-zinc-100 font-semibold";
 const SELECTED_ROW = "bg-blue-50 shadow-[inset_3px_0_0_var(--color-blue-500)]";
 
-function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level, isHeading = false }: RowProps & { label: string; level: number; isHeading?: boolean }) {
+function InboxRow({ row, selected, onSelect, onToggleDone, missing, orgLabel, label, level, isHeading = false }: RowProps & { label: string; level: number; isHeading?: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const isDone = row.inbox_state === "done";
@@ -338,6 +340,10 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level
             <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>
           )}
         </span>
+        {/* The lowest level (a case without subcases) says which organization it belongs to. */}
+        {!isHeading && (
+          <span className="w-28 shrink-0 truncate text-right text-xs text-zinc-500" title={orgLabel}>{orgLabel}</span>
+        )}
         <StatusBadge status={row.case_status} />
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
         <span className="w-20 shrink-0 text-right">
