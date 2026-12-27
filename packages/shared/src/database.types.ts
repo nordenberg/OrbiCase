@@ -577,17 +577,23 @@ isOneToOne: false
                   ]
                 },"user_identities": {
                   Row: {
-                    "color_hex": string,"created_at": string,"email": string,"id": string,"identity_type": string,"is_verified": boolean,"label": string,"user_id": string
+                    "color_hex": string,"created_at": string,"email": string,"id": string,"identity_type": string,"is_verified": boolean,"label": string,"org_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color_hex"?: string,"created_at"?: string,"email": string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label": string,"user_id": string
+                    "color_hex"?: string,"created_at"?: string,"email": string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label": string,"org_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "color_hex"?: string,"created_at"?: string,"email"?: string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label"?: string,"user_id"?: string
+                    "color_hex"?: string,"created_at"?: string,"email"?: string,"id"?: string,"identity_type"?: string,"is_verified"?: boolean,"label"?: string,"org_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "user_identities_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"user_inbox_items": {
                   Row: {
@@ -851,6 +857,11 @@ isOneToOne: false
 "local_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"my_addresses":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"id": string,"is_login": boolean,"org_id": string,"org_name": string
+            }[]
+                           },
 "my_case_minutes":
 { Args: { "p_case": string,"p_user": string }; Returns: number
                            },
@@ -942,6 +953,9 @@ isOneToOne: false
 "refresh_case_access":
 { Args: { "p_case_id": string }; Returns: undefined
                            },
+"remove_address":
+{ Args: { "p_identity": string }; Returns: undefined
+                           },
 "remove_attachment":
 { Args: { "p_case": string,"p_file": string }; Returns: undefined
                            },
@@ -986,6 +1000,9 @@ isOneToOne: false
                            },
 "search_query":
 { Args: { "p_q": string }; Returns: unknown
+                           },
+"set_address_org":
+{ Args: { "p_identity": string,"p_org": string }; Returns: undefined
                            },
 "set_case_field":
 { Args: { "p_case": string,"p_key": string,"p_value": Json }; Returns: undefined

@@ -1447,3 +1447,63 @@ export function usePersonCards(org: string | null | undefined, ids: string[]) {
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// My addresses (0050, 3.I)
+// ---------------------------------------------------------------------------
+export type MyAddress = { id: string; email: string; org_id: string | null; org_name: string | null; is_login: boolean };
+
+export function useMyAddresses(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myAddresses", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_addresses");
+      if (error) throw error;
+      return (data ?? []) as MyAddress[];
+    },
+  });
+}
+
+/** The companies I belong to (not the private workspace): what an address can belong to. */
+export function useMyCompanies(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myCompanies", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("organization_members")
+        .select("organizations(id, name, org_type)").eq("user_id", me!);
+      if (error) throw error;
+      return (data ?? []).map((m) => m.organizations)
+        .filter((o): o is NonNullable<typeof o> => Boolean(o) && o!.org_type === "business")
+        .map((o) => ({ id: o.id, name: o.name }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+  });
+}
+
+export function useAddressChange(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op: { kind: "org"; id: string; org: string | null } | { kind: "remove"; id: string }) => {
+      const s = getSupabase();
+      const { error } = op.kind === "org"
+        ? await s.rpc("set_address_org", { p_identity: op.id, p_org: op.org as string })
+        : await s.rpc("remove_address", { p_identity: op.id });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["myAddresses", me] }),
+  });
+}
+
+/** Change the login address: Supabase confirms it by email, and the confirmed address is recorded (0050). */
+export function useChangeLoginEmail() {
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { error } = await getSupabase().auth.updateUser(
+        { email },
+        { emailRedirectTo: `${window.location.origin}/auth/confirm?next=/settings` });
+      if (error) throw error;
+    },
+  });
+}

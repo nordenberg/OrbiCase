@@ -481,6 +481,20 @@ export const sv = {
     lent: "Utlånad",
     external: "Extern",
   },
+  addresses: {
+    title: "Mina adresser",
+    help: "En adress kan höra till ett av dina företag – den visas för kollegorna där och dit går notiser om företagets ärenden. Övriga är privata. Slutar du på ett företag försvinner företagets adress från kontot.",
+    addPrivate: "Du loggar in med en jobbadress. Byt till en privat adress så att du inte blir utelåst om du slutar.",
+    login: "Inloggning",
+    private: "Privat",
+    belongsTo: "Var hör {{email}} hemma?",
+    remove: "Ta bort",
+    removeConfirm: "Ta bort {{email}} från kontot?",
+    changeLoginHelp: "Byt adress du loggar in med. Du får ett mejl med en länk som bekräftar den nya adressen; den gamla finns kvar bland dina adresser.",
+    newLogin: "Ny inloggningsadress",
+    changeLogin: "Byt",
+    sent: "Kolla mejlen för {{email}} och klicka på länken för att bekräfta.",
+  },
   profile: {
     title: "Min profil",
     help: "Ditt namn och foto är det andra ser – i ärenden, trådar och planeringen. Fotot syns bara för dem du delar organisation eller ärende med.",
@@ -524,6 +538,8 @@ export const sv = {
   },
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {
+    address_org_taken: "Du har redan en adress hos det företaget.",
+    address_is_login: "Adressen du loggar in med kan inte tas bort – byt inloggningsadress först.",
     due_after_parent: "Ett underärende kan inte ha senare deadline än sitt huvudärende.",
     subcase_due_later: "Ett underärende har senare deadline. Flytta det först.",
     generic: "Något gick fel: {{detail}}",
