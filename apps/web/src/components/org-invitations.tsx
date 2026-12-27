@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText } from "@/lib/i18n";
 import { useErrorText as useErr, useFormat } from "@/lib/i18n";
-import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
+import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useEngagementRequests, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
 
 /**
  * Invitations to become an employee of an organization (3.I, 0051), shown where I will see them:
@@ -71,11 +71,39 @@ function EngagementNotices({ className = "" }: { className?: string }) {
   const format = useFormat();
   const me = useMe().data;
   const news = useEngagementNews(me).data ?? [];
+  const requests = useEngagementRequests(me).data ?? [];
   const change = usePlanningChange();
   const seen = useMarkEngagementSeen();
-  if (news.length === 0) return null;
+  if (news.length === 0 && requests.length === 0) return null;
+  const periodOf = (from: string, to: string | null) => to
+    ? t("engagementNotice.period", { from: format.date(from), to: format.date(to) })
+    : t("engagementNotice.from", { from: format.date(from) });
   return (
     <div className={`space-y-2 ${className}`}>
+      {/* As the customer's admin: a consultant's side asks for an engagement here (0061). */}
+      {requests.map((r) => (
+        <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1">
+            {t("engagementNotice.request", {
+              who: r.user_org_name ? `${r.user_name} (${r.user_org_name})` : r.user_name, org: r.org_name,
+              period: periodOf(r.starts_on, r.ends_on),
+              hours: format.hours(Math.round(r.minutes.reduce((s, m) => s + m, 0) / Math.max(r.weeks, 1))),
+            })}
+            <span className="block text-xs text-zinc-600">
+              {t("engagementNotice.requestMeaning", { org: r.org_name })}
+              {r.contact_email && ` ${t("engagementNotice.via", { email: r.contact_email })}`}
+            </span>
+          </p>
+          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "acceptEngagement", id: r.id })}
+            className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+            {t("planning.accept")}
+          </button>
+          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "removeEngagement", id: r.id })}
+            className="text-sm text-zinc-600 hover:text-zinc-900">
+            {t("planning.decline")}
+          </button>
+        </div>
+      ))}
       {news.map((n) => {
         const hours = format.hours(Math.round(n.minutes.reduce((s, m) => s + m, 0) / Math.max(n.weeks, 1)));
         const period = n.ends_on

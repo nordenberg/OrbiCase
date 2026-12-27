@@ -8,18 +8,84 @@ import { Avatar, BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { HandoverPanel, LeavingCard } from "@/components/handover";
 import { CopyInvitationLink } from "@/components/org-invitations";
-import { ProposeEngagementCard } from "@/components/planning/engagements";
+import { EngagementStatus, ProposeEngagementCard } from "@/components/planning/engagements";
+import { OrgRelation } from "@/components/org-relation";
 import { LOCALES } from "@orbicase/shared";
 import { PersonName } from "@/components/person-name";
-import { useSetOrgLocale, useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
+import { useSetOrgLocale, useCreateManagedOrg, useEngagements, useMyOrgs, useOrgDirectory, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
-/** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
+/** An organization: what one sees depends on the role there (0061). Admins manage it; others see people and their engagements. */
 export function OrgView() {
+  const { t } = useTranslation();
+  const { id } = useParams<{ id: string }>();
+  const me = useMe().data;
+  const admin = useMyAdminOrgs(me);
+  if (!admin.isSuccess || !me) return <p className={`${PAGE} py-6 text-sm text-zinc-500`}>{t("common.loading")}</p>;
+  return admin.data.some((o) => o.id === id) ? <AdminOrgView id={id} me={me} /> : <MemberOrgView id={id} me={me} />;
+}
+
+/** For a member who is not admin: what the organization is to me, its people and my engagements there. */
+function MemberOrgView({ id, me }: { id: string; me: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const format = useFormat();
-  const { id } = useParams<{ id: string }>();
-  const me = useMe().data;
+  const myOrgs = useMyOrgs(me);
+  const org = (myOrgs.data ?? []).find((o) => o.id === id && o.kind !== "proposal");
+  const people = useOrgDirectory(id, Boolean(org));
+  const urls = usePhotoUrls((people.data ?? []).map((p) => p.avatar_path)).data ?? {};
+  const atCustomer = org?.kind === "customer" || org?.kind === "managed";
+  const engagements = useEngagements({ user: me, org: id }, atCustomer);
+  return (
+    <main className={`${PAGE} py-6`}>
+      <h1 className="text-xl font-semibold">{org?.name ?? t("org.title")}</h1>
+      {org && <p className="mt-1"><OrgRelation org={org} /></p>}
+      {!org && myOrgs.isSuccess && <p className="mt-4 text-sm text-zinc-500">{t("org.notMember")}</p>}
+      {people.isError && <p className="mt-4 text-sm text-red-600">{errorText(people.error)}</p>}
+      {org && (
+        <Card title={atCustomer ? t("org.contacts") : t("org.colleagues")} meta={people.data ? `(${people.data.length})` : null} className="mt-4">
+          {atCustomer && <p className="mb-2 text-sm text-zinc-500">{t("org.contactsHelp")}</p>}
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {(people.data ?? []).map((p) => {
+              const name = p.user_id === me ? t("common.you") : p.display_name;
+              return (
+                <li key={p.user_id} className="flex items-center justify-between gap-3 py-2">
+                  <PersonName id={p.user_id} org={id} className="flex min-w-0 items-center gap-2">
+                    <Avatar name={name} src={p.avatar_path ? urls[p.avatar_path] : undefined} />
+                    <span className="truncate">{name}</span>
+                  </PersonName>
+                  <span className="text-xs text-zinc-500">{t(`org.roles.${p.role as "owner" | "admin" | "member"}`)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+      {atCustomer && (
+        <Card title={t("org.myEngagements")} className="mt-4">
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {engagements.data?.length === 0 && <li className="py-2 text-zinc-500">{t("planning.noEngagements")}</li>}
+            {(engagements.data ?? []).map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="tabular-nums">
+                  {format.date(e.starts_on)} – {e.ends_on ? format.date(e.ends_on) : t("planning.untilFurther")}
+                  <span className="ml-2 text-xs text-zinc-600">{t("planning.perWeek", { hours: format.hours(Math.round(e.minutes.reduce((s, m) => s + m, 0) / e.weeks)) })}</span>
+                </span>
+                <EngagementStatus e={e} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-zinc-500"><Link href="/planning" className="hover:underline">{t("org.changeInPlanning")}</Link></p>
+        </Card>
+      )}
+    </main>
+  );
+}
+
+/** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
+function AdminOrgView({ id, me }: { id: string; me: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
   const org = (useMyAdminOrgs(me).data ?? []).find((o) => o.id === id);
   const people = useOrgPeople(id);
   const rows = people.data ?? [];

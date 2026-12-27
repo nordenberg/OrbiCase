@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"engagements": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
+                    "accepted_at": string | null,"accepted_by": string | null,"contact_email": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
                   }
                   Relationships: [
                     {
@@ -859,6 +859,14 @@ isOneToOne: false
 "current_region":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"customer_by_email":
+{ Args: { "p_email": string,"p_user": string }; Returns: {
+              "contact_id": string,"kind": string,"org_id": string
+            }[]
+                           },
+"customer_candidate":
+{ Args: { "p_org": string,"p_user": string }; Returns: boolean
+                           },
 "delete_event":
 { Args: { "p_event": string }; Returns: undefined
                            },
@@ -893,6 +901,11 @@ isOneToOne: false
               "id": string,"managed": boolean,"name": string
             }[]
                            },
+"engagement_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
+            }[]
+                           },
 "engagement_tie_address":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -912,6 +925,11 @@ isOneToOne: false
                            },
 "field_value_ok":
 { Args: { "p_case": string,"p_field": Json,"p_value": Json }; Returns: boolean
+                           },
+"find_customer":
+{ Args: { "p_email": string,"p_user": string }; Returns: {
+              "can_create": boolean,"contact_name": string,"employer_id": string,"kind": string,"org_id": string,"org_name": string
+            }[]
                            },
 "find_user_by_email":
 { Args: { "p_email": string }; Returns: string
@@ -955,6 +973,9 @@ isOneToOne: false
                            },
 "is_person_side":
 { Args: { "p_user": string }; Returns: boolean
+                           },
+"is_public_mail_domain":
+{ Args: { "p_domain": string }; Returns: boolean
                            },
 "is_system_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1021,6 +1042,11 @@ isOneToOne: false
               "created_at": string,"email": string,"id": string,"invited_by_name": string,"org_name": string,"role": string
             }[]
                            },
+"my_orgs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "ends_on": string,"id": string,"kind": string,"managed_by_name": string,"name": string,"role": string,"starts_on": string,"waiting": string
+            }[]
+                           },
 "my_personal_org_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1060,6 +1086,11 @@ isOneToOne: false
 "open_reports":
 { Args: Record<PropertyKey, never>; Returns: {
               "author_name": string,"content_text": string,"edited_at": string,"event_id": string,"first_reported_at": string,"org_name": string,"reports": Json,"written_at": string
+            }[]
+                           },
+"org_directory":
+{ Args: { "p_org": string }; Returns: {
+              "avatar_path": string,"display_name": string,"is_employee": boolean,"role": string,"user_id": string
             }[]
                            },
 "org_has_planning":
@@ -1131,6 +1162,9 @@ isOneToOne: false
                            },
 "propose_engagement_by_email":
 { Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_week1_start": string,"p_weeks": number }; Returns: string
+                           },
+"propose_engagement_to_customer":
+{ Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_starts": string,"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined

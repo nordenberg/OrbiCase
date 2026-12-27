@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { addDays, mondayOf, todayIso } from "@orbicase/shared";
 import { BarButton, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
-import { useEngagements, usePlanningChange, type Engagement } from "@/lib/queries";
+import { useCreateManagedOrg, useEngagements, useFindCustomer, usePlanningChange, type CustomerLookup, type Engagement } from "@/lib/queries";
 import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "./cycle-grid";
 
 /**
@@ -24,7 +24,8 @@ export function EngagementsCard({ user, org, customers, proposeFor }: {
   const errorText = useErrorText();
   const q = useEngagements({ user, org });
   const [editing, setEditing] = useState<Engagement | "new" | null>(null);
-  const canAdd = Boolean(proposeFor) || (customers?.length ?? 0) > 0;
+  // The person's side can always start with a new customer (0061); the customer proposes to this person.
+  const canAdd = Boolean(proposeFor) || Boolean(customers);
 
   return (
     <Card
@@ -34,7 +35,6 @@ export function EngagementsCard({ user, org, customers, proposeFor }: {
       )}
     >
       <p className="text-sm text-zinc-500">{t("planning.engagementsHelp")}</p>
-      {customers && customers.length === 0 && !proposeFor && <p className="mt-1 text-xs text-zinc-500">{t("planning.noCustomers")}</p>}
       {q.isError && <p className="mt-2 text-sm text-red-600">{errorText(q.error)}</p>}
       {editing === "new" && (
         <EngagementForm
@@ -125,7 +125,11 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
   const format = useFormat();
   const change = usePlanningChange();
   const today = todayIso();
-  const [customer, setCustomer] = useState(org ?? customers?.[0]?.id ?? "");
+  const [customer, setCustomer] = useState(org ?? customers?.[0]?.id ?? (customers ? NEW_CUSTOMER : ""));
+  const isNew = customer === NEW_CUSTOMER;
+  const [contact, setContact] = useState("");
+  const [found, setFound] = useState<CustomerLookup | null>(null);
+  const reachable = Boolean(found?.org_id) && found?.kind !== "own_org" && found?.kind !== "unknown";
   const [starts, setStarts] = useState(engagement?.starts_on ?? today);
   const [ends, setEnds] = useState(engagement?.ends_on ?? "");
   const [email, setEmail] = useState("");
@@ -134,7 +138,8 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
     ? cycleValue(engagement.weeks, engagement.week1_start, (w, d) => engagement.minutes[w * 7 + d] ?? 0, format.decimal)
     : cycleValue(1, mondayOf(today), () => 0, format.decimal));
   const minutes = cycleMinutes(cycle);
-  const valid = minutes !== null && Boolean(customer) && Boolean(starts) && (!ends || ends >= starts) && (!byEmail || email.trim() !== "");
+  const valid = minutes !== null && Boolean(customer) && Boolean(starts) && (!ends || ends >= starts) && (!byEmail || email.trim() !== "")
+    && (!isNew || reachable);
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -143,6 +148,14 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
       change.mutate({
         op: "proposeByEmail", org: customer, email: email.trim(), starts, ends: ends || null, weeks: cycle.weeks,
         week1Start: cycle.weeks > 1 ? cycle.week1 : mondayOf(starts), minutes: minutes!,
+      }, { onSuccess: onDone });
+      return;
+    }
+    if (isNew) {
+      change.mutate({
+        op: "proposeToCustomer", user: user!, email: contact.trim(), starts, ends: ends || null, weeks: cycle.weeks,
+        week1Start: cycle.weeks > 1 ? cycle.week1 : mondayOf(starts), minutes: minutes!,
+        address: address.trim() ? address.trim() : undefined,
       }, { onSuccess: onDone });
       return;
     }
@@ -174,6 +187,8 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
             <span className="text-xs text-zinc-500">{t("planning.customer")}</span>
             <select value={customer} onChange={(e) => setCustomer(e.target.value)} className={INPUT}>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {!customers.some((c) => c.id === customer) && customer !== NEW_CUSTOMER && <option value={customer}>…</option>}
+              <option value={NEW_CUSTOMER}>{t("newCustomer.option")}</option>
             </select>
           </label>
         )}
@@ -187,6 +202,10 @@ export function EngagementForm({ engagement, user, org, customers, byEmail = fal
             placeholder={t("planning.untilFurther")} />
         </label>
       </div>
+      {isNew && user && (
+        <NewCustomer user={user} email={contact} onEmail={setContact} found={found} onFound={setFound}
+          onCreated={(id) => { setCustomer(id); setFound(null); }} />
+      )}
       {!byEmail && !engagement && (
         <label className="mt-2 flex flex-col gap-0.5 text-sm">
           <span className="text-xs text-zinc-500">{t("planning.addressAtCustomer")}</span>
@@ -220,5 +239,82 @@ export function ProposeEngagementCard({ org }: { org: string }) {
       <p className="text-sm text-zinc-500">{t("planning.proposeHelp")}</p>
       {open && <EngagementForm user={null} org={org} byEmail onDone={() => setOpen(false)} />}
     </Card>
+  );
+}
+
+const NEW_CUSTOMER = "__new";
+
+/**
+ * "New customer…" in the engagement form (0061): the contact person's address at the customer
+ * says where the proposal goes – the organization is never searched for by name. Unknown: the
+ * employer's admin may create a customer organization for it (one outside the system).
+ */
+function NewCustomer({ user, email, onEmail, found, onFound, onCreated }: {
+  user: string;
+  email: string;
+  onEmail: (v: string) => void;
+  found: CustomerLookup | null;
+  onFound: (r: CustomerLookup | null) => void;
+  onCreated: (org: string) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const find = useFindCustomer();
+  function lookUp() {
+    if (!email.trim()) return;
+    find.mutate({ user, email: email.trim() }, { onSuccess: (r) => onFound(r) });
+  }
+  return (
+    <div className="mt-2 rounded-md border border-zinc-200 bg-white p-3 text-sm">
+      <p className="text-xs text-zinc-500">{t("newCustomer.help")}</p>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="flex min-w-56 flex-1 flex-col gap-0.5">
+          <span className="text-xs text-zinc-500">{t("newCustomer.contactEmail")}</span>
+          <input type="email" value={email} onChange={(e) => { onEmail(e.target.value); onFound(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); lookUp(); } }} className={INPUT} />
+        </label>
+        <BarButton type="button" onClick={lookUp} disabled={find.isPending || !email.trim()}>{t("newCustomer.find")}</BarButton>
+      </div>
+      {find.isError && <p className="mt-2 text-red-600">{errorText(find.error)}</p>}
+      {found && <FoundCustomer found={found} onCreated={onCreated} />}
+    </div>
+  );
+}
+
+function FoundCustomer({ found, onCreated }: { found: CustomerLookup; onCreated: (org: string) => void }) {
+  const { t } = useTranslation();
+  const org = found.org_name ?? "";
+  const name = found.contact_name ?? "";
+  if (found.kind === "admin") return <p className="mt-2 text-emerald-800">{t("newCustomer.toAdmin", { org, name })}</p>;
+  if (found.kind === "member") return <p className="mt-2 text-emerald-800">{t("newCustomer.toMember", { org, name })}</p>;
+  if (found.kind === "domain") return <p className="mt-2 text-emerald-800">{t("newCustomer.byDomain", { org })}</p>;
+  if (found.kind === "own_org") return <p className="mt-2 text-red-600">{t("newCustomer.ownOrg")}</p>;
+  return (
+    <div className="mt-2">
+      <p className="text-zinc-700">{t("newCustomer.unknown")}</p>
+      {found.can_create && found.employer_id
+        ? <CreateCustomerOrg employer={found.employer_id} onCreated={onCreated} />
+        : <p className="mt-1 text-xs text-zinc-500">{t("newCustomer.askAdmin")}</p>}
+    </div>
+  );
+}
+
+function CreateCustomerOrg({ employer, onCreated }: { employer: string; onCreated: (org: string) => void }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const create = useCreateManagedOrg(employer);
+  const [name, setName] = useState("");
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2">
+      <label className="flex min-w-56 flex-1 flex-col gap-0.5">
+        <span className="text-xs text-zinc-500">{t("newCustomer.orgName")}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={INPUT} />
+      </label>
+      <BarButton type="button" disabled={create.isPending || !name.trim()}
+        onClick={() => create.mutate(name.trim(), { onSuccess: (id) => onCreated(id) })}>
+        {t("newCustomer.create")}
+      </BarButton>
+      {create.isError && <p className="w-full text-red-600">{errorText(create.error)}</p>}
+    </div>
   );
 }

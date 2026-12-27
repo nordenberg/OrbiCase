@@ -9,9 +9,10 @@ import { OrgInvitations } from "@/components/org-invitations";
 import { AddressesCard } from "@/components/addresses-card";
 import { EmployersCard } from "@/components/employers-card";
 import { Card, PAGE } from "@/components/ui";
+import { OrgRelation } from "@/components/org-relation";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
-  NOTIFY_MODES, useMe, useMyAdminOrgs, useMyLocale, useNotifyMode, usePlanningEnabled, useSaveLocale, useSaveNotifyMode,
+  NOTIFY_MODES, useMe, useMyOrgs, useMyLocale, useNotifyMode, usePlanningEnabled, useSaveLocale, useSaveNotifyMode,
   useSavePlanningEnabled,
   type NotifyMode,
 } from "@/lib/queries";
@@ -25,7 +26,7 @@ export default function SettingsPage() {
   const me = useMe().data;
   const mine = useMyLocale(me);
   const save = useSaveLocale(me);
-  const orgs = useMyAdminOrgs(me);
+  const orgs = useMyOrgs(me);
   const notify = useNotifyMode(me);
   const saveNotify = useSaveNotifyMode(me);
   const planning = usePlanningEnabled(me);
@@ -104,9 +105,11 @@ export default function SettingsPage() {
             <p className="text-sm text-zinc-500">{t("settings.organizationsHelp")}</p>
             <ul className="mt-2 divide-y divide-zinc-100">
               {orgs.data!.map((o) => (
-                <li key={o.id} className="py-2 text-sm">
-                  <Link href={`/org/${o.id}`} className="font-medium text-sky-700 hover:underline">{o.name}</Link>
-                  {o.managed_by_org_id && <span className="ml-2 text-xs text-zinc-500">{t("settings.managedOrg")}</span>}
+                <li key={`${o.kind}:${o.id}`} className="flex flex-wrap items-baseline gap-x-2 py-2 text-sm">
+                  {o.kind === "proposal"
+                    ? <span className="font-medium">{o.name}</span>
+                    : <Link href={`/org/${o.id}`} className="font-medium text-sky-700 hover:underline">{o.name}</Link>}
+                  <OrgRelation org={o} />
                 </li>
               ))}
             </ul>
