@@ -937,8 +937,10 @@ type PlanningChange =
       weeks: number; week1Start: string; minutes: number[]; address?: string }
   | { op: "proposeByEmail"; org: string; email: string; starts: string; ends: string | null;
       weeks: number; week1Start: string; minutes: number[] }
-  | { op: "proposeToCustomer"; user: string; email: string; starts: string; ends: string | null;
-      weeks: number; week1Start: string; minutes: number[]; address?: string }
+  | { op: "proposeEngagements"; lender: string | null; users: string[]; org: string | null; email: string | null; adminContact: boolean;
+      starts: string; ends: string | null; weeks: number; week1Start: string; minutes: number[] }
+  | { op: "acceptMany"; ids: string[] }
+  | { op: "removeMany"; ids: string[] }
   | { op: "acceptEngagement"; id: string }
   | { op: "adjustDay"; user: string; day: string; minutes: number }
   | { op: "removeAdjustment"; user: string; day: string }
@@ -954,14 +956,14 @@ async function saveEngagement(c: Extract<PlanningChange, { op: "saveEngagement" 
   return await s.rpc("set_engagement_address", { p_id: r.data as string, p_email: c.address });
 }
 
-/** Propose to the customer found by the contact's address (0061), and set my address there. */
-async function proposeToCustomer(c: Extract<PlanningChange, { op: "proposeToCustomer" }>) {
+/** Accept or decline a round of proposals (0063), one after the other; stops at the first error. */
+async function eachEngagement(fn: "accept_engagement" | "remove_engagement", ids: string[]) {
   const s = getSupabase();
-  const r = await s.rpc("propose_engagement_to_customer", {
-    p_user: c.user, p_email: c.email, p_starts: c.starts, p_ends: c.ends as string,
-    p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes });
-  if (r.error || !c.address) return r;
-  return await s.rpc("set_engagement_address", { p_id: r.data as string, p_email: c.address });
+  for (const id of ids) {
+    const r = await s.rpc(fn, { p_id: id });
+    if (r.error) return r;
+  }
+  return { error: null };
 }
 
 export function usePlanningChange() {
@@ -980,7 +982,12 @@ export function usePlanningChange() {
         : c.op === "proposeByEmail" ? await s.rpc("propose_engagement_by_email", {
             p_org: c.org, p_email: c.email, p_starts: c.starts, p_ends: c.ends as string,
             p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
-        : c.op === "proposeToCustomer" ? await proposeToCustomer(c)
+        : c.op === "proposeEngagements" ? await s.rpc("propose_engagements", {
+            p_lender: c.lender as string, p_users: c.users, p_org: c.org as string, p_email: c.email as string,
+            p_admin_contact: c.adminContact, p_starts: c.starts, p_ends: c.ends as string, p_weeks: c.weeks,
+            p_week1_start: c.week1Start, p_minutes: c.minutes })
+        : c.op === "acceptMany" ? await eachEngagement("accept_engagement", c.ids)
+        : c.op === "removeMany" ? await eachEngagement("remove_engagement", c.ids)
         : c.op === "acceptEngagement" ? await s.rpc("accept_engagement", { p_id: c.id })
         : c.op === "adjustDay" ? await s.rpc("set_day_adjustment", { p_user: c.user, p_day: c.day, p_minutes: c.minutes })
         : c.op === "removeAdjustment" ? await s.rpc("remove_day_adjustment", { p_user: c.user, p_day: c.day })
@@ -989,7 +996,7 @@ export function usePlanningChange() {
     },
     onSuccess: () => {
       for (const key of ["planningOrgs", "availability", "workCycle", "daysOff", "orgDaysOff", "planningTime", "planningLoad",
-        "engagements", "planningPeople", "engagementNews", "engagementCustomers", "engagementRequests", "myOrgs", "orgDirectory"]) {
+        "engagements", "planningPeople", "engagementNews", "engagementCustomers", "engagementRequests", "myOrgs", "orgDirectory", "lendingCustomers"]) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
     },
@@ -1809,6 +1816,7 @@ export function useCreateManagedOrg(manager: string) {
       void qc.invalidateQueries({ queryKey: ["adminOrgs"] });
       void qc.invalidateQueries({ queryKey: ["planningOrgs"] });
       void qc.invalidateQueries({ queryKey: ["engagementCustomers"] });
+      void qc.invalidateQueries({ queryKey: ["lendingCustomers"] });
     },
   });
 }
@@ -1873,8 +1881,21 @@ export function useOrgDirectory(org: string, enabled: boolean) {
   });
 }
 
+/** Customers known to the lending side (0063): an organization I am admin of, or null = myself. */
+export function useLendingCustomers(lender: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["lendingCustomers", lender],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("lending_customers", { p_lender: lender as string });
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; managed: boolean }[];
+    },
+  });
+}
+
 export type EngagementRequest = {
-  id: string; org_id: string; org_name: string; user_name: string; user_org_name: string | null;
+  id: string; batch_id: string; org_id: string; org_name: string; user_name: string; user_org_name: string | null;
   starts_on: string; ends_on: string | null; minutes: number[]; weeks: number; contact_email: string | null;
 };
 /** Proposals from a person's side waiting for me as the customer's admin (0061). */

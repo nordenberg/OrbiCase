@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText } from "@/lib/i18n";
 import { useErrorText as useErr, useFormat } from "@/lib/i18n";
-import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useEngagementRequests, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
+import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useEngagementRequests, type EngagementRequest, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
 
 /**
  * Invitations to become an employee of an organization (3.I, 0051), shown where I will see them:
@@ -65,6 +65,13 @@ export function CopyInvitationLink({ id }: { id: string }) {
  * Engagements for me (0056): a customer's proposal waiting for my answer, or an engagement my
  * employer started for me – shown until I have answered or seen it.
  */
+/** A round of proposals (0063) shows as one notice: the first row and all of the round. */
+function batches(rows: EngagementRequest[]) {
+  const out = new Map<string, EngagementRequest[]>();
+  for (const r of rows) out.set(r.batch_id, [...(out.get(r.batch_id) ?? []), r]);
+  return [...out.values()].map((all) => ({ r: all[0], all }));
+}
+
 function EngagementNotices({ className = "" }: { className?: string }) {
   const { t } = useTranslation();
   const errorText = useErr();
@@ -81,27 +88,38 @@ function EngagementNotices({ className = "" }: { className?: string }) {
   return (
     <div className={`space-y-2 ${className}`}>
       {/* As the customer's admin: a consultant's side asks for an engagement here (0061). */}
-      {requests.map((r) => (
-        <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
+      {batches(requests).map(({ r, all }) => (
+        <div key={r.batch_id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
           <p className="min-w-0 flex-1">
             {t("engagementNotice.request", {
-              who: r.user_org_name ? `${r.user_name} (${r.user_org_name})` : r.user_name, org: r.org_name,
+              who: all.map((x) => x.user_name).join(", ") + (r.user_org_name ? ` (${r.user_org_name})` : ""), org: r.org_name,
               period: periodOf(r.starts_on, r.ends_on),
               hours: format.hours(Math.round(r.minutes.reduce((s, m) => s + m, 0) / Math.max(r.weeks, 1))),
             })}
             <span className="block text-xs text-zinc-600">
               {t("engagementNotice.requestMeaning", { org: r.org_name })}
-              {r.contact_email && ` ${t("engagementNotice.via", { email: r.contact_email })}`}
+              {" "}{r.contact_email ? t("engagementNotice.via", { email: r.contact_email }) : t("engagementNotice.viaAdmin")}
             </span>
           </p>
-          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "acceptEngagement", id: r.id })}
+          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "acceptMany", ids: all.map((x) => x.id) })}
             className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
-            {t("planning.accept")}
+            {all.length > 1 ? t("engagementNotice.acceptAll") : t("planning.accept")}
           </button>
-          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "removeEngagement", id: r.id })}
+          <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "removeMany", ids: all.map((x) => x.id) })}
             className="text-sm text-zinc-600 hover:text-zinc-900">
-            {t("planning.decline")}
+            {all.length > 1 ? t("engagementNotice.declineAll") : t("planning.decline")}
           </button>
+          {all.length > 1 && (
+            <ul className="w-full space-y-0.5 text-xs text-zinc-700">
+              {all.map((x) => (
+                <li key={x.id} className="flex items-center gap-3">
+                  <span>{x.user_name}</span>
+                  <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "acceptEngagement", id: x.id })} className="hover:underline">{t("planning.accept")}</button>
+                  <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "removeEngagement", id: x.id })} className="text-zinc-500 hover:underline">{t("planning.decline")}</button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ))}
       {news.map((n) => {

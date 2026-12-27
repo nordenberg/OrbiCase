@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { TFunction } from "i18next";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,8 @@ import {
 import { AppHeader } from "@/components/app-header";
 import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "@/components/planning/cycle-grid";
 import { EngagementsCard } from "@/components/planning/engagements";
-import { LoadCard, TeamCard, WEEKS_AHEAD } from "@/components/planning/load";
+import { LoadCard, WEEKS_AHEAD } from "@/components/planning/load";
+import { LendingCard } from "@/components/planning/lending";
 import { BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
@@ -98,12 +100,22 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
   // Customers an engagement can be with: those I belong to, and those my own organization manages (0056).
   const customers = useEngagementCustomers(me).data ?? [];
   const teams = orgs.filter((o) => o.is_admin && o.has_planning && o.org_type === "business");
+  // Team planning opens on my own (home) organization when I am its admin.
+  const team = teams.find((o) => o.is_home) ?? teams[0];
   const poolName = usePoolName(me);
 
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("planning.title")}</h1>
+        <span className="flex flex-wrap items-baseline gap-3">
+          <h1 className="text-xl font-semibold">{t("planning.title")}</h1>
+          {team && (
+            <Link href={`/planning/team?org=${team.id}`}
+              className="rounded-md border border-zinc-300 bg-white px-3 py-1 text-sm font-medium text-zinc-800 shadow-sm hover:bg-zinc-50">
+              {t("planning.openTeamButton")}
+            </Link>
+          )}
+        </span>
         {own && included && !isPaid(own) && own.trial_ends_at && (
           <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-800">
             {t("planning.trialUntil", { date: format.date(own.trial_ends_at) })}
@@ -143,8 +155,7 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="min-w-0 space-y-4">
           {included && <LoadCard user={me} poolName={poolName} />}
-          {(included || customers.length > 0) && <EngagementsCard user={me} customers={customers} />}
-          {teams.map((o) => <TeamCard key={o.id} org={o} />)}
+          {(included || customers.length > 0 || teams.length > 0) && <LendingCard me={me} orgs={orgs} />}
           {included && <Schedule user={me} />}
           {included && <MyDaysOff user={me} />}
           {own && included && own.is_admin && own.org_type === "business" && <OrgDays org={own} />}
@@ -162,7 +173,7 @@ function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
   const people = usePlanningPeople(own?.id);
   const name = people.data?.find((p) => p.user_id === user)?.display_name ?? "";
   const poolName = usePoolName(user);
-  const customers = useEngagementCustomers(user).data ?? [];
+  const me = useMe().data;
   return (
     <>
       <BackLink />
@@ -170,7 +181,7 @@ function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="min-w-0 space-y-4">
           <LoadCard user={user} poolName={poolName} />
-          <EngagementsCard user={user} customers={customers} />
+          {me && <LendingCard me={me} orgs={orgs} fixedUser={user} defaultLender={own?.id} />}
           <Schedule user={user} />
           <MyDaysOff user={user} />
         </div>
@@ -508,7 +519,7 @@ function AdjustDay({ user, day, onDone }: { user: string; day: AvailabilityDay; 
   );
 }
 
-function dayReason(t: ReturnType<typeof useTranslation>["t"], d: AvailabilityDay): string {
+function dayReason(t: TFunction, d: AvailabilityDay): string {
   if (d.reason === "adjusted") return t("planning.adjusted");
   if (d.reason === "holiday" && d.holiday_code) return String(t(`holidays.${d.holiday_code}` as "holidays.christmas"));
   if (d.reason === "org") return d.org_label ?? t("planning.orgClosed");

@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"engagements": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"contact_email": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
+                    "accepted_at": string | null,"accepted_by": string | null,"batch_id": string | null,"contact_email": string | null,"created_at": string,"customer_email": string | null,"ends_on": string | null,"id": string,"minutes": (number)[],"org_id": string,"person_seen_at": string | null,"proposed_by": string | null,"proposed_side": string,"starts_on": string,"updated_at": string,"user_id": string,"week1_start": string,"weeks": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes": (number)[],"org_id": string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side": string,"starts_on": string,"updated_at"?: string,"user_id": string,"week1_start": string,"weeks"?: number
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"batch_id"?: string | null,"contact_email"?: string | null,"created_at"?: string,"customer_email"?: string | null,"ends_on"?: string | null,"id"?: string,"minutes"?: (number)[],"org_id"?: string,"person_seen_at"?: string | null,"proposed_by"?: string | null,"proposed_side"?: string,"starts_on"?: string,"updated_at"?: string,"user_id"?: string,"week1_start"?: string,"weeks"?: number
                   }
                   Relationships: [
                     {
@@ -832,6 +832,9 @@ isOneToOne: false
 "case_search_tsv":
 { Args: { "p_description": Json,"p_title": string }; Returns: unknown
                            },
+"check_lender":
+{ Args: { "p_lender": string,"p_users": (string)[] }; Returns: undefined
+                           },
 "check_planning_access":
 { Args: { "p_org": string,"p_user": string }; Returns: undefined
                            },
@@ -903,7 +906,7 @@ isOneToOne: false
                            },
 "engagement_requests":
 { Args: Record<PropertyKey, never>; Returns: {
-              "contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
+              "batch_id": string,"contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
             }[]
                            },
 "engagement_tie_address":
@@ -982,6 +985,11 @@ isOneToOne: false
                            },
 "leave_or_mark":
 { Args: { "p_org": string,"p_user": string }; Returns: number
+                           },
+"lending_customers":
+{ Args: { "p_lender": string }; Returns: {
+              "id": string,"managed": boolean,"name": string
+            }[]
                            },
 "license_org":
 { Args: { "p_user": string }; Returns: string
@@ -1163,8 +1171,8 @@ isOneToOne: false
 "propose_engagement_by_email":
 { Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
-"propose_engagement_to_customer":
-{ Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_starts": string,"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: string
+"propose_engagements":
+{ Args: { "p_admin_contact": boolean,"p_email": string,"p_ends": string,"p_lender": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_users": (string)[],"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined

@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { addDays, FREE_POOL, freeBy, lowestMargin, mondayOf, type MarginRow, type PoolPlan } from "@orbicase/shared";
-import { BarButton, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { usePlan, WEEKS_AHEAD } from "@/lib/planning";
-import { useEngagements, usePlanningPeople, type PlanningOrg } from "@/lib/queries";
-import { EngagementForm, EngagementStatus } from "./engagements";
 
 export { WEEKS_AHEAD } from "@/lib/planning";
 const FREE_DAYS = 14; // "free the coming two weeks"
@@ -123,46 +120,6 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
 
 // ---------------------------------------------------------------------------
 
-/**
- * An organization I administer, on my planning page: the way to its team planning, and the members
- * with another own organization, who can be offered an engagement.
- */
-export function TeamCard({ org }: { org: PlanningOrg }) {
-  const { t } = useTranslation();
-  const errorText = useErrorText();
-  const people = usePlanningPeople(org.id);
-  const engagements = useEngagements({ org: org.id });
-  const [proposing, setProposing] = useState<string | null>(null);
-  const others = (people.data ?? []).filter((p) => !p.is_own);
-
-  return (
-    <Card title={t("planning.team")} meta={org.name}
-      actions={<Link href={`/planning/team?org=${org.id}`} className="text-xs font-medium text-zinc-700 hover:underline">{t("planning.openTeam")}</Link>}>
-      <p className="text-sm text-zinc-500">{t("planning.teamHelp")}</p>
-      {(people.error || engagements.error) && <p className="mt-2 text-sm text-red-600">{errorText(people.error ?? engagements.error)}</p>}
-      {others.length > 0 && (
-        <>
-          <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-zinc-600">{t("planning.otherMembers")}</h3>
-          <ul className="mt-1 divide-y divide-zinc-100 text-sm">
-            {others.map((p) => {
-              const e = engagements.data?.find((x) => x.user_id === p.user_id);
-              return (
-                <li key={p.user_id} className="py-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{p.display_name}</span>
-                    {e ? <EngagementStatus e={e} />
-                      : proposing !== p.user_id && <BarButton onClick={() => setProposing(p.user_id)}>{t("planning.proposeEngagement")}</BarButton>}
-                  </div>
-                  {proposing === p.user_id && <EngagementForm user={p.user_id} org={org.id} onDone={() => setProposing(null)} />}
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-    </Card>
-  );
-}
 
 /** Time left in a case, "10 h (−2)" on red when that much does not fit before its deadline. */
 export function RemainingHours({ minutes, missing }: { minutes: number; missing: number }) {
