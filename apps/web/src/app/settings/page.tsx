@@ -12,7 +12,7 @@ import { Card, PAGE } from "@/components/ui";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
   NOTIFY_MODES, useMe, useMyAdminOrgs, useMyLocale, useNotifyMode, usePlanningEnabled, useSaveLocale, useSaveNotifyMode,
-  useSavePlanningEnabled, useSetOrgLocale,
+  useSavePlanningEnabled,
   type NotifyMode,
 } from "@/lib/queries";
 
@@ -26,7 +26,6 @@ export default function SettingsPage() {
   const mine = useMyLocale(me);
   const save = useSaveLocale(me);
   const orgs = useMyAdminOrgs(me);
-  const setOrgLocale = useSetOrgLocale(me);
   const notify = useNotifyMode(me);
   const saveNotify = useSaveNotifyMode(me);
   const planning = usePlanningEnabled(me);
@@ -101,26 +100,16 @@ export default function SettingsPage() {
         </Card>
 
         {(orgs.data?.length ?? 0) > 0 && (
-          <Card title={t("settings.orgLanguage")} className="mt-4">
-            <p className="text-sm text-zinc-500">{t("settings.orgLanguageHelp")}</p>
-            <ul className="mt-2 space-y-2">
+          <Card title={t("settings.organizations")} className="mt-4">
+            <p className="text-sm text-zinc-500">{t("settings.organizationsHelp")}</p>
+            <ul className="mt-2 divide-y divide-zinc-100">
               {orgs.data!.map((o) => (
-                <li key={o.id} className="flex items-center gap-3 text-sm">
-                  <span className="min-w-40">{o.name}</span>
-                  <Link href={`/org/${o.id}`} className="text-xs text-sky-700 hover:underline">{t("org.members")}</Link>
-                  <select
-                    value={o.locale}
-                    onChange={(e) => setOrgLocale.mutate({ orgId: o.id, locale: e.target.value })}
-                    className="rounded-md border border-zinc-300 px-2 py-1"
-                  >
-                    {LOCALES.map((l) => (
-                      <option key={l} value={l}>{t(`languages.${l}`)}</option>
-                    ))}
-                  </select>
+                <li key={o.id} className="py-2 text-sm">
+                  <Link href={`/org/${o.id}`} className="font-medium text-sky-700 hover:underline">{o.name}</Link>
+                  {o.managed_by_org_id && <span className="ml-2 text-xs text-zinc-500">{t("settings.managedOrg")}</span>}
                 </li>
               ))}
             </ul>
-            {setOrgLocale.isError && <p className="mt-2 text-sm text-red-600">{errorText(setOrgLocale.error)}</p>}
           </Card>
         )}
       </main>

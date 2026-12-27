@@ -1854,3 +1854,18 @@ export function useHandover(org: string) {
     },
   });
 }
+
+/** A company's members, for the system admin (0059) – never their cases. */
+export type SysMember = { user_id: string; display_name: string | null; avatar_path: string | null; email: string | null; role: string; employment: "primary" | "secondary" | null; leaving: boolean };
+
+export function useSysOrgMembers(org: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["sysOrgMembers", org],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("sys_org_members", { p_org: org });
+      if (error) throw error;
+      return (data ?? []) as SysMember[];
+    },
+  });
+}

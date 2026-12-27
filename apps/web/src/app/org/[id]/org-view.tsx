@@ -9,7 +9,8 @@ import { useErrorText, useFormat } from "@/lib/i18n";
 import { HandoverPanel, LeavingCard } from "@/components/handover";
 import { CopyInvitationLink } from "@/components/org-invitations";
 import { ProposeEngagementCard } from "@/components/planning/engagements";
-import { useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
+import { LOCALES } from "@orbicase/shared";
+import { useSetOrgLocale, useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
 /** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
 export function OrgView() {
@@ -75,6 +76,7 @@ export function OrgView() {
 
         {org && !org.managed_by_org_id && <ManagedOrgsCard manager={id} />}
         {org && <div className="mt-4"><ProposeEngagementCard org={id} /></div>}
+        {org && <OrgLanguage org={org} me={me} />}
 
         {org && !org.managed_by_org_id && <Card title={t("org.invite")} className="mt-4">
           <InviteForm org={id} />
@@ -175,6 +177,25 @@ function ManagedOrgsCard({ manager }: { manager: string }) {
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+/** The organization's default language: for members who have not chosen their own. */
+function OrgLanguage({ org, me }: { org: { id: string; locale: string }; me: string | null | undefined }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const set = useSetOrgLocale(me);
+  return (
+    <Card title={t("settings.orgLanguage")} className="mt-4">
+      <label className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-zinc-500">{t("settings.orgLanguageHelp")}</span>
+        <select value={org.locale} onChange={(e) => set.mutate({ orgId: org.id, locale: e.target.value })}
+          className="rounded-md border border-zinc-300 px-2 py-1">
+          {LOCALES.map((l) => <option key={l} value={l}>{t(`languages.${l}`)}</option>)}
+        </select>
+      </label>
+      {set.isError && <p className="mt-2 text-sm text-red-600">{errorText(set.error)}</p>}
     </Card>
   );
 }

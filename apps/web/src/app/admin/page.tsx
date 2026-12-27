@@ -4,10 +4,10 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { LIST_PRICE_SEK, PLAN_TIERS, type PlanTier } from "@orbicase/shared";
 import { AppHeader } from "@/components/app-header";
-import { Card, PAGE } from "@/components/ui";
+import { Avatar, Card, PAGE } from "@/components/ui";
 import { useErrorText } from "@/lib/i18n";
 import { CopyInvitationLink } from "@/components/org-invitations";
-import { useIsSystemAdmin, useMe, useSysChange, useSysInvitations, useSysInvite, useSysOrgs, type SysOrg } from "@/lib/queries";
+import { useIsSystemAdmin, useMe, usePhotoUrls, useSysChange, useSysInvitations, useSysInvite, useSysOrgMembers, useSysOrgs, type SysOrg } from "@/lib/queries";
 
 /**
  * System admin (decision 2026-12-26, 0040): organizations, their plan, an agreed price per user
@@ -94,6 +94,7 @@ function OrgRow({ o }: { o: SysOrg }) {
   const invitations = (useSysInvitations(true).data ?? []).filter((v) => v.org_id === o.id);
   const [price, setPrice] = useState(o.price_per_user_ore == null ? "" : String(o.price_per_user_ore / 100));
   const [email, setEmail] = useState("");
+  const [showMembers, setShowMembers] = useState(false);
   const list = LIST_PRICE_SEK[o.plan_tier as PlanTier] ?? 0;
   const parsed = price.trim() === "" ? null : Math.round(Number(price.replace(",", ".")) * 100);
   const priceOk = parsed === null || (Number.isFinite(parsed) && parsed >= 0);
@@ -115,7 +116,10 @@ function OrgRow({ o }: { o: SysOrg }) {
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-48 font-medium">{o.name}</span>
         {o.is_demo && <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-xs text-zinc-700">{t("admin.demo")}</span>}
-        <span className="text-xs text-zinc-500">{t("admin.members")}: {o.members}</span>
+        <button type="button" onClick={() => setShowMembers((v) => !v)} aria-expanded={showMembers}
+          className="text-xs text-zinc-600 hover:text-zinc-900">
+          <span className="inline-block w-3">{showMembers ? "▾" : "▸"}</span>{t("admin.members")}: {o.members}
+        </button>
         <span className="text-xs text-zinc-500">{t("admin.licenses")}: {o.licenses}</span>
         <PlanSelect value={o.plan_tier} onChange={(p) => change.mutate({ kind: "update", org: o.id, plan: p, price: o.price_per_user_ore })} />
         <label className="flex items-center gap-1.5 text-xs text-zinc-500">
@@ -145,6 +149,7 @@ function OrgRow({ o }: { o: SysOrg }) {
           </button>
         </form>
       </div>
+      {showMembers && <OrgMembers org={o.id} />}
       {invitations.length > 0 && (
         <ul className="space-y-1 text-xs">
           {invitations.map((v) => (
@@ -161,5 +166,36 @@ function OrgRow({ o }: { o: SysOrg }) {
       {change.isError && <p className="text-xs text-red-600">{errorText(change.error)}</p>}
       {invite.isError && <p className="text-xs text-red-600">{errorText(invite.error)}</p>}
     </li>
+  );
+}
+
+function OrgMembers({ org }: { org: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const members = useSysOrgMembers(org, true);
+  const rows = members.data ?? [];
+  const urls = usePhotoUrls(rows.map((m) => m.avatar_path)).data ?? {};
+  if (members.isError) return <p className="text-xs text-red-600">{errorText(members.error)}</p>;
+  if (members.isSuccess && rows.length === 0) return <p className="pl-4 text-xs text-zinc-500">{t("admin.noMembers")}</p>;
+  return (
+    <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200 bg-zinc-50 px-3">
+      {rows.map((m) => {
+        const name = m.display_name ?? t("common.unknown");
+        return (
+          <li key={m.user_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+            <span className="flex min-w-0 flex-1 items-center gap-3">
+              <Avatar name={name} src={m.avatar_path ? urls[m.avatar_path] : undefined} />
+              <span className="min-w-0">
+                <span className="block truncate">{name}</span>
+                {m.email && <span className="block truncate text-xs text-zinc-500">{m.email}</span>}
+              </span>
+            </span>
+            {m.leaving && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t("handover.leaving")}</span>}
+            <span className="text-xs text-zinc-500">{t(m.employment === "primary" ? "org.employee" : m.employment === "secondary" ? "org.secondaryEmployee" : "org.customerMember")}</span>
+            <span className="w-28 text-right text-xs text-zinc-600">{t(`org.roles.${m.role as "owner" | "admin" | "member"}`)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

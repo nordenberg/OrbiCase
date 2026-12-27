@@ -58,8 +58,9 @@ export function StatusBadge({ status }: { status: string }) {
 
 /** A round badge with the person's initial – makes it quick to see who wrote what. */
 /** A person's photo, or their initial on a calm colour when they have none (3.I). */
-export function Avatar({ name, muted = false, src, size = "sm" }: { name: string; muted?: boolean; src?: string; size?: "sm" | "lg" }) {
-  const box = size === "lg" ? "h-14 w-14 text-xl" : "h-6 w-6 text-[11px]";
+/** A person's photo or initial – the same size everywhere (as in the profile), so the photo helps tell people apart. */
+export function Avatar({ name, muted = false, src }: { name: string; muted?: boolean; src?: string; size?: "lg" }) {
+  const box = "h-14 w-14 text-xl";
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link; next/image would proxy it
   if (src) return <img src={src} alt="" aria-hidden className={`${box} shrink-0 rounded-full object-cover`} />;
   const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "?";

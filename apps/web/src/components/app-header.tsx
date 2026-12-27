@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PAGE } from "@/components/ui";
 import { Logo } from "@/components/logo";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isLocale, LOCALES } from "@orbicase/shared";
 import { getSupabase } from "@/lib/supabase/client";
@@ -35,21 +35,7 @@ export function AppHeader({ search = true }: { search?: boolean } = {}) {
               {t("header.reports", { count: reportCount })}
             </Link>
           )}
-          <LanguagePicker tone="dark" />
-          {planningOn && (
-            <Link href="/planning" className="text-zinc-300 hover:text-white">
-              {t("header.planning")}
-            </Link>
-          )}
-          {systemAdmin && (
-            <Link href="/admin" className="text-zinc-300 hover:text-white">{t("header.systemAdmin")}</Link>
-          )}
-          <Link href="/settings" className="text-zinc-300 hover:text-white">
-            {t("header.settings")}
-          </Link>
-          <button onClick={signOut} className="text-zinc-300 hover:text-white">
-            {t("header.signOut")}
-          </button>
+          <MainMenu planningOn={planningOn} systemAdmin={systemAdmin} onSignOut={signOut} />
         </div>
       </div>
     </header>
@@ -119,5 +105,44 @@ function HeaderSearch() {
         className="w-56 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-sm text-zinc-100 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none"
       />
     </form>
+  );
+}
+
+/** Everything but search in one menu behind the ☰ button: pages, language, sign out. */
+function MainMenu({ planningOn, systemAdmin, onSignOut }: { planningOn: boolean; systemAdmin: boolean; onSignOut: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const item = "block w-full px-4 py-2 text-left text-sm text-zinc-800 hover:bg-zinc-100";
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={t("header.menu")}
+        className="flex h-8 w-8 flex-col items-center justify-center gap-1 rounded-md hover:bg-zinc-800">
+        <span className="block h-0.5 w-5 bg-zinc-200" />
+        <span className="block h-0.5 w-5 bg-zinc-200" />
+        <span className="block h-0.5 w-5 bg-zinc-200" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-lg border border-zinc-200 bg-white py-1 shadow-lg">
+          <Link role="menuitem" href="/inbox" className={item} onClick={() => setOpen(false)}>{t("header.inbox")}</Link>
+          {planningOn && <Link role="menuitem" href="/planning" className={item} onClick={() => setOpen(false)}>{t("header.planning")}</Link>}
+          <Link role="menuitem" href="/settings" className={item} onClick={() => setOpen(false)}>{t("header.settings")}</Link>
+          {systemAdmin && <Link role="menuitem" href="/admin" className={item} onClick={() => setOpen(false)}>{t("header.systemAdmin")}</Link>}
+          <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-2 text-sm text-zinc-600">
+            {t("header.language")}
+            <LanguagePicker />
+          </div>
+          <button role="menuitem" type="button" onClick={onSignOut} className={`${item} border-t border-zinc-100`}>{t("header.signOut")}</button>
+        </div>
+      )}
+    </div>
   );
 }

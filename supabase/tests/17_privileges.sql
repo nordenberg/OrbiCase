@@ -78,7 +78,7 @@ select results_eq(
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),
               ('save_engagement'), ('search_cases'), ('search_posts'), ('set_address_org'), ('set_case_field'), ('set_case_helper'), ('set_day_adjustment'), ('set_days_off'), ('set_employer_time'), ('set_engagement_address'), ('set_member_role'), ('set_my_avatar'), ('set_my_employment'), ('set_my_name'), ('set_org_days_off'), ('set_project_fields'),
               ('set_topic_resolved'), ('set_work_cycle'), ('start_planning_trial'), ('subcase_assignees'),
-              ('suggest_invite_role'), ('sys_cancel_invitation'), ('sys_create_org'), ('sys_invite_admin'), ('sys_open_invitations'), ('sys_orgs'), ('sys_set_admin'), ('sys_update_org'), ('team_add_subcase'), ('team_case'), ('team_create_project'), ('team_load'), ('team_people'), ('team_post_message'), ('team_time'),
+              ('suggest_invite_role'), ('sys_cancel_invitation'), ('sys_create_org'), ('sys_invite_admin'), ('sys_open_invitations'), ('sys_org_members'), ('sys_orgs'), ('sys_set_admin'), ('sys_update_org'), ('team_add_subcase'), ('team_case'), ('team_create_project'), ('team_load'), ('team_people'), ('team_post_message'), ('team_time'),
               ('team_update_case'), ('topic_to_subcase') $$,
     'Only the reviewed SECURITY DEFINER functions are callable');
 

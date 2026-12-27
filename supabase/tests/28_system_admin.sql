@@ -1,7 +1,7 @@
 -- System administration (0040): only system admins create organizations and set plan, agreed
 -- price and admins; an admin only in the own organization (demo organizations exempt).
 
-select plan(16);
+select plan(18);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -32,6 +32,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000028c1');
 select is(pg_temp.try($$ select * from sys_orgs() $$) || ' ' || is_system_admin(), 'forbidden false',
     'Others are not system admins and see nothing');
 select is(pg_temp.try($$ select * from org_billing $$), 'permission denied for table org_billing', 'nor the agreed prices');
+select is(pg_temp.try($$ select * from sys_org_members(gen_random_uuid()) $$), 'forbidden', 'nor the members of organizations');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000028a1');
 select is(pg_temp.try($$ insert into ids select 'org', sys_create_org('Nya Bolaget AB', 'growth') $$) || ' ' || is_system_admin(), 'ok true',
@@ -59,6 +60,8 @@ select is((select p.home_org_id = i.id from user_preferences p, ids i where p.us
 insert into user_identities (user_id, email, label, identity_type, is_verified, org_id)
 select '00000000-0000-0000-0000-0000000028b1', 'bo@nya28.se', 'bo@nya28.se', 'business', true, id from ids where name = 'org';
 select pg_temp.login('00000000-0000-0000-0000-0000000028a1');
+select is((select string_agg(display_name || ':' || role || ':' || email, ' ') from sys_org_members((select id from ids where name = 'org'))),
+    'Bo:admin:bo@nya28.se', 'The system admin sees the members (0059)');
 select is((select a->>'email' from sys_orgs() o, jsonb_array_elements(o.admins) a where o.id = (select id from ids where name = 'org')),
     'bo@nya28.se', 'The system admin sees the admin''s address at the company (0058)');
 select pg_temp.login('00000000-0000-0000-0000-0000000028b1');

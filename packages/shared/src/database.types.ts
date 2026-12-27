@@ -1252,6 +1252,11 @@ isOneToOne: false
               "created_at": string,"email": string,"expired": boolean,"id": string,"org_id": string,"role": string
             }[]
                            },
+"sys_org_members":
+{ Args: { "p_org": string }; Returns: {
+              "avatar_path": string,"display_name": string,"email": string,"employment": string,"leaving": boolean,"role": string,"user_id": string
+            }[]
+                           },
 "sys_orgs":
 { Args: Record<PropertyKey, never>; Returns: {
               "admins": Json,"created_at": string,"id": string,"is_demo": boolean,"licenses": number,"members": number,"name": string,"plan_tier": string,"price_per_user_ore": number
