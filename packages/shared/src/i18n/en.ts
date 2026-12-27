@@ -279,6 +279,11 @@ export const en: Messages = {
     sendFailed: "Could not send the link: {{detail}}",
   },
   inbox: {
+    orgColumn: "Organization",
+    orgFilterHint: "Choose which organizations are shown",
+    orgAll: "All organizations",
+    emptyOrgFilter: "No cases in the chosen organizations.",
+    clearOrgFilter: "Show all organizations",
     myTime: "My time:",
     toPlanning: "Planning →",
     tabInbox: "Inbox",

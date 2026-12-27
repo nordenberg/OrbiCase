@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
@@ -40,6 +41,31 @@ const sortChoice = storedChoice<InboxSort>("orbicase.inboxSort", ["due", "activi
 const scopeChoice = storedChoice<InboxScope>("orbicase.inboxScope", ["mine", "all"], "mine");
 const writeView = viewChoice.write;
 
+// The organizations to show (none chosen = all), kept like the choices above.
+const ORGS_KEY = "orbicase.inboxOrgs";
+function useOrgFilter(): [string[], (ids: string[]) => void] {
+  const raw = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); },
+    () => localStorage.getItem(ORGS_KEY) ?? "[]", () => "[]");
+  const ids = useMemo(() => {
+    try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; }
+    catch { return []; }
+  }, [raw]);
+  const write = (next: string[]) => { localStorage.setItem(ORGS_KEY, JSON.stringify(next)); listeners.forEach((l) => l()); };
+  return [ids, write];
+}
+
+/** The organization of a tree: its first row of my own (subcases always follow the main case). */
+function orgOfNode(n: InboxNode): string | null {
+  if (n.row?.owner_org_id) return n.row.owner_org_id;
+  for (const c of n.children) { const o = orgOfNode(c); if (o) return o; }
+  return null;
+}
+function nameOfNode(n: InboxNode): string | null {
+  if (n.row) return n.row.org_name ?? null;
+  for (const c of n.children) { const o = nameOfNode(c); if (o) return o; }
+  return null;
+}
+
 export default function InboxPage() {
   const router = useRouter();
   const { t } = useTranslation();
@@ -55,7 +81,8 @@ export default function InboxPage() {
   const plan = usePlan(me, null, useMyPlanningOn(me) && inbox.isSuccess);
   const missing = useMemo(() => missingOf(plan.plans), [plan.plans]);
   const createCase = useCreateCase();
-  const caseOrgs = useMyCaseOrgs(me).data ?? [];
+  const caseOrgsData = useMyCaseOrgs(me).data;
+  const caseOrgs = useMemo(() => caseOrgsData ?? [], [caseOrgsData]);
   const [pickedOrg, setPickedOrg] = useState<string | null>(null);
   const newCaseOrg = caseOrgs.find((o) => o.id === pickedOrg) ?? caseOrgs.find((o) => o.is_default) ?? null;
   const updateItem = useUpdateInboxItem();
@@ -80,8 +107,25 @@ export default function InboxPage() {
   useEffect(() => {
     if (view === "project" && hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [view, hasNextPage, isFetchingNextPage, fetchNextPage]);
-  const tree = view === "project" ? inboxProjectTree(data, sort) : [];
-  const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data, sort);
+  // Organizations to filter on: mine, and any a loaded row belongs to. Private = my personal workspace.
+  const [orgFilter, setOrgFilter] = useOrgFilter();
+  const orgName = (id: string | null, name: string | null) =>
+    caseOrgs.find((o) => o.id === id)?.org_type === "personal" ? t("caseOrg.private") : (name ?? "");
+  const orgOptions = useMemo(() => {
+    const out = new Map<string, string | null>();
+    for (const o of caseOrgs) out.set(o.id, o.name);
+    for (const r of data) if (r.owner_org_id && !out.has(r.owner_org_id)) out.set(r.owner_org_id, r.org_name ?? null);
+    return [...out.entries()].map(([id, name]) => ({ id, name }));
+  }, [caseOrgs, data]);
+  const activeFilter = orgFilter.filter((id) => orgOptions.some((o) => o.id === id));
+  const shown = (org: string | null) => activeFilter.length === 0 || (org !== null && activeFilter.includes(org));
+  const tree = view === "project" ? inboxProjectTree(data, sort).filter((n) => shown(orgOfNode(n))) : [];
+  const rows = view === "project" ? flattenInboxTree(tree) : inboxList(data, sort).filter((r) => shown(r.owner_org_id ?? null));
+  const heads = (
+    <ColumnHeads sort={sort} onSort={(v) => { sortChoice.write(v); setSelected(0); }}
+      orgs={orgOptions.map((o) => ({ id: o.id, label: orgName(o.id, o.name) }))} chosen={activeFilter}
+      onChoose={(ids) => { setOrgFilter(ids); setSelected(0); }} />
+  );
   const selected = Math.min(selectedRaw, Math.max(rows.length - 1, 0));
   const selectedId = rows[selected]?.case_id;
   const select = (row: InboxItem) => setSelected(rows.indexOf(row));
@@ -172,8 +216,9 @@ export default function InboxPage() {
     onToggleDone: () => toggleDone(row),
     missing: missing.get(row.case_id) ?? 0,
     // My private workspace says "Private"; any other organization its name.
-    orgLabel: caseOrgs.find((o) => o.id === row.owner_org_id)?.org_type === "personal" ? t("caseOrg.private") : (row.org_name ?? ""),
+    orgLabel: orgName(row.owner_org_id ?? null, row.org_name ?? null),
   });
+  const nodeOrgLabel = (n: InboxNode) => { const id = orgOfNode(n); return id ? orgName(id, nameOfNode(n)) : ""; };
 
   return (
     <>
@@ -242,16 +287,21 @@ export default function InboxPage() {
 
         {inbox.isPending && <p className="text-sm text-zinc-500">{t("common.loading")}</p>}
         {inbox.isError && <p className="text-sm text-red-600">{t("inbox.loadFailed", { detail: errorText(inbox.error) })}</p>}
-        {inbox.isSuccess && rows.length === 0 && (
+        {inbox.isSuccess && rows.length === 0 && (activeFilter.length > 0 ? (
+          <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
+            {t("inbox.emptyOrgFilter")}{" "}
+            <button type="button" onClick={() => setOrgFilter([])} className="text-zinc-700 underline hover:text-zinc-900">{t("inbox.clearOrgFilter")}</button>
+          </p>
+        ) : (
           <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
             {tab === "done" ? t("inbox.emptyDone") : scope === "mine" ? t("inbox.emptyMine") : t("inbox.emptyInbox")}
           </p>
-        )}
+        ))}
 
         {/* The list view: flat, nearest deadline first (none last) or latest activity first, the path as a label. */}
         {view === "list" && rows.length > 0 && (
           <ul className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
-            <ColumnHeads sort={sort} onSort={(v) => { sortChoice.write(v); setSelected(0); }} />
+            {heads}
             {rows.map((row) => (
               <InboxRow key={row.case_id} {...rowProps(row)} label={(row.path_titles ?? []).join(" › ")} level={0} />
             ))}
@@ -267,8 +317,8 @@ export default function InboxPage() {
           <div className="space-y-3">
             {tree.map((root) => (
               <ul key={root.id} className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
-                {root === tree[0] && <ColumnHeads sort={sort} onSort={(v) => { sortChoice.write(v); setSelected(0); }} />}
-                <TreeRows node={root} level={0} rowProps={rowProps} />
+                {root === tree[0] && heads}
+                <TreeRows node={root} level={0} rowProps={rowProps} rootOrg={nodeOrgLabel(root)} />
               </ul>
             ))}
           </div>
@@ -294,20 +344,24 @@ export default function InboxPage() {
 
 type RowProps = { row: InboxItem; selected: boolean; onSelect: () => void; onToggleDone: () => void; missing: number; orgLabel: string };
 
-function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; rowProps: (r: InboxItem) => RowProps }) {
+/** In the project view only the main case (level 0) says which organization the tree belongs to. */
+function TreeRows({ node, level, rowProps, rootOrg = "" }: { node: InboxNode; level: number; rowProps: (r: InboxItem) => RowProps; rootOrg?: string }) {
   const { t } = useTranslation();
   return (
     <>
       {node.row ? (
-        <InboxRow {...rowProps(node.row)} level={level} label="" isHeading={node.children.length > 0} />
+        <InboxRow {...rowProps(node.row)} orgLabel={rootOrg} level={level} label="" isHeading={node.children.length > 0} />
       ) : (
         // Intermediate heading: I am not part of this level – title without a link (like the breadcrumb, 3.B).
         <li
-          className={`${HEADING_ROW} cursor-default py-1.5 pr-4 text-zinc-400 ${level > 0 ? "text-sm" : ""}`}
+          className={`${HEADING_ROW} flex cursor-default items-center gap-3 py-1.5 text-zinc-400 ${level > 0 ? "text-sm" : ""}`}
           style={{ paddingLeft: 16 + level * 24 }}
           title={t("inbox.notMember")}
         >
-          {node.title ?? t("common.otherRegionCase")}
+          <span className="min-w-0 flex-1 truncate">{node.title ?? t("common.otherRegionCase")}</span>
+          {/* Same place as the organization column on the rows: the columns to its right stay empty. */}
+          <span className="w-28 shrink-0 truncate text-right text-xs font-normal text-zinc-500">{rootOrg}</span>
+          <span className="w-[464px] shrink-0" />
         </li>
       )}
       {node.children.map((c) => <TreeRows key={c.id} node={c} level={level + 1} rowProps={rowProps} />)}
@@ -340,9 +394,9 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, orgLabel, la
             <span className="ml-2 text-sm text-zinc-400">– {row.last_message_preview}</span>
           )}
         </span>
-        {/* Every case says which organization it belongs to – main cases too, so the column is whole. */}
+        {/* Which organization the case belongs to (in the project view: on the main case only). */}
         <span className="w-28 shrink-0 truncate text-right text-xs font-normal text-zinc-500" title={orgLabel}>{orgLabel}</span>
-        <StatusBadge status={row.case_status} />
+        <span className="flex w-24 shrink-0 justify-end"><StatusBadge status={row.case_status} /></span>
         <DueDate date={row.due_date} className="w-20 shrink-0 text-right text-xs" />
         <span className="w-20 shrink-0 text-right">
           {row.my_remaining_minutes > 0
@@ -383,7 +437,10 @@ function MoreRows({ loading, onVisible }: { loading: boolean; onVisible: () => v
 }
 
 // Columns on the right: deadline | my time left | latest activity | (done button). Fixed widths so they line up.
-function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort) => void }) {
+function ColumnHeads({ sort, onSort, orgs, chosen, onChoose }: {
+  sort: InboxSort; onSort: (s: InboxSort) => void;
+  orgs: { id: string; label: string }[]; chosen: string[]; onChoose: (ids: string[]) => void;
+}) {
   const { t } = useTranslation();
   const head = (key: InboxSort, label: string, width: string) => (
     <button
@@ -399,12 +456,63 @@ function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort)
   return (
     <li className="flex items-center bg-zinc-50 py-1 text-xs font-medium text-zinc-500">
       <span className="flex flex-1 items-center justify-end gap-3 pr-4">
+        <OrgFilter orgs={orgs} chosen={chosen} onChoose={onChoose} />
+        <span className="w-24 shrink-0" />
         {head("due", t("inbox.deadline"), "w-20")}
         <span className="w-20 shrink-0 text-right">{t("case.remainingShort")}</span>
         {head("activity", t("inbox.lastActivity"), "w-16")}
       </span>
       <span className="mr-3 w-20 shrink-0" />
     </li>
+  );
+}
+
+/** The organization column's heading: a list to show one or more organizations (none ticked = all). */
+function OrgFilter({ orgs, chosen, onChoose }: { orgs: { id: string; label: string }[]; chosen: string[]; onChoose: (ids: string[]) => void }) {
+  const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setAt(null);
+    };
+    const shut = () => setAt(null);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    window.addEventListener("scroll", shut, true);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); window.removeEventListener("scroll", shut, true); };
+  }, [at]);
+  const toggle = (id: string) => onChoose(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  return (
+    <>
+      <button ref={button} type="button" title={t("inbox.orgFilterHint")} aria-expanded={Boolean(at)}
+        onClick={() => {
+          const r = button.current?.getBoundingClientRect();
+          setAt(at || !r ? null : { top: r.bottom + 4, right: window.innerWidth - r.right });
+        }}
+        className={`w-28 shrink-0 truncate text-right hover:text-zinc-900 ${chosen.length > 0 ? "font-semibold text-zinc-900" : ""}`}>
+        {t("inbox.orgColumn")}{chosen.length > 0 ? ` (${chosen.length})` : ""} ▾
+      </button>
+      {at && createPortal(
+        <div ref={panel} style={{ position: "fixed", top: at.top, right: at.right }}
+          className="z-50 max-h-80 w-60 overflow-auto rounded-lg border border-zinc-300 bg-white p-1 text-sm shadow-lg">
+          <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-zinc-100">
+            <input type="checkbox" checked={chosen.length === 0} onChange={() => onChoose([])} />
+            {t("inbox.orgAll")}
+          </label>
+          <div className="my-1 border-t border-zinc-100" />
+          {orgs.map((o) => (
+            <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-zinc-100">
+              <input type="checkbox" checked={chosen.includes(o.id)} onChange={() => toggle(o.id)} />
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

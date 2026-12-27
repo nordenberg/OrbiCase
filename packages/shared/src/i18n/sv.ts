@@ -278,6 +278,11 @@ export const sv = {
     sendFailed: "Det gick inte att skicka länken: {{detail}}",
   },
   inbox: {
+    orgColumn: "Organisation",
+    orgFilterHint: "Välj vilka organisationer som visas",
+    orgAll: "Alla organisationer",
+    emptyOrgFilter: "Inga ärenden i de valda organisationerna.",
+    clearOrgFilter: "Visa alla organisationer",
     myTime: "Min tid:",
     toPlanning: "Planering →",
     tabInbox: "Inkorg",
