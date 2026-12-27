@@ -44,7 +44,7 @@ function PersonDialog({ id, org, onClose }: { id: string; org: string | null; on
         {card.isSuccess && !p && <p className="text-sm text-zinc-500">{t("personCard.hidden")}</p>}
         {p && (
           <div className="flex flex-col items-center gap-2 text-center">
-            <Avatar name={p.display_name} src={url} />
+            <Avatar name={p.display_name} src={url} size="xl" />
             <p className="text-base font-semibold text-zinc-900">{p.display_name}</p>
             {p.own_org_name && <p className="text-sm text-zinc-600">{p.own_org_name}</p>}
             <a href={`mailto:${p.email}`} className="break-all text-sm text-blue-700 hover:underline">{p.email}</a>
