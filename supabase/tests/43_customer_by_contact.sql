@@ -1,7 +1,7 @@
 -- A new customer from the consultant's side by the contact's address (0061): the four cases, the
 -- proposal and the customer admin's notice; my organizations; who sees whom in an organization.
 
-select plan(20);
+select plan(22);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -26,7 +26,8 @@ insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, r
   ('00000000-0000-0000-0000-0000000043b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'kadm@privat43.se', now(), '{"full_name":"Kadm"}'),
   ('00000000-0000-0000-0000-0000000043b2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'kmem@kund43.se', now(), '{"full_name":"Kmem"}'),
   ('00000000-0000-0000-0000-0000000043c1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'x@privat43.se', now(), '{"full_name":"X"}'),
-  ('00000000-0000-0000-0000-0000000043c2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'oboss@privat43.se', now(), '{"full_name":"Oboss"}');
+  ('00000000-0000-0000-0000-0000000043c2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'oboss@privat43.se', now(), '{"full_name":"Oboss"}'),
+  ('00000000-0000-0000-0000-0000000043c3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'pia@solo43.se', now(), '{"full_name":"Pia"}');
 insert into organizations (id, name, slug, plan_tier) values
   ('00000000-0000-0000-0000-0000000043f1', 'Konsult43', 'konsult43', 'growth'),
   ('00000000-0000-0000-0000-0000000043f2', 'Kund43', 'kund43', 'growth'),
@@ -38,7 +39,8 @@ insert into organization_members (org_id, user_id, role, is_employee) values
   ('00000000-0000-0000-0000-0000000043f2', '00000000-0000-0000-0000-0000000043b1', 'admin', true),
   ('00000000-0000-0000-0000-0000000043f2', '00000000-0000-0000-0000-0000000043b2', 'member', true),
   ('00000000-0000-0000-0000-0000000043f3', '00000000-0000-0000-0000-0000000043c1', 'admin', true),
-  ('00000000-0000-0000-0000-0000000043f4', '00000000-0000-0000-0000-0000000043c2', 'admin', true);
+  ('00000000-0000-0000-0000-0000000043f4', '00000000-0000-0000-0000-0000000043c2', 'admin', true),
+  ('00000000-0000-0000-0000-0000000043f3', '00000000-0000-0000-0000-0000000043c3', 'member', true);
 update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000043f1' where user_id in ('00000000-0000-0000-0000-0000000043a1', '00000000-0000-0000-0000-0000000043a2');
 update user_preferences set home_org_id = '00000000-0000-0000-0000-0000000043f2' where user_id in ('00000000-0000-0000-0000-0000000043b1', '00000000-0000-0000-0000-0000000043b2');
 insert into user_identities (user_id, email, label, identity_type, is_verified, org_id) values
@@ -66,6 +68,10 @@ select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'kmem@kund43.se')
 select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@kund43.se'), 'domain:Kund43', '3. Unknown address, the domain belongs to one organization');
 select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@delad43.se'), 'unknown', 'A domain shared by two organizations suggests none');
 select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@gmail.com'), 'unknown', 'A public mail service says nothing');
+select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@solo43.se'), 'domain:Annan43',
+    'An employee''s sign-in address counts for the company, without being tied to it');
+select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@privat43.se'), 'unknown',
+    'Sign-in addresses of employees at different companies: no suggestion');
 select is((select can_create from find_customer('00000000-0000-0000-0000-0000000043a2', 'ny@gmail.com')), false,
     '4. Unknown: the consultant cannot create the customer organization');
 select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'ny@peab43.se'), 'domain:Peab43', 'The employer''s own customer organization is found by domain');
