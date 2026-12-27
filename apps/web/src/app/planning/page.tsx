@@ -155,7 +155,8 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="min-w-0 space-y-4">
           {included && <LoadCard user={me} poolName={poolName} />}
-          {(included || customers.length > 0 || teams.length > 0) && <LendingCard me={me} orgs={orgs} />}
+          {/* My own engagements, to see where my time goes and answer proposals; they are made in the team planning. */}
+          {(included || customers.length > 0) && <EngagementsCard user={me} />}
           {included && <Schedule user={me} />}
           {included && <MyDaysOff user={me} />}
           {own && included && own.is_admin && own.org_type === "business" && <OrgDays org={own} />}

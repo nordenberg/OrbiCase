@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { AppHeader } from "@/components/app-header";
 import { TeamPlanning } from "@/components/planning/team";
+import { LendingCard } from "@/components/planning/lending";
 import { Card, PAGE } from "@/components/ui";
 import { useMe, useMyPlanningOrgs } from "@/lib/queries";
 
@@ -46,6 +47,8 @@ function Team() {
       </div>
       {orgs.isSuccess && !org && <Card className="mt-4"><p className="text-sm text-zinc-500">{t("planning.noTeam")}</p></Card>}
       {org && <div className="mt-4"><TeamPlanning key={org.id} org={org} /></div>}
+      {/* Engagements are the team's: who of us is lent to which customer (0063). */}
+      {org && me && orgs.data && <div className="mt-4"><LendingCard key={org.id} me={me} orgs={orgs.data} defaultLender={org.id} fixedLender /></div>}
     </>
   );
 }

@@ -20,7 +20,11 @@ type Person = { user_id: string; name: string };
  * one found by the contact person's address. The list is grouped by customer.
  * `fixedUser`: planning one person (an admin's view of a member) – only that person.
  */
-export function LendingCard({ me, orgs, fixedUser, defaultLender }: { me: string; orgs: PlanningOrg[]; fixedUser?: string; defaultLender?: string }) {
+export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = false }: {
+  me: string; orgs: PlanningOrg[]; fixedUser?: string; defaultLender?: string;
+  /** In the team planning: the organization is the page's, no choice. */
+  fixedLender?: boolean;
+}) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const lenders = orgs.filter((o) => o.is_admin && o.has_planning && o.org_type === "business");
@@ -49,7 +53,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender }: { me: string
   return (
     <Card title={t("lending.title")}
       actions={!adding && consultants.length > 0 && <BarButton onClick={() => setAdding(true)}>{t("planning.newEngagement")}</BarButton>}>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className={`flex flex-wrap items-center gap-2 text-sm ${fixedLender ? "hidden" : ""}`}>
         <span className="text-zinc-600">{t("lending.from")}</span>
         {lenders.length > 0 && !fixedUser ? (
           <select value={lender ?? ""} onChange={(e) => { setPick(e.target.value || null); setAdding(false); }} className={INPUT}>
@@ -60,7 +64,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender }: { me: string
           <span className="font-medium">{lender ? lenders.find((o) => o.id === lender)?.name : t("lending.myself")}</span>
         )}
       </div>
-      <p className="mt-1 text-xs text-zinc-500">{t("lending.help")}</p>
+      <p className={`${fixedLender ? "" : "mt-1"} text-xs text-zinc-500`}>{t("lending.help")}</p>
       {(q.isError || people.isError) && <p className="mt-2 text-sm text-red-600">{errorText(q.error ?? people.error)}</p>}
       {adding && (
         <LendingForm lender={lender} consultants={consultants} preselected={fixedUser ? [fixedUser] : consultants.length === 1 ? [consultants[0].user_id] : []}
