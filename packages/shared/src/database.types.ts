@@ -657,19 +657,25 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "avatar_path": string | null,"display_name": string | null,"first_name": string | null,"focus_factor": number,"home_org_id": string | null,"last_name": string | null,"license_org_id": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
+                    "avatar_path": string | null,"display_name": string | null,"first_name": string | null,"focus_factor": number,"home_org_id": string | null,"last_case_org_id": string | null,"last_name": string | null,"license_org_id": string | null,"locale": string | null,"notify_mode": string,"planning_enabled": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_case_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "avatar_path"?: string | null,"display_name"?: string | null,"first_name"?: string | null,"focus_factor"?: number,"home_org_id"?: string | null,"last_case_org_id"?: string | null,"last_name"?: string | null,"license_org_id"?: string | null,"locale"?: string | null,"notify_mode"?: string,"planning_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "user_preferences_home_org_id_fkey"
       columns: ["home_org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_preferences_last_case_org_id_fkey"
+      columns: ["last_case_org_id"]
 isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
@@ -929,6 +935,9 @@ isOneToOne: false
 "local_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"move_case_org":
+{ Args: { "p_case": string,"p_org": string }; Returns: undefined
+                           },
 "my_addresses":
 { Args: Record<PropertyKey, never>; Returns: {
               "email": string,"id": string,"is_login": boolean,"org_id": string,"org_name": string
@@ -936,6 +945,11 @@ isOneToOne: false
                            },
 "my_case_minutes":
 { Args: { "p_case": string,"p_user": string }; Returns: number
+                           },
+"my_case_orgs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"is_default": boolean,"name": string,"org_type": string
+            }[]
                            },
 "my_emails":
 { Args: Record<PropertyKey, never>; Returns: string[]

@@ -523,6 +523,12 @@ export const sv = {
     invitedAt: "inbjuden {{date}}",
     cancelInvite: "Återkalla",
   },
+  caseOrg: {
+    label: "Organisation",
+    private: "Privat",
+    move: "Flytta",
+    moveHelp: "Hela ärendet flyttas, med alla underärenden och filer. Ut ur ett företag kan bara dess administratör flytta.",
+  },
   employers: {
     title: "Mina arbetsgivare",
     help: "Du är anställd i flera företag. Huvudarbetsgivaren har din tid: ditt schema, dess helgdagar och lediga dagar. Välj också vilket företag som betalar din licens – normalt huvudarbetsgivaren.",
@@ -590,6 +596,8 @@ export const sv = {
     already_member: "Personen är redan med i organisationen.",
     address_taken: "Adressen tillhör ett annat konto. Logga in med det kontot för att tacka ja.",
     last_admin: "Organisationen måste ha minst en administratör.",
+    move_only_main_case: "Bara ett huvudärende kan flyttas – underärenden följer med det.",
+    move_out_needs_admin: "Bara företagets administratör kan flytta ett ärende ut ur företaget.",
     employer_time_primary: "Huvudarbetsgivaren har redan all din tid.",
     already_employed: "Du är redan anställd i en annan organisation. Den behöver avsluta ditt medlemskap först.",
     address_org_taken: "Du har redan en adress hos det företaget.",

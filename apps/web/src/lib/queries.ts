@@ -62,17 +62,17 @@ function restoreInbox(qc: QueryClient, snap: ReturnType<typeof snapshotInbox>) {
 export function useCreateCase() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+    mutationFn: async ({ id, title, org }: { id: string; title: string; org?: { id: string; name: string | null } | null }) => {
       // No INSERT … RETURNING: the client picks the id and reads afterwards (see the policy on cases).
-      const { error } = await getSupabase().from("cases").insert({ id, title });
+      const { error } = await getSupabase().from("cases").insert(org ? { id, title, owner_org_id: org.id } : { id, title });
       if (error) throw error;
     },
-    onMutate: async ({ id, title }) => {
+    onMutate: async ({ id, title, org }) => {
       await qc.cancelQueries({ queryKey: inboxKey("inbox") });
       const previous = snapshotInbox(qc);
       const optimistic: InboxItem = {
         user_id: "", case_origin: "", case_id: id, identity_id: null, identity_type: "personal",
-        my_role: "owner", owner_org_id: "", org_name: null, case_title: title, case_kind: "case",
+        my_role: "owner", owner_org_id: org?.id ?? "", org_name: org?.name ?? null, case_title: title, case_kind: "case",
         case_status: "open", parent_case_id: null, assignee_id: null, due_date: null, priority: null,
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
         subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: 0,
@@ -86,7 +86,10 @@ export function useCreateCase() {
     onError: (_e, _v, ctx) => {
       if (ctx) restoreInbox(qc, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: inboxKey("inbox") }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: inboxKey("inbox") });
+      void qc.invalidateQueries({ queryKey: ["myCaseOrgs"] });
+    },
   });
 }
 
@@ -1679,6 +1682,36 @@ export function useEmploymentChange(me: string | null | undefined) {
       if (error) throw error;
     },
     // The primary employer decides the calendar and the pools: everything planning-related changes.
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The organization a case belongs to (0054, 3.I)
+// ---------------------------------------------------------------------------
+export type CaseOrg = { id: string; name: string; org_type: string; is_default: boolean };
+
+/** The organizations I can create a case in, the default (the last one used) first. */
+export function useMyCaseOrgs(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["myCaseOrgs", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_case_orgs");
+      if (error) throw error;
+      return (data ?? []) as CaseOrg[];
+    },
+  });
+}
+
+/** Move a main case with its whole tree to another organization. */
+export function useMoveCaseOrg(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (org: string) => {
+      const { error } = await getSupabase().rpc("move_case_org", { p_case: caseId, p_org: org });
+      if (error) throw error;
+    },
     onSettled: () => qc.invalidateQueries(),
   });
 }

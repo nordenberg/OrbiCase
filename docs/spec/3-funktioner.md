@@ -314,6 +314,10 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
   - **En sekundär arbetsgivare** har ingen planering som standard – dess ärenden planeras inte alls. Eller **egen tid**: ett eget schema *utöver* huvudtiden (t.ex. 10 h i veckan i egna firman, kvällar), med det företagets helgdagar och lediga dagar och personens egna lediga dagar. Personen eller företagets admin sätter den. Huvudarbetsgivaren ser varken den tiden eller ärendena där. **Delad tid** (en del av huvudtiden enligt överenskommelse mellan företagen) är ett uppdrag och byggs i 4b.
   - **Admin** kan man vara där man är anställd, även hos en sekundär arbetsgivare – aldrig hos en kund.
   - Slutar man hos huvudarbetsgivaren tar en annan arbetsgivare över, annars den privata arbetsytan.
+- **Ärendets organisation** (beslut 2026-12-27, `0054`). Personen äger rollen (ägare av ärendet), organisationen äger innehållet: vem som ser det, vems planering, vilken adress notiserna går till och vad som händer när någon slutar. En konsult som skapar ett ärende hos kunden är ägare, men ärendet stannar hos kunden (överlämning, steg 5).
+  - Nytt ärende: personen väljer organisation bredvid rutan i inkorgen bland dem hen tillhör (även inlånad). Standard är den senast använda, annars den egna. Underärenden följer alltid huvudärendet.
+  - Flytta: ett huvudärende flyttas med hela trädet och filerna (Detaljer → Organisation). Ut ur den privata arbetsytan: ärendets ägare, till en organisation hen är medlem i. Ut ur ett företag (till privat eller annat företag): bara en ägare av ärendet som också är företagets admin – en anställd kan inte ta med sig företagets ärenden.
+  - Senare: e-postbryggan lägger ärenden i rätt organisation utifrån adressen.
 - **Roller:** organisationens admin ändrar medlem ↔ administratör på sidan Medlemmar; den sista administratören kan inte lämna rollen (`last_admin`). Ägarrollen ändras inte där.
 - **Systemadmin utser ett företags admin genom inbjudan** (`sys_invite_admin`), så att alla administratörer har tackat ja. Demoorganisationer sätts fortfarande direkt. Att företag skapar sig själva väntar till betalningen (Stripe).
 

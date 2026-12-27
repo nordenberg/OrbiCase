@@ -15,7 +15,7 @@ import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { missingOf, useMyPlanningOn, usePlan } from "@/lib/planning";
 import {
-  useCreateCase, useInbox, useMe, useUpdateInboxItem, type InboxScope, type InboxTab,
+  useCreateCase, useInbox, useMe, useMyCaseOrgs, useUpdateInboxItem, type InboxScope, type InboxTab,
 } from "@/lib/queries";
 
 const UNDO_MS = 6000;
@@ -55,6 +55,9 @@ export default function InboxPage() {
   const plan = usePlan(me, null, useMyPlanningOn(me) && inbox.isSuccess);
   const missing = useMemo(() => missingOf(plan.plans), [plan.plans]);
   const createCase = useCreateCase();
+  const caseOrgs = useMyCaseOrgs(me).data ?? [];
+  const [pickedOrg, setPickedOrg] = useState<string | null>(null);
+  const newCaseOrg = caseOrgs.find((o) => o.id === pickedOrg) ?? caseOrgs.find((o) => o.is_default) ?? null;
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
   const [selectedRaw, setSelected] = useState(0);
@@ -80,7 +83,7 @@ export default function InboxPage() {
     e.preventDefault();
     const t = normalizeCaseTitle(title);
     if (!t) return;
-    createCase.mutate({ id: crypto.randomUUID(), title: t });
+    createCase.mutate({ id: crypto.randomUUID(), title: t, org: newCaseOrg && { id: newCaseOrg.id, name: newCaseOrg.org_type === "personal" ? null : newCaseOrg.name } });
     setTitle("");
     setSelected(0);
   }
@@ -180,15 +183,21 @@ export default function InboxPage() {
           </p>
         )}
         {tab === "inbox" && (
-          <form onSubmit={onCreate} className="mb-4">
+          <form onSubmit={onCreate} className="mb-4 flex gap-2">
             <input
               ref={inputRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t("inbox.newCase")}
               maxLength={500}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900"
             />
+            {caseOrgs.length > 1 && newCaseOrg && (
+              <select value={newCaseOrg.id} onChange={(e) => setPickedOrg(e.target.value)} aria-label={t("caseOrg.label")}
+                title={t("caseOrg.label")} className="max-w-48 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm">
+                {caseOrgs.map((o) => <option key={o.id} value={o.id}>{o.org_type === "personal" ? t("caseOrg.private") : o.name}</option>)}
+              </select>
+            )}
           </form>
         )}
         {tab === "done" && (

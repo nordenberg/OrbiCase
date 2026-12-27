@@ -72,7 +72,7 @@ select results_eq(
               ('can_write_file'), ('cancel_org_invitation'), ('case_breadcrumb'), ('case_fields'), ('case_files'), ('case_people'), ('current_origin'),
               ('current_region'), ('delete_event'), ('dismiss_reports'), ('edit_event'), ('engagements_for'), ('event_case_admin'),
               ('finish_upload'), ('has_case_access'), ('invite_to_case'), ('invite_to_org'), ('is_case_owner'), ('is_org_member'), ('is_system_admin'),
-              ('my_addresses'), ('my_employers'), ('my_locale'), ('my_org_invitations'), ('my_personal_org_id'), ('my_planning_orgs'), ('note_invite_attempt'),
+              ('move_case_org'), ('my_addresses'), ('my_case_orgs'), ('my_employers'), ('my_locale'), ('my_org_invitations'), ('my_personal_org_id'), ('my_planning_orgs'), ('note_invite_attempt'),
               ('open_report_count'), ('open_reports'), ('org_invitation_by_link'), ('org_invitation_token'), ('org_people'), ('person_cards'), ('planning_load'), ('planning_people'), ('planning_time'),
               ('post_message'), ('project_fields'), ('purge_event'), ('remove_address'), ('remove_attachment'),
               ('remove_day_adjustment'), ('remove_days_off'), ('remove_engagement'), ('remove_org_days_off'), ('remove_participant'), ('report_event'),

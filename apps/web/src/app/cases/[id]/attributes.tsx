@@ -9,7 +9,7 @@ import { FieldInput } from "@/components/field-input";
 import { PersonPicker } from "@/components/person-picker";
 import { FieldsGear, FieldsSettings, useCanSetUpFields } from "@/components/project-fields";
 import { Card } from "@/components/ui";
-import { useCase, useCaseFields, useMe, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
+import { useCase, useCaseFields, useMe, useMoveCaseOrg, useMyCaseOrgs, usePeople, useSetCaseField, useSubcases, useUpdateCase, type CasePatch } from "@/lib/queries";
 import type { Json } from "@orbicase/shared";
 
 type CaseRow = NonNullable<ReturnType<typeof useCase>["data"]>;
@@ -107,6 +107,8 @@ export function Attributes({ c }: { c: CaseRow }) {
         />
       </Field>
 
+      <CaseOrgField c={c} me={me} isOwner={people.some((p) => p.user_id === me && p.role === "owner")} />
+
       <CaseFieldValues c={c} people={people} me={me ?? undefined} />
 
       {!c.assignee_id && <p className="text-xs text-zinc-400">{t("case.defaultsHint")}</p>}
@@ -116,6 +118,47 @@ export function Attributes({ c }: { c: CaseRow }) {
 }
 
 const INPUT = "w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm";
+
+/**
+ * The organization the case belongs to (0054). An owner of a main case can move it with its whole
+ * tree; out of a company only its admin can (the database decides). Subcases follow the main case.
+ */
+function CaseOrgField({ c, me, isOwner }: { c: CaseRow; me: string | null | undefined; isOwner: boolean }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const orgs = useMyCaseOrgs(me).data ?? [];
+  const move = useMoveCaseOrg(c.id);
+  const [target, setTarget] = useState<string | null>(null);
+  const current = orgs.find((o) => o.id === c.owner_org_id);
+  if (!current) return null;
+  const label = (o: { org_type: string; name: string }) => (o.org_type === "personal" ? t("caseOrg.private") : o.name);
+  const canMove = isOwner && !c.parent_case_id && orgs.length > 1;
+
+  return (
+    <>
+      <Field label={t("caseOrg.label")}>
+        {canMove ? (
+          <div className="flex items-center gap-2">
+            <select value={target ?? c.owner_org_id} onChange={(e) => setTarget(e.target.value === c.owner_org_id ? null : e.target.value)}
+              className={INPUT}>
+              {orgs.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}
+            </select>
+            {target && (
+              <button type="button" disabled={move.isPending} onClick={() => move.mutate(target, { onSuccess: () => setTarget(null) })}
+                className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+                {t("caseOrg.move")}
+              </button>
+            )}
+          </div>
+        ) : (
+          <span>{label(current)}</span>
+        )}
+      </Field>
+      {target && <p className="-mt-2 pl-[7rem] text-xs text-zinc-500">{t("caseOrg.moveHelp")}</p>}
+      {move.isError && <p className="-mt-2 pl-[7rem] text-xs text-red-600">{errorText(move.error)}</p>}
+    </>
+  );
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

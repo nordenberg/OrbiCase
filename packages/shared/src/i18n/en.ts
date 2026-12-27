@@ -524,6 +524,12 @@ export const en: Messages = {
     invitedAt: "invited {{date}}",
     cancelInvite: "Withdraw",
   },
+  caseOrg: {
+    label: "Organization",
+    private: "Private",
+    move: "Move",
+    moveHelp: "The whole case moves, with all subcases and files. Only a company's admin can move a case out of it.",
+  },
   employers: {
     title: "My employers",
     help: "You are employed by several companies. The primary employer has your time: your schedule, its holidays and days off. Also choose which company pays your license – normally the primary employer.",
@@ -589,6 +595,8 @@ export const en: Messages = {
     already_member: "The person is already in the organization.",
     address_taken: "The address belongs to another account. Sign in with that account to accept.",
     last_admin: "The organization needs at least one administrator.",
+    move_only_main_case: "Only a main case can be moved – its subcases go with it.",
+    move_out_needs_admin: "Only the company's admin can move a case out of the company.",
     employer_time_primary: "The primary employer already has all your time.",
     already_employed: "You are already employed by another organization. It needs to end your membership first.",
     address_org_taken: "You already have an address at that company.",
