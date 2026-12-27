@@ -60,7 +60,7 @@ export function StatusBadge({ status }: { status: string }) {
  * A person's photo, or their initial on a calm colour when they have none (3.I). Small in lists and
  * forms; "lg" in the profile where the photo is chosen; "xl" in the person card, to recognize someone.
  */
-const AVATAR_SIZE = { sm: "h-7 w-7 text-sm", lg: "h-14 w-14 text-xl", xl: "h-28 w-28 text-4xl" };
+const AVATAR_SIZE = { sm: "h-7 w-7 text-sm", lg: "h-14 w-14 text-xl", xl: "h-42 w-42 text-6xl" };
 export function Avatar({ name, muted = false, src, size = "sm" }: { name: string; muted?: boolean; src?: string; size?: keyof typeof AVATAR_SIZE }) {
   const box = AVATAR_SIZE[size];
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link; next/image would proxy it
