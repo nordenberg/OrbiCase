@@ -1,7 +1,7 @@
 -- System administration (0040): only system admins create organizations and set plan, agreed
 -- price and admins; an admin only in the own organization (demo organizations exempt).
 
-select plan(15);
+select plan(16);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -56,6 +56,11 @@ select is((select string_agg(action, ' ' order by id) from audit_log where org_i
 select is((select p.home_org_id = i.id from user_preferences p, ids i where p.user_id = '00000000-0000-0000-0000-0000000028b1' and i.name = 'org'),
     true, 'Becoming admin made it Bo''s own organization');
 
+insert into user_identities (user_id, email, label, identity_type, is_verified, org_id)
+select '00000000-0000-0000-0000-0000000028b1', 'bo@nya28.se', 'bo@nya28.se', 'business', true, id from ids where name = 'org';
+select pg_temp.login('00000000-0000-0000-0000-0000000028a1');
+select is((select a->>'email' from sys_orgs() o, jsonb_array_elements(o.admins) a where o.id = (select id from ids where name = 'org')),
+    'bo@nya28.se', 'The system admin sees the admin''s address at the company (0058)');
 select pg_temp.login('00000000-0000-0000-0000-0000000028b1');
 select is(pg_temp.try($$ select set_home_org(null) $$), 'permission denied for function set_home_org', 'A person does not move their own organization away (0051)');
 select pg_temp.login('00000000-0000-0000-0000-0000000028a1');
