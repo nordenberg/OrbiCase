@@ -58,24 +58,30 @@ function restoreInbox(qc: QueryClient, snap: ReturnType<typeof snapshotInbox>) {
   for (const [key, data] of snap) qc.setQueryData(key, data);
 }
 
+type NewCase = { id: string; title: string; org?: { id: string; name: string | null } | null; due?: string | null; minutes?: number | null };
+
 /** Title + Enter → new case. The row shows at once (optimistic) and is replaced when the database answers. */
 export function useCreateCase() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, title, org }: { id: string; title: string; org?: { id: string; name: string | null } | null }) => {
+    mutationFn: async ({ id, title, org, due, minutes }: NewCase) => {
       // No INSERT … RETURNING: the client picks the id and reads afterwards (see the policy on cases).
-      const { error } = await getSupabase().from("cases").insert(org ? { id, title, owner_org_id: org.id } : { id, title });
+      // Deadline and time left left out = the defaults (0047).
+      const { error } = await getSupabase().from("cases").insert({
+        id, title, ...(org ? { owner_org_id: org.id } : {}),
+        ...(due ? { due_date: due } : {}), ...(minutes != null ? { remaining_minutes: minutes } : {}),
+      });
       if (error) throw error;
     },
-    onMutate: async ({ id, title, org }) => {
+    onMutate: async ({ id, title, org, due, minutes }) => {
       await qc.cancelQueries({ queryKey: inboxKey("inbox") });
       const previous = snapshotInbox(qc);
       const optimistic: InboxItem = {
         user_id: "", case_origin: "", case_id: id, identity_id: null, identity_type: "personal",
         my_role: "owner", owner_org_id: org?.id ?? "", org_name: org?.name ?? null, case_title: title, case_kind: "case",
-        case_status: "open", parent_case_id: null, assignee_id: null, due_date: null, priority: null,
+        case_status: "open", parent_case_id: null, assignee_id: null, due_date: due ?? null, priority: null,
         nearest_project_id: null, project_path: null, subtree_total: 0, subtree_done: 0,
-        subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: 0,
+        subtree_waiting: 0, subtree_overdue: 0, subtree_next_due: null, my_remaining_minutes: minutes ?? 0,
         last_message_preview: null, inbox_state: "inbox", is_unread: false, snoozed_until: null,
         last_activity_at: new Date().toISOString(), root_case_id: id, root_title: title, path_titles: [], path_ids: [],
       };
@@ -1458,6 +1464,34 @@ export function usePersonCards(org: string | null | undefined, ids: string[]) {
       const { data, error } = await getSupabase().rpc("person_cards", { p_org: org as string, p_users: wanted });
       if (error) throw error;
       return Object.fromEntries(((data ?? []) as PersonCard[]).map((c) => [c.user_id, c])) as Record<string, PersonCard>;
+    },
+  });
+}
+
+/** One person's card, for the dialog a click on a name opens (0060): with the e-mail address. */
+export type PersonDetails = { user_id: string; display_name: string; avatar_path: string | null; email: string; own_org_name: string | null };
+export function usePersonCard(user: string | null, org: string | null | undefined) {
+  return useQuery({
+    queryKey: ["personCard", user, org ?? null],
+    enabled: Boolean(user),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("person_card", { p_user: user as string, p_org: org as string });
+      if (error) throw error;
+      return ((data ?? []) as PersonDetails[])[0] ?? null;
+    },
+  });
+}
+
+/** The deadline and time left a new case gets unless changed (0060). */
+export function useNewCaseDefaults() {
+  return useQuery({
+    queryKey: ["newCaseDefaults"],
+    staleTime: 30 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("new_case_defaults");
+      if (error) throw error;
+      return (data ?? [])[0] ?? null;
     },
   });
 }

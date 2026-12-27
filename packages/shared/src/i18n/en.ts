@@ -296,6 +296,9 @@ export const en: Messages = {
     emptyMine: "No cases you are responsible for. Tick \"Show all\" to see every case you are part of.",
     loadingAll: "Loading all cases … ({{count}} so far)",
     newCase: "New case – type a title and press Enter",
+    newDeadline: "Deadline for the new case",
+    newRemaining: "Time left for the new case (hours)",
+    hoursUnit: "h",
     doneIntro:
       "Cases you have marked as done. They remain for the other participants and come back to your inbox by themselves when something new happens.",
     createFailed: "The case could not be saved: {{detail}}",
@@ -355,6 +358,10 @@ export const en: Messages = {
     expand: "Show the subcases",
     collapse: "Hide the subcases",
     createFailed: "Could not create: {{detail}}",
+  },
+  personCard: {
+    hidden: "This person is not visible to you.",
+    close: "Close",
   },
   people: {
     hours: "Hours",

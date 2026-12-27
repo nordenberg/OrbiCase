@@ -10,6 +10,7 @@ import { HandoverPanel, LeavingCard } from "@/components/handover";
 import { CopyInvitationLink } from "@/components/org-invitations";
 import { ProposeEngagementCard } from "@/components/planning/engagements";
 import { LOCALES } from "@orbicase/shared";
+import { PersonName } from "@/components/person-name";
 import { useSetOrgLocale, useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
 /** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
@@ -44,8 +45,10 @@ export function OrgView() {
                 <li key={m.user_id} className="py-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <Avatar name={name} src={m.avatar_path ? urls[m.avatar_path] : undefined} />
-                    <span className="truncate">{name}</span>
+                    <PersonName id={m.user_id} org={id} className="flex min-w-0 items-center gap-2">
+                      <Avatar name={name} src={m.avatar_path ? urls[m.avatar_path] : undefined} />
+                      <span className="truncate">{name}</span>
+                    </PersonName>
                     {m.address && <span className="truncate text-xs text-zinc-500">{m.address}</span>}
                     {m.leaving && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t("handover.leaving")}</span>}
                   </span>

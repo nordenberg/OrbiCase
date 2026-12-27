@@ -108,7 +108,7 @@ function HeaderSearch() {
   );
 }
 
-/** Everything but search in one menu behind the ☰ button: pages, language, sign out. */
+/** Everything but search in one menu behind the ☰ button: pages and sign out (the language is in Settings). */
 function MainMenu({ planningOn, systemAdmin, onSignOut }: { planningOn: boolean; systemAdmin: boolean; onSignOut: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -136,10 +136,6 @@ function MainMenu({ planningOn, systemAdmin, onSignOut }: { planningOn: boolean;
           {planningOn && <Link role="menuitem" href="/planning" className={item} onClick={() => setOpen(false)}>{t("header.planning")}</Link>}
           <Link role="menuitem" href="/settings" className={item} onClick={() => setOpen(false)}>{t("header.settings")}</Link>
           {systemAdmin && <Link role="menuitem" href="/admin" className={item} onClick={() => setOpen(false)}>{t("header.systemAdmin")}</Link>}
-          <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-2 text-sm text-zinc-600">
-            {t("header.language")}
-            <LanguagePicker />
-          </div>
           <button role="menuitem" type="button" onClick={onSignOut} className={`${item} border-t border-zinc-100`}>{t("header.signOut")}</button>
         </div>
       )}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { PersonPicker } from "@/components/person-picker";
 import { Avatar, BarButton, Card } from "@/components/ui";
+import { PersonName } from "@/components/person-name";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { useHandover, useHandoverCases, useMe, useOrgLeaving, usePhotoUrls, type OrgPerson } from "@/lib/queries";
 
@@ -102,8 +103,10 @@ export function LeavingCard({ org, onOpen }: { org: string; onOpen: (user: strin
           return (
             <li key={p.user_id} className="flex flex-wrap items-center gap-3 py-2">
               <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Avatar name={name} src={p.avatar_path ? urls[p.avatar_path] : undefined} />
-                <span className="truncate">{name}</span>
+                <PersonName id={p.user_id} org={org} className="flex min-w-0 items-center gap-2">
+                  <Avatar name={name} src={p.avatar_path ? urls[p.avatar_path] : undefined} />
+                  <span className="truncate">{name}</span>
+                </PersonName>
               </span>
               <span className={`text-xs ${p.leaving ? "text-amber-900" : "text-zinc-500"}`}>
                 {p.leaving ? t("handover.leaving") : t("handover.endsOn", { date: p.ends_on ? format.date(p.ends_on) : "" })}

@@ -295,6 +295,9 @@ export const sv = {
     emptyMine: "Inga ärenden som du är ansvarig för. Kryssa i \"Visa alla\" för att se alla ärenden du är med i.",
     loadingAll: "Hämtar alla ärenden … ({{count}} hittills)",
     newCase: "Nytt ärende – skriv en rubrik och tryck Enter",
+    newDeadline: "Deadline för det nya ärendet",
+    newRemaining: "Tid kvar för det nya ärendet (timmar)",
+    hoursUnit: "h",
     doneIntro:
       "Ärenden du har markerat som klara. De ligger kvar för övriga deltagare och kommer tillbaka till din inkorg av sig själva om något nytt händer.",
     createFailed: "Ärendet kunde inte sparas: {{detail}}",
@@ -354,6 +357,10 @@ export const sv = {
     expand: "Visa underärendena",
     collapse: "Dölj underärendena",
     createFailed: "Kunde inte skapa: {{detail}}",
+  },
+  personCard: {
+    hidden: "Personen syns inte för dig.",
+    close: "Stäng",
   },
   people: {
     hours: "Timmar",

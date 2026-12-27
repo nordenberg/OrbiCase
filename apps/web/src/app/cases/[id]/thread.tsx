@@ -17,6 +17,7 @@ import { ThreadEditor, textToDoc, useThreadDraft } from "./thread-editor";
 import { RichView } from "@/components/rich-view";
 import { ParticipantHours } from "@/components/case-helpers";
 import { RelationBadge } from "@/components/person-picker";
+import { PersonName } from "@/components/person-name";
 
 type Person = { user_id: string; display_name: string | null; role: string | null; is_erased: boolean; avatar_path: string | null };
 type Ev = ThreadRow;
@@ -43,7 +44,7 @@ export function Thread({ caseId, orgId }: { caseId: string; orgId: string }) {
   const people = (usePeople(caseId).data ?? []) as Person[];
   const items = buildThread<Ev, TopicState>(thread.events, thread.topics);
   const photos = usePeoplePhotos(people);
-  const ctx = { caseId, me, people, isAdmin, photos };
+  const ctx = { caseId, me, people, isAdmin, photos, orgId };
 
   return (
     <Card title={t("thread.title")} bodyClassName="bg-zinc-100">
@@ -77,10 +78,10 @@ export function Thread({ caseId, orgId }: { caseId: string; orgId: string }) {
   );
 }
 
-type Ctx = { caseId: string; photos: Record<string, string>; me: string | null | undefined; people: Person[]; isAdmin: boolean };
+type Ctx = { caseId: string; orgId: string; photos: Record<string, string>; me: string | null | undefined; people: Person[]; isAdmin: boolean };
 
 function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev[]; state: TopicState | null }) {
-  const { caseId, me, people, photos } = ctx;
+  const { caseId, me, people, photos, orgId } = ctx;
   const { t } = useTranslation();
   const errorText = useErrorText();
   const resolve = useResolveTopic(caseId);
@@ -95,7 +96,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
   return (
     <li className={`overflow-hidden rounded-lg border shadow-sm ${priv ? "border-amber-300 bg-amber-50" : "border-zinc-300 bg-white"} ${resolved ? "opacity-80" : ""}`}>
       <div className="p-3">
-        <Header who={nameOf(t, people, topic.actor_id, me, topic.actor_email)} photo={photos[topic.actor_id ?? ""]} at={topic.created_at}>
+        <Header who={nameOf(t, people, topic.actor_id, me, topic.actor_email)} id={topic.actor_id} org={orgId} photo={photos[topic.actor_id ?? ""]} at={topic.created_at}>
           {(topic.metadata as { team?: boolean } | null)?.team && (
             <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">{t("thread.fromTeam")}</span>
           )}
@@ -120,7 +121,7 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
             {replies.map((r) =>
               r.event_type === "message" || r.event_type === "email_in" ? (
                 <li key={r.id} className="border-l-2 border-zinc-300 pl-3">
-                  <Header who={nameOf(t, people, r.actor_id, me, r.actor_email)} photo={photos[r.actor_id ?? ""]} at={r.created_at} />
+                  <Header who={nameOf(t, people, r.actor_id, me, r.actor_email)} id={r.actor_id} org={orgId} photo={photos[r.actor_id ?? ""]} at={r.created_at} />
                   <Message e={r} {...ctx} />
                 </li>
               ) : (
@@ -155,13 +156,15 @@ function Topic({ topic, replies, state, ...ctx }: Ctx & { topic: Ev; replies: Ev
   );
 }
 
-function Header({ who, photo, at, children }: { who: string; photo?: string; at: string; children?: React.ReactNode }) {
+function Header({ who, id, org, photo, at, children }: { who: string; id?: string | null; org?: string; photo?: string; at: string; children?: React.ReactNode }) {
   const format = useFormat();
   return (
     <div className="mb-1 flex items-center justify-between gap-2 text-xs text-zinc-500">
       <span className="flex items-center gap-2">
-        <Avatar name={who} src={photo} />
-        <span className="font-semibold text-zinc-800">{who}</span>
+        <PersonName id={id} org={org} className="flex items-center gap-2">
+          <Avatar name={who} src={photo} />
+          <span className="font-semibold text-zinc-800">{who}</span>
+        </PersonName>
         {children}
       </span>
       <span>{format.dateTime(at)}</span>
@@ -557,7 +560,7 @@ export function People({ caseId, orgId, remaining, assigneeId }: { caseId: strin
           const name = p.user_id === me ? t("common.you") : p.is_erased ? t("common.deletedUser") : (p.display_name ?? t("common.unknown"));
           return (
             <li key={p.user_id} className="group flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2"><Avatar name={name} src={photos[p.user_id]} /><span className="truncate">{name}</span><RelationBadge relation={cards[p.user_id]?.relation} /></span>
+              <span className="flex min-w-0 items-center gap-2"><PersonName id={p.is_erased ? null : p.user_id} org={orgId} className="flex min-w-0 items-center gap-2"><Avatar name={name} src={photos[p.user_id]} /><span className="truncate">{name}</span></PersonName><RelationBadge relation={cards[p.user_id]?.relation} /></span>
               <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
                 {iAmOwner && p.role !== "owner" && (
                   <button

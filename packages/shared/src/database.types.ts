@@ -1029,6 +1029,11 @@ isOneToOne: false
               "can_start_trial": boolean,"has_planning": boolean,"holiday_calendar": string,"id": string,"is_admin": boolean,"is_home": boolean,"name": string,"org_type": string,"plan_tier": string,"trial_ends_at": string
             }[]
                            },
+"new_case_defaults":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "due_date": string,"remaining_minutes": number
+            }[]
+                           },
 "note_invite_attempt":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -1086,6 +1091,11 @@ isOneToOne: false
                            },
 "participants_of":
 { Args: { "p_cases": (string)[] }; Returns: (string)[]
+                           },
+"person_card":
+{ Args: { "p_org": string,"p_user": string }; Returns: {
+              "avatar_path": string,"display_name": string,"email": string,"own_org_name": string,"user_id": string
+            }[]
                            },
 "person_cards":
 { Args: { "p_org": string,"p_users": (string)[] }; Returns: {

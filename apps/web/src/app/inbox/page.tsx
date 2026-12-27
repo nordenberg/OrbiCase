@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-  flattenInboxTree, inboxList, inboxProjectTree, normalizeCaseTitle,
+  flattenInboxTree, hoursToMinutes, inboxList, minutesToHours, inboxProjectTree, normalizeCaseTitle,
   type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
 import { OrgInvitations } from "@/components/org-invitations";
@@ -15,7 +15,7 @@ import { DueDate, PAGE, StatusBadge } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { missingOf, useMyPlanningOn, usePlan } from "@/lib/planning";
 import {
-  useCreateCase, useInbox, useMe, useMyCaseOrgs, useUpdateInboxItem, type InboxScope, type InboxTab,
+  useCreateCase, useInbox, useMe, useMyCaseOrgs, useNewCaseDefaults, useUpdateInboxItem, type InboxScope, type InboxTab,
 } from "@/lib/queries";
 
 const UNDO_MS = 6000;
@@ -60,6 +60,13 @@ export default function InboxPage() {
   const newCaseOrg = caseOrgs.find((o) => o.id === pickedOrg) ?? caseOrgs.find((o) => o.is_default) ?? null;
   const updateItem = useUpdateInboxItem();
   const [title, setTitle] = useState("");
+  // Deadline and time left for the new case: the defaults (0047) until the person changes them.
+  const defaults = useNewCaseDefaults().data;
+  const [dueRaw, setDue] = useState<string | null>(null);
+  const [hoursRaw, setHours] = useState<string | null>(null);
+  const due = dueRaw ?? defaults?.due_date ?? "";
+  const hours = hoursRaw ?? minutesToHours(defaults?.remaining_minutes ?? null);
+  const minutes = hoursToMinutes(hours);
   const [selectedRaw, setSelected] = useState(0);
   const [undo, setUndo] = useState<InboxItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -82,10 +89,23 @@ export default function InboxPage() {
   function onCreate(e: FormEvent) {
     e.preventDefault();
     const t = normalizeCaseTitle(title);
-    if (!t) return;
-    createCase.mutate({ id: crypto.randomUUID(), title: t, org: newCaseOrg && { id: newCaseOrg.id, name: newCaseOrg.org_type === "personal" ? null : newCaseOrg.name } });
+    if (!t || minutes === undefined) return;
+    createCase.mutate({
+      id: crypto.randomUUID(), title: t, org: newCaseOrg && { id: newCaseOrg.id, name: newCaseOrg.org_type === "personal" ? null : newCaseOrg.name },
+      due: due || null, minutes,
+    });
     setTitle("");
+    setDue(null);
+    setHours(null);
+    inputRef.current?.focus();
     setSelected(0);
+  }
+
+  // A date field does not always submit its form on Enter: do it here, the same for all fields.
+  function submitOnEnter(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
   }
 
   /** E in the inbox: done (with Undo). E under Done: back to the inbox. */
@@ -192,6 +212,17 @@ export default function InboxPage() {
               maxLength={500}
               className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900"
             />
+            {/* Enter in any of the fields creates the case; Tab moves to the next one. */}
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} onKeyDown={submitOnEnter}
+              aria-label={t("inbox.newDeadline")} title={t("inbox.newDeadline")}
+              className="w-36 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm outline-none focus:border-zinc-900" />
+            <label className={`flex w-20 items-center rounded-lg border bg-white pr-2 text-sm focus-within:border-zinc-900 ${minutes === undefined ? "border-red-400" : "border-zinc-300"}`}
+              title={t("inbox.newRemaining")}>
+              <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} onKeyDown={submitOnEnter}
+                aria-label={t("inbox.newRemaining")} aria-invalid={minutes === undefined}
+                className="w-full min-w-0 rounded-lg bg-transparent px-2 py-2 text-right outline-none" />
+              <span className="text-zinc-500">{t("inbox.hoursUnit")}</span>
+            </label>
             {caseOrgs.length > 1 && newCaseOrg && (
               <select value={newCaseOrg.id} onChange={(e) => setPickedOrg(e.target.value)} aria-label={t("caseOrg.label")}
                 title={t("caseOrg.label")} className="max-w-48 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm">
@@ -270,7 +301,7 @@ function TreeRows({ node, level, rowProps }: { node: InboxNode; level: number; r
       ) : (
         // Intermediate heading: I am not part of this level – title without a link (like the breadcrumb, 3.B).
         <li
-          className={`${HEADING_ROW} cursor-default py-3 pr-4 text-zinc-400 ${level > 0 ? "text-sm" : ""}`}
+          className={`${HEADING_ROW} cursor-default py-1.5 pr-4 text-zinc-400 ${level > 0 ? "text-sm" : ""}`}
           style={{ paddingLeft: 16 + level * 24 }}
           title={t("inbox.notMember")}
         >
@@ -296,7 +327,7 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level
     <li className={`group flex items-center ${isHeading ? "font-semibold" : ""} ${selected ? SELECTED_ROW : isHeading ? HEADING_ROW : ""}`} onMouseEnter={onSelect}>
       <Link
         href={`/cases/${row.case_id}`}
-        className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 ${level > 0 ? "text-sm" : ""}`}
+        className={`flex min-w-0 flex-1 items-center gap-3 py-1.5 pr-4 ${level > 0 ? "text-sm" : ""}`}
         style={{ paddingLeft: 16 + level * 24 }}
       >
         <span className={`h-2 w-2 shrink-0 rounded-full ${row.is_unread ? "bg-blue-600" : "bg-transparent"}`} />
@@ -319,7 +350,7 @@ function InboxRow({ row, selected, onSelect, onToggleDone, missing, label, level
       <button
         onClick={onToggleDone}
         title={isDone ? t("inbox.backToInbox") : t("inbox.markDone")}
-        className="mr-3 w-20 shrink-0 rounded-md px-2 py-1 text-xs text-zinc-500 opacity-0 hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100"
+        className="mr-3 w-20 shrink-0 rounded-md px-2 py-0.5 text-xs text-zinc-500 opacity-0 hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100"
       >
         {isDone ? t("inbox.backButton") : t("inbox.doneButton")}
       </button>
@@ -362,7 +393,7 @@ function ColumnHeads({ sort, onSort }: { sort: InboxSort; onSort: (s: InboxSort)
     </button>
   );
   return (
-    <li className="flex items-center bg-zinc-50 py-1.5 text-xs font-medium text-zinc-500">
+    <li className="flex items-center bg-zinc-50 py-1 text-xs font-medium text-zinc-500">
       <span className="flex flex-1 items-center justify-end gap-3 pr-4">
         {head("due", t("inbox.deadline"), "w-20")}
         <span className="w-20 shrink-0 text-right">{t("case.remainingShort")}</span>
