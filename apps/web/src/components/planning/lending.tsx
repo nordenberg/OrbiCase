@@ -1,15 +1,15 @@
 "use client";
 
-import { Fragment, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { addDays, mondayOf, parseHours, todayIso } from "@orbicase/shared";
+import { mondayOf, todayIso } from "@orbicase/shared";
 import { BarButton, Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useEngagements, useFindCustomer, useLendingCustomers, usePlanningChange, usePlanningPeople,
   type CustomerLookup, type Engagement, type PlanningOrg,
 } from "@/lib/queries";
-import { CycleGrid, cycleMinutes, cycleValue, INPUT, type CycleValue } from "./cycle-grid";
+import { CycleControls, cycleMinutes, CycleTable, cycleValue, INPUT, type CycleValue } from "./cycle-grid";
 import { CreateCustomerOrg, EngagementForm, EngagementRow, FoundCustomer, NEW_CUSTOMER } from "./engagements";
 
 type Person = { user_id: string; name: string };
@@ -85,13 +85,12 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender }: { me: string
   );
 }
 
-type Row = { user: string; starts: string; ends: string; cycle: CycleValue; more: boolean };
+type Row = { user: string; starts: string; ends: string; cycle: CycleValue };
 
 /**
  * A new engagement (0065): name, customer and contact person once; then one row per consultant
- * with their own period and hours. Choosing in the empty last row adds a consultant (with the
- * previous row's period and hours as a start). A week's hours sit inline; "More weeks" opens
- * the full cycle for that row.
+ * with their own period, cycle and hours – every consultant alike. Choosing in the empty last
+ * dropdown adds a consultant (with the previous one's period and hours as a start).
  */
 function LendingForm({ lender, consultants, preselected, onDone }: {
   lender: string | null; consultants: Person[]; preselected: string[]; onDone: () => void;
@@ -104,8 +103,8 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
   const customers = useLendingCustomers(lender).data ?? [];
   const today = todayIso();
   const blank = (user: string, from?: Row): Row => from
-    ? { ...from, user, more: false }
-    : { user, starts: today, ends: "", cycle: cycleValue(1, mondayOf(today), () => 0, format.decimal), more: false };
+    ? { ...from, user }
+    : { user, starts: today, ends: "", cycle: cycleValue(1, mondayOf(today), () => 0, format.decimal) };
   const [rows, setRows] = useState<Row[]>(() => preselected.map((u) => blank(u)));
   const [name, setName] = useState("");
   const [customerRaw, setCustomer] = useState<string | null>(null);
@@ -114,7 +113,6 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
   const [contact, setContact] = useState("");
   const [found, setFound] = useState<CustomerLookup | null>(null);
   const [adminContact, setAdminContact] = useState(false);
-  const weekdays = Array.from({ length: 7 }, (_, d) => format.weekday(addDays("2026-01-05", d)));
   const rowOk = (r: Row) => cycleMinutes(r.cycle) !== null && Boolean(r.starts) && (!r.ends || r.ends >= r.starts);
   const reachable = Boolean(found?.org_id) && found?.kind !== "own_org" && found?.kind !== "unknown";
   const valid = rows.length > 0 && rows.every(rowOk) && (isNew ? reachable : true);
@@ -196,74 +194,43 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
         </div>
       ))}
 
-      {/* One row per consultant: own period and hours. */}
-      <div className="overflow-x-auto">
-        <table className="text-sm">
-          <thead>
-            <tr className="text-left text-xs text-zinc-500">
-              <th className="pb-1 pr-2 font-normal">{t("lending.consultant")}</th>
-              <th className="pb-1 pr-2 font-normal">{t("planning.from")}</th>
-              <th className="pb-1 pr-2 font-normal">{t("planning.to")}</th>
-              {weekdays.map((d) => <th key={d} className="pb-1 text-center font-normal">{d}</th>)}
-              <th className="pb-1 pl-2 text-right font-normal">{t("lending.perWeekShort")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const left = consultants.filter((p) => p.user_id === r.user || !rows.some((x) => x.user === p.user_id));
-              const perWeek = (cycleMinutes(r.cycle) ?? []).reduce((s, m) => s + m, 0) / r.cycle.weeks;
-              return (
-                <Fragment key={r.user}>
-                  <tr className="align-middle">
-                    <td className="py-0.5 pr-2">
-                      {single ? <span className="font-medium">{consultants[0].name}</span> : (
-                        <select value={r.user} onChange={(e) => setRow(i, { user: e.target.value })} aria-label={t("lending.consultant")} className={`${INPUT} w-44`}>
-                          {left.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
-                        </select>
-                      )}
-                    </td>
-                    <td className="py-0.5 pr-2"><input type="date" value={r.starts} onChange={(e) => setRow(i, { starts: e.target.value })} aria-label={t("planning.from")} className={INPUT} /></td>
-                    <td className="py-0.5 pr-2"><input type="date" value={r.ends} min={r.starts} onChange={(e) => setRow(i, { ends: e.target.value })} aria-label={t("planning.to")} className={INPUT} /></td>
-                    {r.cycle.weeks === 1 && !r.more ? r.cycle.cells[0].map((v, d) => (
-                      <td key={d} className="px-0.5 py-0.5">
-                        <input value={v} inputMode="decimal" aria-label={weekdays[d]}
-                          onChange={(e) => setRow(i, { cycle: { ...r.cycle, cells: r.cycle.cells.map((row, w) => (w === 0 ? row.map((x, j) => (j === d ? e.target.value : x)) : row)) } })}
-                          className={`w-10 rounded border px-1 py-0.5 text-right ${parseHours(v) === null ? "border-red-400 bg-red-50" : "border-zinc-300"}`} />
-                      </td>
-                    )) : (
-                      <td colSpan={7} className="px-1 text-xs text-zinc-500">{t("planning.weeksOption", { count: r.cycle.weeks })}</td>
-                    )}
-                    <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-zinc-600">{t("case.hoursValue", { hours: format.hours(Math.round(perWeek)) })}</td>
-                    <td className="whitespace-nowrap py-0.5 pl-2">
-                      <button type="button" onClick={() => setRow(i, { more: !r.more })} title={t("lending.moreWeeksHint")}
-                        className="rounded px-1.5 text-xs text-zinc-500 hover:bg-zinc-200 hover:text-zinc-800">{r.more ? t("lending.lessWeeks") : t("lending.moreWeeks")}</button>
-                      {!single && (
-                        <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={t("lending.removeConsultant")}
-                          title={t("lending.removeConsultant")} className="rounded px-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800">✕</button>
-                      )}
-                    </td>
-                  </tr>
-                  {r.more && (
-                    <tr><td colSpan={12} className="pb-2 pl-2"><CycleGrid value={r.cycle} onChange={(c) => setRow(i, { cycle: c })} /></td></tr>
-                  )}
-                </Fragment>
-              );
-            })}
-            {!single && consultants.some((p) => !rows.some((r) => r.user === p.user_id)) && (
-              <tr>
-                <td className="py-0.5 pr-2">
-                  <select value="" aria-label={t("lending.consultant")} className={`${INPUT} w-44`}
-                    onChange={(e) => e.target.value && setRows((rs) => [...rs, blank(e.target.value, rs[rs.length - 1])])}>
-                    <option value="">{t("lending.chooseConsultant")}</option>
-                    {consultants.filter((p) => !rows.some((r) => r.user === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+      {/* One block per consultant, all alike: consultant, from, to and cycle on a line, the week's hours under. */}
+      <div className="space-y-2">
+        {rows.map((r, i) => {
+          const left = consultants.filter((p) => p.user_id === r.user || !rows.some((x) => x.user === p.user_id));
+          return (
+            <div key={r.user} className="rounded-md border border-zinc-200 bg-white p-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                {single ? <span className="font-medium">{consultants[0].name}</span> : (
+                  <select value={r.user} onChange={(e) => setRow(i, { user: e.target.value })} aria-label={t("lending.consultant")} className={`${INPUT} w-44 font-medium`}>
+                    {left.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
                   </select>
-                </td>
-                <td colSpan={11} />
-              </tr>
-            )}
-          </tbody>
-        </table>
+                )}
+                <label className="flex items-center gap-2">
+                  {t("planning.from")}
+                  <input type="date" value={r.starts} onChange={(e) => setRow(i, { starts: e.target.value })} className={INPUT} />
+                </label>
+                <label className="flex items-center gap-2">
+                  {t("planning.to")}
+                  <input type="date" value={r.ends} min={r.starts} onChange={(e) => setRow(i, { ends: e.target.value })} className={INPUT} />
+                </label>
+                <CycleControls value={r.cycle} onChange={(c) => setRow(i, { cycle: c })} />
+                {!single && (
+                  <button type="button" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} aria-label={t("lending.removeConsultant")}
+                    title={t("lending.removeConsultant")} className="ml-auto rounded px-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800">✕</button>
+                )}
+              </div>
+              <div className="mt-2"><CycleTable value={r.cycle} onChange={(c) => setRow(i, { cycle: c })} /></div>
+            </div>
+          );
+        })}
+        {!single && consultants.some((p) => !rows.some((r) => r.user === p.user_id)) && (
+          <select value="" aria-label={t("lending.consultant")} className={`${INPUT} w-44`}
+            onChange={(e) => e.target.value && setRows((rs) => [...rs, blank(e.target.value, rs[rs.length - 1])])}>
+            <option value="">{t("lending.chooseConsultant")}</option>
+            {consultants.filter((p) => !rows.some((r) => r.user === p.user_id)).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+          </select>
+        )}
       </div>
       {rows.some((r) => !rowOk(r)) && <p className="text-red-600">{t("planning.invalidHours")}</p>}
 
