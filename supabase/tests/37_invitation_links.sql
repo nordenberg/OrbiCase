@@ -2,7 +2,7 @@
 -- once and expires; admins change roles but the last admin stays; the system admin appoints a
 -- company's admin by invitation.
 
-select plan(19);
+select plan(21);
 
 create function pg_temp.login(p_user uuid) returns void language sql as $$
     select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -64,6 +64,19 @@ update ids set token = org_invitation_token(id) where name = 'dan';
 select pg_temp.login('00000000-0000-0000-0000-0000000037c1');
 select is(pg_temp.try($$ select answer_org_invitation_by_link((select token from ids where name = 'dan'), true) $$), 'address_taken',
     'An address that is someone else''s cannot be taken by the link');
+
+-- The system admin makes someone already in the company admin at once.
+reset role;
+insert into organization_members (org_id, user_id, role, is_employee)
+values ('00000000-0000-0000-0000-0000000037f1', '00000000-0000-0000-0000-0000000037c1', 'member', true);
+select pg_temp.login('00000000-0000-0000-0000-0000000037a1');
+select is(pg_temp.try($$ select sys_invite_admin('00000000-0000-0000-0000-0000000037f1', 'cia@privat37.se') $$), 'ok',
+    'The system admin makes an existing member admin');
+reset role;
+select is((select role from organization_members where org_id = '00000000-0000-0000-0000-0000000037f1'
+            and user_id = '00000000-0000-0000-0000-0000000037c1'), 'admin', 'directly, without an invitation');
+delete from organization_members where org_id = '00000000-0000-0000-0000-0000000037f1' and user_id = '00000000-0000-0000-0000-0000000037c1';
+update user_preferences set home_org_id = null where user_id = '00000000-0000-0000-0000-0000000037c1';
 
 -- Expired links.
 reset role;

@@ -1643,7 +1643,10 @@ export function useSysInvite() {
         : await sb.rpc("sys_cancel_invitation", { p_id: op.id });
       if (error) throw error;
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["sysInvitations"] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["sysInvitations"] });
+      void qc.invalidateQueries({ queryKey: ["sysOrgs"] });
+    },
   });
 }
 
