@@ -111,11 +111,13 @@ export function EngagementStatus({ e }: { e: Engagement }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${style}`}>{text}</span>;
 }
 
-export function EngagementForm({ engagement, user, org, customers, onDone }: {
+export function EngagementForm({ engagement, user, org, customers, byEmail = false, onDone }: {
   engagement?: Engagement;
-  user: string;
+  user: string | null;
   org: string | null;
   customers?: { id: string; name: string }[];
+  /** The customer's admin proposing to a consultant by email address (0056). */
+  byEmail?: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -126,15 +128,24 @@ export function EngagementForm({ engagement, user, org, customers, onDone }: {
   const [customer, setCustomer] = useState(org ?? customers?.[0]?.id ?? "");
   const [starts, setStarts] = useState(engagement?.starts_on ?? today);
   const [ends, setEnds] = useState(engagement?.ends_on ?? "");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
   const [cycle, setCycle] = useState<CycleValue>(() => engagement
     ? cycleValue(engagement.weeks, engagement.week1_start, (w, d) => engagement.minutes[w * 7 + d] ?? 0, format.decimal)
     : cycleValue(1, mondayOf(today), () => 0, format.decimal));
   const minutes = cycleMinutes(cycle);
-  const valid = minutes !== null && Boolean(customer) && Boolean(starts) && (!ends || ends >= starts);
+  const valid = minutes !== null && Boolean(customer) && Boolean(starts) && (!ends || ends >= starts) && (!byEmail || email.trim() !== "");
 
   function save(e: FormEvent) {
     e.preventDefault();
     if (!valid) return;
+    if (byEmail) {
+      change.mutate({
+        op: "proposeByEmail", org: customer, email: email.trim(), starts, ends: ends || null, weeks: cycle.weeks,
+        week1Start: cycle.weeks > 1 ? cycle.week1 : mondayOf(starts), minutes: minutes!,
+      }, { onSuccess: onDone });
+      return;
+    }
     change.mutate({
       op: "saveEngagement",
       id: engagement?.id ?? null,
@@ -145,12 +156,19 @@ export function EngagementForm({ engagement, user, org, customers, onDone }: {
       weeks: cycle.weeks,
       week1Start: cycle.weeks > 1 ? cycle.week1 : mondayOf(starts),
       minutes: minutes!,
+      address: !engagement && address.trim() ? address.trim() : undefined,
     }, { onSuccess: onDone });
   }
 
   return (
     <form onSubmit={save} className="mt-3 rounded-md border border-zinc-200 bg-zinc-50 p-3">
       <div className="flex flex-wrap items-end gap-2 text-sm">
+        {byEmail && (
+          <label className="flex min-w-56 flex-1 flex-col gap-0.5">
+            <span className="text-xs text-zinc-500">{t("planning.consultantEmail")}</span>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
+          </label>
+        )}
         {customers && !engagement && (
           <label className="flex flex-col gap-0.5">
             <span className="text-xs text-zinc-500">{t("planning.customer")}</span>
@@ -169,6 +187,13 @@ export function EngagementForm({ engagement, user, org, customers, onDone }: {
             placeholder={t("planning.untilFurther")} />
         </label>
       </div>
+      {!byEmail && !engagement && (
+        <label className="mt-2 flex flex-col gap-0.5 text-sm">
+          <span className="text-xs text-zinc-500">{t("planning.addressAtCustomer")}</span>
+          <input type="email" value={address} onChange={(e) => setAddress(e.target.value)} className={`${INPUT} max-w-sm`}
+            placeholder={t("planning.addressAtCustomerHint")} />
+        </label>
+      )}
       <p className="mt-3 text-xs text-zinc-500">{t("planning.hoursForCustomer")}</p>
       <div className="mt-1"><CycleGrid value={cycle} onChange={setCycle} /></div>
       {minutes === null && <p className="mt-2 text-sm text-red-600">{t("planning.invalidHours")}</p>}
@@ -182,5 +207,18 @@ export function EngagementForm({ engagement, user, org, customers, onDone }: {
         {change.isError && <span className="text-sm text-red-600">{errorText(change.error)}</span>}
       </div>
     </form>
+  );
+}
+
+/** On the organization page: propose an engagement to a consultant by email (0056). */
+export function ProposeEngagementCard({ org }: { org: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card title={t("planning.proposeTitle")}
+      actions={!open && <BarButton onClick={() => setOpen(true)}>{t("planning.proposeEngagement")}</BarButton>}>
+      <p className="text-sm text-zinc-500">{t("planning.proposeHelp")}</p>
+      {open && <EngagementForm user={null} org={org} byEmail onDone={() => setOpen(false)} />}
+    </Card>
   );
 }

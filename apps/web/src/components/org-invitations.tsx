@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText } from "@/lib/i18n";
-import { invitationLink, useAnswerOrgInvitation, useMe, useMyOrgInvitations } from "@/lib/queries";
+import { useErrorText as useErr, useFormat } from "@/lib/i18n";
+import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
 
 /**
  * Invitations to become an employee of an organization (3.I, 0051), shown where I will see them:
@@ -15,9 +16,10 @@ export function OrgInvitations({ className = "" }: { className?: string }) {
   const me = useMe().data;
   const invitations = useMyOrgInvitations(me).data ?? [];
   const answer = useAnswerOrgInvitation(me);
-  if (invitations.length === 0) return null;
+  if (invitations.length === 0) return <EngagementNotices className={className} />;
   return (
     <div className={`space-y-2 ${className}`}>
+      <EngagementNotices />
       {invitations.map((v) => (
         <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
           <p className="min-w-0 flex-1">
@@ -56,5 +58,58 @@ export function CopyInvitationLink({ id }: { id: string }) {
     <button type="button" onClick={() => void copy()} className="text-xs text-sky-700 hover:underline">
       {state === "copied" ? t("orgInvite.copied") : state === "failed" ? t("orgInvite.copyFailed") : t("orgInvite.copyLink")}
     </button>
+  );
+}
+
+/**
+ * Engagements for me (0056): a customer's proposal waiting for my answer, or an engagement my
+ * employer started for me – shown until I have answered or seen it.
+ */
+function EngagementNotices({ className = "" }: { className?: string }) {
+  const { t } = useTranslation();
+  const errorText = useErr();
+  const format = useFormat();
+  const me = useMe().data;
+  const news = useEngagementNews(me).data ?? [];
+  const change = usePlanningChange();
+  const seen = useMarkEngagementSeen();
+  if (news.length === 0) return null;
+  return (
+    <div className={`space-y-2 ${className}`}>
+      {news.map((n) => {
+        const hours = format.hours(Math.round(n.minutes.reduce((s, m) => s + m, 0) / Math.max(n.weeks, 1)));
+        const period = n.ends_on
+          ? t("engagementNotice.period", { from: format.date(n.starts_on), to: format.date(n.ends_on) })
+          : t("engagementNotice.from", { from: format.date(n.starts_on) });
+        return (
+          <div key={n.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
+            <p className="min-w-0 flex-1">
+              {n.state === "proposal"
+                ? t("engagementNotice.proposal", { org: n.org_name, period, hours })
+                : t("engagementNotice.started", { org: n.org_name, period, hours, who: n.by_name ?? t("common.unknown") })}
+              <span className="block text-xs text-zinc-600">{t("engagementNotice.meaning", { org: n.org_name })}</span>
+            </p>
+            {n.state === "proposal" ? (
+              <>
+                <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "acceptEngagement", id: n.id })}
+                  className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+                  {t("planning.accept")}
+                </button>
+                <button type="button" disabled={change.isPending} onClick={() => change.mutate({ op: "removeEngagement", id: n.id })}
+                  className="text-sm text-zinc-600 hover:text-zinc-900">
+                  {t("planning.decline")}
+                </button>
+              </>
+            ) : (
+              <button type="button" disabled={seen.isPending} onClick={() => seen.mutate(n.id)}
+                className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">
+                {t("engagementNotice.ok")}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {change.isError && <p className="text-xs text-red-600">{errorText(change.error)}</p>}
+    </div>
   );
 }

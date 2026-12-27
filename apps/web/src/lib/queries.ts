@@ -636,7 +636,7 @@ export function useSaveLocale(me: string | null | undefined) {
   });
 }
 
-export type AdminOrg = { id: string; name: string; locale: string };
+export type AdminOrg = { id: string; name: string; locale: string; managed_by_org_id: string | null };
 
 /** Organizations (not personal workspaces) where I am an admin – they can set the default language. */
 export function useMyAdminOrgs(me: string | null | undefined) {
@@ -646,14 +646,14 @@ export function useMyAdminOrgs(me: string | null | undefined) {
     queryFn: async (): Promise<AdminOrg[]> => {
       const { data, error } = await getSupabase()
         .from("organization_members")
-        .select("role, organizations(id, name, org_type, locale)")
+        .select("role, organizations(id, name, org_type, locale, managed_by_org_id)")
         .eq("user_id", me!)
         .in("role", ["owner", "admin"]);
       if (error) throw error;
       return (data ?? [])
         .map((m) => m.organizations)
         .filter((o): o is NonNullable<typeof o> => Boolean(o) && o!.org_type !== "personal")
-        .map((o) => ({ id: o.id, name: o.name, locale: o.locale }))
+        .map((o) => ({ id: o.id, name: o.name, locale: o.locale, managed_by_org_id: o.managed_by_org_id }))
         .sort((a, b) => a.name.localeCompare(b.name));
     },
   });
@@ -928,11 +928,23 @@ type PlanningChange =
   | { op: "orgDaysOff"; org: string; from: string; to: string; minutes: number; label: string }
   | { op: "removeOrgDaysOff"; org: string; from: string; to: string }
   | { op: "saveEngagement"; id: string | null; user: string | null; org: string | null; starts: string; ends: string | null;
+      weeks: number; week1Start: string; minutes: number[]; address?: string }
+  | { op: "proposeByEmail"; org: string; email: string; starts: string; ends: string | null;
       weeks: number; week1Start: string; minutes: number[] }
   | { op: "acceptEngagement"; id: string }
   | { op: "adjustDay"; user: string; day: string; minutes: number }
   | { op: "removeAdjustment"; user: string; day: string }
   | { op: "removeEngagement"; id: string };
+
+/** Save an engagement and, for a new one with an address at the customer, that address (0056). */
+async function saveEngagement(c: Extract<PlanningChange, { op: "saveEngagement" }>) {
+  const s = getSupabase();
+  const r = await s.rpc("save_engagement", {
+    p_id: c.id as string, p_user: c.user as string, p_org: c.org as string, p_starts: c.starts,
+    p_ends: c.ends as string, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes });
+  if (r.error || !c.address) return r;
+  return await s.rpc("set_engagement_address", { p_id: r.data as string, p_email: c.address });
+}
 
 export function usePlanningChange() {
   const qc = useQueryClient();
@@ -946,9 +958,10 @@ export function usePlanningChange() {
         : c.op === "removeDaysOff" ? await s.rpc("remove_days_off", { p_user: c.user, p_from: c.from, p_to: c.to })
         : c.op === "orgDaysOff" ? await s.rpc("set_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to, p_minutes: c.minutes, p_label: c.label })
         : c.op === "removeOrgDaysOff" ? await s.rpc("remove_org_days_off", { p_org: c.org, p_from: c.from, p_to: c.to })
-        : c.op === "saveEngagement" ? await s.rpc("save_engagement", {
-            p_id: c.id as string, p_user: c.user as string, p_org: c.org as string, p_starts: c.starts,
-            p_ends: c.ends as string, p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
+        : c.op === "saveEngagement" ? await saveEngagement(c)
+        : c.op === "proposeByEmail" ? await s.rpc("propose_engagement_by_email", {
+            p_org: c.org, p_email: c.email, p_starts: c.starts, p_ends: c.ends as string,
+            p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "acceptEngagement" ? await s.rpc("accept_engagement", { p_id: c.id })
         : c.op === "adjustDay" ? await s.rpc("set_day_adjustment", { p_user: c.user, p_day: c.day, p_minutes: c.minutes })
         : c.op === "removeAdjustment" ? await s.rpc("remove_day_adjustment", { p_user: c.user, p_day: c.day })
@@ -957,7 +970,7 @@ export function usePlanningChange() {
     },
     onSuccess: () => {
       for (const key of ["planningOrgs", "availability", "workCycle", "daysOff", "orgDaysOff", "planningTime", "planningLoad",
-        "engagements", "planningPeople"]) {
+        "engagements", "planningPeople", "engagementNews", "engagementCustomers"]) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
     },
@@ -1716,5 +1729,80 @@ export function useMoveCaseOrg(caseId: string) {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The engagement as the way in, managed customer organizations (0056, 3.I)
+// ---------------------------------------------------------------------------
+export type ManagedOrg = { id: string; name: string; members: number; created_at: string };
+
+export function useManagedOrgs(manager: string, enabled = true) {
+  return useQuery({
+    queryKey: ["managedOrgs", manager],
+    enabled: Boolean(manager) && enabled,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("managed_orgs", { p_manager: manager });
+      if (error) throw error;
+      return (data ?? []) as ManagedOrg[];
+    },
+  });
+}
+
+export function useCreateManagedOrg(manager: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data, error } = await getSupabase().rpc("create_managed_org", { p_manager: manager, p_name: name });
+      if (error) throw error;
+      return data as string;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["managedOrgs", manager] });
+      void qc.invalidateQueries({ queryKey: ["adminOrgs"] });
+      void qc.invalidateQueries({ queryKey: ["planningOrgs"] });
+      void qc.invalidateQueries({ queryKey: ["engagementCustomers"] });
+    },
+  });
+}
+
+/** The customers an engagement for this person can be with (the person's side). */
+export function useEngagementCustomers(user: string | null | undefined) {
+  return useQuery({
+    queryKey: ["engagementCustomers", user],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("engagement_customers", { p_user: user! });
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; managed: boolean }[];
+    },
+  });
+}
+
+export type EngagementNews = {
+  id: string; org_name: string; starts_on: string; ends_on: string | null; minutes: number[]; weeks: number;
+  state: "proposal" | "started"; by_name: string | null;
+};
+
+export function useEngagementNews(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["engagementNews", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("my_engagement_news");
+      if (error) throw error;
+      return (data ?? []) as EngagementNews[];
+    },
+  });
+}
+
+export function useMarkEngagementSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await getSupabase().rpc("mark_engagement_seen", { p_id: id });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["engagementNews"] }),
   });
 }

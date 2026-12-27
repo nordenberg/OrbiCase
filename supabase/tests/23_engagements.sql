@@ -75,8 +75,11 @@ select is(pg_temp.pt('00000000-0000-0000-0000-0000000023a1', '2026-03-30'), 'fre
 -- ---------------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-0000000023c1');
 select is(pg_temp.try($$ select save_engagement(null, '00000000-0000-0000-0000-0000000023e1', '00000000-0000-0000-0000-0000000023f2',
-    '2026-03-30', '2026-04-30', 1, '2026-03-30', array[240,480,0,0,0,0,0]) $$), 'forbidden',
-    'A customer cannot book someone who is not a member');
+    '2026-03-30', '2026-04-30', 1, '2026-03-30', array[240,480,0,0,0,0,0]) $$), 'ok',
+    'A customer may propose to someone not yet a member (0056: the engagement is the way in)');
+reset role;
+delete from engagements where user_id = '00000000-0000-0000-0000-0000000023e1';
+select pg_temp.login('00000000-0000-0000-0000-0000000023c1');
 select lives_ok($$ select save_engagement(null, '00000000-0000-0000-0000-0000000023a1', '00000000-0000-0000-0000-0000000023f2',
     '2026-03-30', '2026-04-30', 1, '2026-03-30', array[240,480,0,0,0,0,0]) $$,
     'Customer A''s admin proposes: Monday 4 h, Tuesday 8 h');

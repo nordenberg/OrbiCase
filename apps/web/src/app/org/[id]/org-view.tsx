@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Avatar, Card, PAGE } from "@/components/ui";
+import { Avatar, BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { CopyInvitationLink } from "@/components/org-invitations";
-import { useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
+import { ProposeEngagementCard } from "@/components/planning/engagements";
+import { useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
 /** An organization's people, for its admins (3.I, 0051): members, open invitations, invite. */
 export function OrgView() {
@@ -27,6 +29,7 @@ export function OrgView() {
   return (
     <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{org?.name ?? t("org.title")}</h1>
+        {org?.managed_by_org_id && <p className="mt-1 text-sm text-zinc-500">{t("org.managedNote")}</p>}
         {people.isError && <p className="mt-4 text-sm text-red-600">{errorText(people.error)}</p>}
 
         <Card title={t("org.members")} meta={members.length > 0 ? `(${members.length})` : null} className="mt-4">
@@ -58,7 +61,10 @@ export function OrgView() {
           {setRole.isError && <p className="mt-2 text-xs text-red-600">{errorText(setRole.error)}</p>}
         </Card>
 
-        <Card title={t("org.invite")} className="mt-4">
+        {org && !org.managed_by_org_id && <ManagedOrgsCard manager={id} />}
+        {org && <div className="mt-4"><ProposeEngagementCard org={id} /></div>}
+
+        {org && !org.managed_by_org_id && <Card title={t("org.invite")} className="mt-4">
           <InviteForm org={id} />
           {invited.length > 0 && (
             <ul className="mt-4 divide-y divide-zinc-100 border-t border-zinc-200 text-sm">
@@ -77,7 +83,7 @@ export function OrgView() {
             </ul>
           )}
           {change.isError && <p className="mt-2 text-xs text-red-600">{errorText(change.error)}</p>}
-        </Card>
+        </Card>}
     </main>
   );
 }
@@ -115,5 +121,48 @@ function InviteForm({ org }: { org: string }) {
       {sent && <p className="text-xs text-emerald-700">{t("org.inviteSent", { email: sent })}</p>}
       {invite.isError && <p className="text-xs text-red-600">{errorText(invite.error)}</p>}
     </form>
+  );
+}
+
+/** Customer organizations this company manages for customers outside the system (0056). */
+function ManagedOrgsCard({ manager }: { manager: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const orgs = useManagedOrgs(manager).data ?? [];
+  const create = useCreateManagedOrg(manager);
+  const [name, setName] = useState("");
+  const [open, setOpen] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    create.mutate(name.trim(), { onSuccess: () => { setName(""); setOpen(false); } });
+  };
+  return (
+    <Card title={t("org.managedTitle")} className="mt-4"
+      actions={!open && <BarButton onClick={() => setOpen(true)}>{t("org.newManaged")}</BarButton>}>
+      <p className="text-sm text-zinc-500">{t("org.managedHelp")}</p>
+      {open && (
+        <form onSubmit={submit} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("org.managedName")} aria-label={t("org.managedName")}
+            maxLength={200} autoFocus className="min-w-0 flex-1 rounded-md border border-zinc-300 px-2 py-1 text-sm" />
+          <button type="submit" disabled={!name.trim() || create.isPending}
+            className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+            {t("org.createManaged")}
+          </button>
+          <BarButton onClick={() => setOpen(false)}>{t("planning.cancel")}</BarButton>
+        </form>
+      )}
+      {create.isError && <p className="mt-2 text-xs text-red-600">{errorText(create.error)}</p>}
+      {orgs.length > 0 && (
+        <ul className="mt-3 divide-y divide-zinc-100 text-sm">
+          {orgs.map((o) => (
+            <li key={o.id} className="flex items-center gap-3 py-2">
+              <Link href={`/org/${o.id}`} className="flex-1 hover:underline">{o.name}</Link>
+              <span className="text-xs text-zinc-500">{t("org.memberCount", { count: o.members })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

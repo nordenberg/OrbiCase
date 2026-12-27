@@ -15,7 +15,7 @@ import { BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useAvailability, useDaysOff, useEngagements, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, usePlanningEnabled,
-  usePlanningPeople, useSavePlanningEnabled, useWorkCycle, type AvailabilityDay, type PlanningOrg,
+  useEngagementCustomers, usePlanningPeople, useSavePlanningEnabled, useWorkCycle, type AvailabilityDay, type PlanningOrg,
 } from "@/lib/queries";
 
 /**
@@ -95,7 +95,8 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
   const change = usePlanningChange();
   const own = orgs.find((o) => o.is_home);
   const included = Boolean(own?.has_planning);
-  const customers = orgs.filter((o) => o.org_type === "business" && !o.is_home).map((o) => ({ id: o.id, name: o.name }));
+  // Customers an engagement can be with: those I belong to, and those my own organization manages (0056).
+  const customers = useEngagementCustomers(me).data ?? [];
   const teams = orgs.filter((o) => o.is_admin && o.has_planning && o.org_type === "business");
   const poolName = usePoolName(me);
 
@@ -161,6 +162,7 @@ function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
   const people = usePlanningPeople(own?.id);
   const name = people.data?.find((p) => p.user_id === user)?.display_name ?? "";
   const poolName = usePoolName(user);
+  const customers = useEngagementCustomers(user).data ?? [];
   return (
     <>
       <BackLink />
@@ -168,7 +170,7 @@ function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="min-w-0 space-y-4">
           <LoadCard user={user} poolName={poolName} />
-          <EngagementsCard user={user} />
+          <EngagementsCard user={user} customers={customers} />
           <Schedule user={user} />
           <MyDaysOff user={user} />
         </div>
