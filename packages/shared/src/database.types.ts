@@ -163,6 +163,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"case_moves": {
+                  Row: {
+                    "case_id": string,"case_title": string,"cases": number,"comment": string | null,"files": number,"from_org": string,"id": string,"moved_at": string,"moved_by": string | null,"returned_at": string | null,"returned_by": string | null,"seen_at": string | null,"to_org": string,"undone_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"case_title": string,"cases": number,"comment"?: string | null,"files": number,"from_org": string,"id"?: string,"moved_at"?: string,"moved_by"?: string | null,"returned_at"?: string | null,"returned_by"?: string | null,"seen_at"?: string | null,"to_org": string,"undone_at"?: string | null
+                  }
+                  Update: {
+                    "case_id"?: string,"case_title"?: string,"cases"?: number,"comment"?: string | null,"files"?: number,"from_org"?: string,"id"?: string,"moved_at"?: string,"moved_by"?: string | null,"returned_at"?: string | null,"returned_by"?: string | null,"seen_at"?: string | null,"to_org"?: string,"undone_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "case_moves_case_id_fkey"
+      columns: ["case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_moves_from_org_fkey"
+      columns: ["from_org"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "case_moves_to_org_fkey"
+      columns: ["to_org"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"case_participants": {
                   Row: {
                     "added_at": string,"added_by": string | null,"case_id": string,"notify_email": string | null,"role": string,"user_id": string
@@ -757,6 +789,9 @@ isOneToOne: false
 "answer_org_invitation_by_link":
 { Args: { "p_accept": boolean,"p_token": string }; Returns: undefined
                            },
+"apply_case_org_move":
+{ Args: { "p_case": string,"p_from": string,"p_org": string }; Returns: number
+                           },
 "apply_inbox":
 { Args: { "p_cases": (string)[],"p_kind": string,"p_payload": Json,"p_users": (string)[] }; Returns: undefined
                            },
@@ -824,6 +859,11 @@ isOneToOne: false
               "added_by": string,"created_at": string,"event_id": string,"file_id": string,"file_name": string,"mime_type": string,"size_bytes": number,"source": string,"storage_path": string
             }[]
                            },
+"case_moves_out":
+{ Args: { "p_org"?: string }; Returns: {
+              "can_return": boolean,"case_id": string,"case_title": string,"cases": number,"comment": string,"files": number,"from_name": string,"from_org": string,"id": string,"moved_at": string,"moved_by_name": string,"returned_at": string,"returned_by_name": string,"to_name": string,"to_private": boolean,"undone_at": string
+            }[]
+                           },
 "case_people":
 { Args: { "p_case_id": string }; Returns: {
               "avatar_path": string,"display_name": string,"is_erased": boolean,"role": string,"user_id": string
@@ -875,6 +915,9 @@ isOneToOne: false
                            },
 "deliver_inbox":
 { Args: { "p_cases": (string)[],"p_kind": string,"p_payload"?: Json,"p_users": (string)[] }; Returns: undefined
+                           },
+"dismiss_case_move":
+{ Args: { "p_move": string }; Returns: undefined
                            },
 "dismiss_reports":
 { Args: { "p_event": string }; Returns: undefined
@@ -1012,7 +1055,7 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: undefined
                            },
 "move_case_org":
-{ Args: { "p_case": string,"p_org": string }; Returns: undefined
+{ Args: { "p_case": string,"p_comment"?: string,"p_org": string }; Returns: undefined
                            },
 "my_addresses":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1203,6 +1246,9 @@ isOneToOne: false
                            },
 "report_event":
 { Args: { "p_event": string,"p_reason": string }; Returns: undefined
+                           },
+"return_case_move":
+{ Args: { "p_move": string }; Returns: undefined
                            },
 "save_engagement":
 { Args: { "p_ends": string,"p_id": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_user": string,"p_week1_start": string,"p_weeks": number }; Returns: string

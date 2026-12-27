@@ -7,11 +7,12 @@ import { useTranslation } from "react-i18next";
 import { Avatar, BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { HandoverPanel, LeavingCard } from "@/components/handover";
-import { CopyInvitationLink } from "@/components/org-invitations";
+import { CopyInvitationLink, useCaseMoveText } from "@/components/org-invitations";
 import { EngagementStatus, ProposeEngagementCard } from "@/components/planning/engagements";
 import { OrgRelation } from "@/components/org-relation";
 import { LOCALES } from "@orbicase/shared";
 import { PersonName } from "@/components/person-name";
+import { useCaseMoveAction, useCaseMovesOut } from "@/lib/queries";
 import { useSetOrgLocale, useCreateManagedOrg, useEngagements, useMyOrgs, useOrgDirectory, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
 
 /** An organization: what one sees depends on the role there (0061). Admins manage it; others see people and their engagements. */
@@ -22,6 +23,46 @@ export function OrgView() {
   const admin = useMyAdminOrgs(me);
   if (!admin.isSuccess || !me) return <p className={`${PAGE} py-6 text-sm text-zinc-500`}>{t("common.loading")}</p>;
   return admin.data.some((o) => o.id === id) ? <AdminOrgView id={id} me={me} /> : <MemberOrgView id={id} me={me} />;
+}
+
+/** The organization's log of main cases moved out of it (0067); open ones can be moved back. */
+function CaseMovesCard({ org, me }: { org: string; me: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const format = useFormat();
+  const moves = useCaseMovesOut(me, org).data ?? [];
+  const act = useCaseMoveAction();
+  const text = useCaseMoveText();
+  if (moves.length === 0) return null;
+  return (
+    <Card title={t("caseMove.logTitle")} meta={`(${moves.length})`} className="mt-4">
+      <p className="mb-2 text-xs text-zinc-500">{t("caseMove.logHelp")}</p>
+      <ul className="divide-y divide-zinc-100 text-sm">
+        {moves.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            <span className="w-24 shrink-0 text-xs text-zinc-500">{format.date(m.moved_at)}</span>
+            <span className="min-w-0 flex-1">
+              {text(m)}
+              {m.comment && <span className="block text-xs text-zinc-600">{t("caseMove.comment", { comment: m.comment })}</span>}
+              {m.undone_at && <span className="block text-xs text-zinc-500">{t("caseMove.undone")}</span>}
+              {m.returned_at && (
+                <span className="block text-xs text-zinc-500">
+                  {t("caseMove.returned", { who: m.returned_by_name ?? t("common.unknown"), date: format.date(m.returned_at) })}
+                </span>
+              )}
+            </span>
+            {m.can_return && (
+              <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "return" })}
+                className="rounded-md border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-50 disabled:opacity-40">
+                {t("caseMove.returnBack")}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {act.isError && <p className="mt-2 text-xs text-red-600">{errorText(act.error)}</p>}
+    </Card>
+  );
 }
 
 /** For a member who is not admin: what the organization is to me, its people and my engagements there. */
@@ -102,6 +143,7 @@ function AdminOrgView({ id, me }: { id: string; me: string }) {
         {org?.managed_by_org_id && <p className="mt-1 text-sm text-zinc-500">{t("org.managedNote")}</p>}
         {people.isError && <p className="mt-4 text-sm text-red-600">{errorText(people.error)}</p>}
         <LeavingCard org={id} onOpen={setHanding} />
+        <CaseMovesCard org={id} me={me} />
 
         <Card title={t("org.members")} meta={members.length > 0 ? `(${members.length})` : null} className="mt-4">
           <ul className="divide-y divide-zinc-100 text-sm">

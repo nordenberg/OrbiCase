@@ -121,7 +121,8 @@ const INPUT = "w-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-
 
 /**
  * The organization the case belongs to (0054). An owner of a main case can move it with its whole
- * tree; out of a company only its admin can (the database decides). Subcases follow the main case.
+ * tree to any organization they belong to; a move out of a company is logged and its admins are
+ * notified and may take it back within 30 days (0067). Subcases follow the main case.
  */
 function CaseOrgField({ c, me, isOwner }: { c: CaseRow; me: string | null | undefined; isOwner: boolean }) {
   const { t } = useTranslation();
@@ -129,6 +130,7 @@ function CaseOrgField({ c, me, isOwner }: { c: CaseRow; me: string | null | unde
   const orgs = useMyCaseOrgs(me).data ?? [];
   const move = useMoveCaseOrg(c.id);
   const [target, setTarget] = useState<string | null>(null);
+  const [comment, setComment] = useState("");
   const current = orgs.find((o) => o.id === c.owner_org_id);
   if (!current) return null;
   const label = (o: { org_type: string; name: string }) => (o.org_type === "personal" ? t("caseOrg.private") : o.name);
@@ -144,7 +146,7 @@ function CaseOrgField({ c, me, isOwner }: { c: CaseRow; me: string | null | unde
               {orgs.map((o) => <option key={o.id} value={o.id}>{label(o)}</option>)}
             </select>
             {target && (
-              <button type="button" disabled={move.isPending} onClick={() => move.mutate(target, { onSuccess: () => setTarget(null) })}
+              <button type="button" disabled={move.isPending} onClick={() => move.mutate({ org: target, comment }, { onSuccess: () => { setTarget(null); setComment(""); } })}
                 className="shrink-0 rounded-md bg-zinc-800 px-2 py-1 text-xs font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
                 {t("caseOrg.move")}
               </button>
@@ -154,7 +156,13 @@ function CaseOrgField({ c, me, isOwner }: { c: CaseRow; me: string | null | unde
           <span>{label(current)}</span>
         )}
       </Field>
-      {target && <p className="-mt-2 pl-[7rem] text-xs text-zinc-500">{t("caseOrg.moveHelp")}</p>}
+      {target && (
+        <div className="-mt-2 space-y-1 pl-[7rem]">
+          <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500}
+            placeholder={t("caseOrg.comment")} className={INPUT} />
+          <p className="text-xs text-zinc-500">{t("caseOrg.moveHelp")}</p>
+        </div>
+      )}
       {move.isError && <p className="-mt-2 pl-[7rem] text-xs text-red-600">{errorText(move.error)}</p>}
     </>
   );

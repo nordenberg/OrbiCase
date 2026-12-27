@@ -1787,8 +1787,42 @@ export function useMyCaseOrgs(me: string | null | undefined) {
 export function useMoveCaseOrg(caseId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (org: string) => {
-      const { error } = await getSupabase().rpc("move_case_org", { p_case: caseId, p_org: org });
+    mutationFn: async ({ org, comment }: { org: string; comment?: string }) => {
+      const { error } = await getSupabase().rpc("move_case_org", { p_case: caseId, p_org: org, p_comment: comment?.trim() || undefined });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+/** A main case moved out of an organization (0067): the notice to its admins and the org's log. */
+export type CaseMove = {
+  id: string; case_id: string; case_title: string; from_org: string; from_name: string;
+  to_name: string | null; to_private: boolean; moved_by_name: string | null; moved_at: string;
+  comment: string | null; cases: number; files: number; undone_at: string | null;
+  returned_at: string | null; returned_by_name: string | null; can_return: boolean;
+};
+
+/** org = null: my unseen notices across the orgs I administer; an org: its log for the last year. */
+export function useCaseMovesOut(me: string | null | undefined, org: string | null) {
+  return useQuery({
+    queryKey: ["caseMovesOut", me, org],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("case_moves_out", org ? { p_org: org } : {});
+      if (error) throw error;
+      return (data ?? []) as CaseMove[];
+    },
+  });
+}
+
+export function useCaseMoveAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: "return" | "dismiss" }) => {
+      const { error } = action === "return"
+        ? await getSupabase().rpc("return_case_move", { p_move: id })
+        : await getSupabase().rpc("dismiss_case_move", { p_move: id });
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries(),

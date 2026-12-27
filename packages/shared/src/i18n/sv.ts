@@ -559,7 +559,24 @@ export const sv = {
     label: "Organisation",
     private: "Privat",
     move: "Flytta",
-    moveHelp: "Hela ärendet flyttas, med alla underärenden och filer. Ut ur ett företag kan bara dess administratör flytta.",
+    moveHelp: "Hela ärendet flyttas, med alla underärenden och filer. Flyttas det ut ur ett företag får företagets administratörer en notis och kan flytta tillbaka det inom 30 dagar. Ångrar du dig inom ett dygn flyttar du bara tillbaka.",
+    comment: "Kommentar (valfri), t.ex. varför ärendet flyttas",
+  },
+  caseMove: {
+    notice: "{{who}} flyttade ”{{title}}” ({{cases}}, {{files}}) från {{from}} till {{to}}.",
+    cases_one: "{{count}} ärende",
+    cases_other: "{{count}} ärenden",
+    files_one: "{{count}} fil",
+    files_other: "{{count}} filer",
+    private: "privat",
+    comment: "Kommentar: {{comment}}",
+    returnHelp: "Du ser bara rubriken. Du kan flytta tillbaka ärendet till {{org}} till och med {{date}}.",
+    returnBack: "Flytta tillbaka",
+    ok: "Ok",
+    logTitle: "Flyttade ärenden",
+    logHelp: "Huvudärenden som flyttats ut ur organisationen det senaste året. Ett felsteg som rättats inom ett dygn syns här men gav ingen notis.",
+    undone: "Ångrades av personen själv",
+    returned: "Flyttades tillbaka av {{who}} {{date}}",
   },
   engagementNotice: {
     proposal: "{{org}} föreslår ett uppdrag: {{period}}, {{hours}} i veckan.",
@@ -709,6 +726,7 @@ export const sv = {
   },
   // Codes raised by the database (supabase/migrations) and common Postgres errors.
   errors: {
+    move_not_returnable: "Ärendet kan inte längre flyttas tillbaka.",
     already_member: "Personen är redan med i organisationen.",
     address_taken: "Adressen tillhör ett annat konto. Logga in med det kontot för att tacka ja.",
     last_admin: "Organisationen måste ha minst en administratör.",

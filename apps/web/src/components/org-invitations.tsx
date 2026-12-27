@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorText } from "@/lib/i18n";
 import { useErrorText as useErr, useFormat } from "@/lib/i18n";
+import { type CaseMove, useCaseMoveAction, useCaseMovesOut } from "@/lib/queries";
 import { invitationLink, useAnswerOrgInvitation, useEngagementNews, useEngagementRequests, type EngagementRequest, useMarkEngagementSeen, useMe, useMyOrgInvitations, usePlanningChange } from "@/lib/queries";
 
 /**
@@ -16,9 +17,15 @@ export function OrgInvitations({ className = "" }: { className?: string }) {
   const me = useMe().data;
   const invitations = useMyOrgInvitations(me).data ?? [];
   const answer = useAnswerOrgInvitation(me);
-  if (invitations.length === 0) return <EngagementNotices className={className} />;
+  if (invitations.length === 0) return (
+    <div className={`space-y-2 ${className}`}>
+      <CaseMoveNotices />
+      <EngagementNotices />
+    </div>
+  );
   return (
     <div className={`space-y-2 ${className}`}>
+      <CaseMoveNotices />
       <EngagementNotices />
       {invitations.map((v) => (
         <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
@@ -70,6 +77,56 @@ function batches(rows: EngagementRequest[]) {
   const out = new Map<string, EngagementRequest[]>();
   for (const r of rows) out.set(r.batch_id, [...(out.get(r.batch_id) ?? []), r]);
   return [...out.values()].map((all) => ({ r: all[0], all }));
+}
+
+/** One line about a case moved out of an organization (0067), for the notice and the org's log. */
+export function useCaseMoveText() {
+  const { t } = useTranslation();
+  return (m: CaseMove) => t("caseMove.notice", {
+    who: m.moved_by_name ?? t("common.unknown"), title: m.case_title, from: m.from_name,
+    to: m.to_private ? t("caseMove.private") : (m.to_name ?? t("common.unknown")),
+    cases: t("caseMove.cases", { count: m.cases }), files: t("caseMove.files", { count: m.files }),
+  });
+}
+
+/** As an admin: a main case left one of my organizations; I may take it back within 30 days. */
+function CaseMoveNotices() {
+  const { t } = useTranslation();
+  const errorText = useErr();
+  const format = useFormat();
+  const me = useMe().data;
+  const moves = useCaseMovesOut(me, null).data ?? [];
+  const act = useCaseMoveAction();
+  const text = useCaseMoveText();
+  if (moves.length === 0) return null;
+  return (
+    <>
+      {moves.map((m) => (
+        <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1">
+            {text(m)}
+            {m.comment && <span className="block text-zinc-700">{t("caseMove.comment", { comment: m.comment })}</span>}
+            {m.can_return && (
+              <span className="block text-xs text-zinc-600">
+                {t("caseMove.returnHelp", { org: m.from_name, date: format.date(new Date(new Date(m.moved_at).getTime() + 30 * 86400000).toISOString()) })}
+              </span>
+            )}
+          </p>
+          {m.can_return && (
+            <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "return" })}
+              className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40">
+              {t("caseMove.returnBack")}
+            </button>
+          )}
+          <button type="button" disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "dismiss" })}
+            className="text-sm text-zinc-600 hover:text-zinc-900">
+            {t("caseMove.ok")}
+          </button>
+        </div>
+      ))}
+      {act.isError && <p className="text-sm text-red-600">{errorText(act.error)}</p>}
+    </>
+  );
 }
 
 function EngagementNotices({ className = "" }: { className?: string }) {
