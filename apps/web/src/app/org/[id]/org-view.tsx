@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Avatar, BarButton, Card, PAGE } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
+import { HandoverPanel, LeavingCard } from "@/components/handover";
 import { CopyInvitationLink } from "@/components/org-invitations";
 import { ProposeEngagementCard } from "@/components/planning/engagements";
 import { useCreateManagedOrg, useManagedOrgs, useMe, useMyAdminOrgs, useOrgInvite, useOrgPeople, usePhotoUrls, useSetMemberRole } from "@/lib/queries";
@@ -25,23 +26,27 @@ export function OrgView() {
   const urls = usePhotoUrls(members.map((m) => m.avatar_path)).data ?? {};
   const change = useOrgInvite(id);
   const setRole = useSetMemberRole(id);
+  const [handing, setHanding] = useState<string | null>(null);
 
   return (
     <main className={`${PAGE} py-6`}>
         <h1 className="text-xl font-semibold">{org?.name ?? t("org.title")}</h1>
         {org?.managed_by_org_id && <p className="mt-1 text-sm text-zinc-500">{t("org.managedNote")}</p>}
         {people.isError && <p className="mt-4 text-sm text-red-600">{errorText(people.error)}</p>}
+        <LeavingCard org={id} onOpen={setHanding} />
 
         <Card title={t("org.members")} meta={members.length > 0 ? `(${members.length})` : null} className="mt-4">
           <ul className="divide-y divide-zinc-100 text-sm">
             {members.map((m) => {
               const name = m.user_id === me ? t("common.you") : (m.display_name ?? t("common.unknown"));
               return (
-                <li key={m.user_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <li key={m.user_id} className="py-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <Avatar name={name} src={m.avatar_path ? urls[m.avatar_path] : undefined} />
                     <span className="truncate">{name}</span>
                     {m.address && <span className="truncate text-xs text-zinc-500">{m.address}</span>}
+                    {m.leaving && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t("handover.leaving")}</span>}
                   </span>
                   <span className="text-xs text-zinc-500">{t(m.employment === "primary" ? "org.employee" : m.employment === "secondary" ? "org.secondaryEmployee" : "org.customerMember")}</span>
                   {m.role === "owner" ? (
@@ -53,6 +58,13 @@ export function OrgView() {
                       <option value="member">{t("org.roles.member")}</option>
                       <option value="admin">{t("org.roles.admin")}</option>
                     </select>
+                  )}
+                  {handing !== m.user_id && (
+                    <BarButton onClick={() => setHanding(m.user_id)}>{m.leaving ? t("handover.handOver") : t("handover.endShort")}</BarButton>
+                  )}
+                  </div>
+                  {handing === m.user_id && (
+                    <HandoverPanel org={id} user={m.user_id!} name={name} members={members} onClose={() => setHanding(null)} />
                   )}
                 </li>
               );

@@ -441,14 +441,14 @@ isOneToOne: false
                   ]
                 },"organization_members": {
                   Row: {
-                    "is_employee": boolean,"org_id": string,"role": string,"user_id": string
+                    "is_employee": boolean,"leaving_since": string | null,"org_id": string,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "is_employee"?: boolean,"org_id": string,"role"?: string,"user_id": string
+                    "is_employee"?: boolean,"leaving_since"?: string | null,"org_id": string,"role"?: string,"user_id": string
                   }
                   Update: {
-                    "is_employee"?: boolean,"org_id"?: string,"role"?: string,"user_id"?: string
+                    "is_employee"?: boolean,"leaving_since"?: string | null,"org_id"?: string,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -882,6 +882,9 @@ isOneToOne: false
               "day": string,"minutes": number
             }[]
                            },
+"end_membership":
+{ Args: { "p_org": string,"p_user": string }; Returns: number
+                           },
 "engagement_counts":
 { Args: { "e": Omit<Database["public"]['Tables']["engagements"]['Row'], Database["public"]['Tables']["engagements"]['ComputedFields']>,"p_org": string }; Returns: boolean
                            },
@@ -913,8 +916,24 @@ isOneToOne: false
 "find_user_by_email":
 { Args: { "p_email": string }; Returns: string
                            },
+"finish_membership":
+{ Args: { "p_org": string,"p_user": string }; Returns: undefined
+                           },
 "finish_upload":
 { Args: { "p_file": string }; Returns: undefined
+                           },
+"hand_over_case":
+{ Args: { "p_case": string,"p_from": string,"p_org": string,"p_to": string }; Returns: number
+                           },
+"handover_cases":
+{ Args: { "p_org": string,"p_user": string }; Returns: {
+              "case_id": string,"due_date": string,"is_assignee": boolean,"is_sole_owner": boolean,"title": string
+            }[]
+                           },
+"handover_list":
+{ Args: { "p_org": string,"p_user": string }; Returns: {
+              "case_id": string,"due_date": string,"is_assignee": boolean,"is_sole_owner": boolean,"title": string
+            }[]
                            },
 "has_case_access":
 { Args: { "target_case_id": string }; Returns: boolean
@@ -939,6 +958,9 @@ isOneToOne: false
                            },
 "is_system_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"leave_or_mark":
+{ Args: { "p_org": string,"p_user": string }; Returns: number
                            },
 "license_org":
 { Args: { "p_user": string }; Returns: string
@@ -1049,9 +1071,14 @@ isOneToOne: false
 "org_invitation_token":
 { Args: { "p_id": string }; Returns: string
                            },
+"org_leaving":
+{ Args: { "p_org": string }; Returns: {
+              "avatar_path": string,"display_name": string,"ends_on": string,"leaving": boolean,"open_cases": number,"user_id": string
+            }[]
+                           },
 "org_people":
 { Args: { "p_org": string }; Returns: {
-              "address": string,"avatar_path": string,"display_name": string,"employment": string,"expired": boolean,"invitation_id": string,"invited_at": string,"invited_email": string,"role": string,"user_id": string
+              "address": string,"avatar_path": string,"display_name": string,"employment": string,"expired": boolean,"invitation_id": string,"invited_at": string,"invited_email": string,"leaving": boolean,"role": string,"user_id": string
             }[]
                            },
 "own_org":
@@ -1085,6 +1112,9 @@ isOneToOne: false
                            },
 "post_message":
 { Args: { "p_case": string,"p_files"?: (string)[],"p_id": string,"p_json"?: Json,"p_parent"?: string,"p_text": string,"p_visible": (string)[] }; Returns: undefined
+                           },
+"process_ended_engagements":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "project_fields":
 { Args: { "p_project": string }; Returns: Json

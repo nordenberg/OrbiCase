@@ -358,6 +358,16 @@ function SystemLine({ e, me, people }: Ctx & { e: Ev }) {
       ].filter(Boolean).join(", ");
       return <p className="text-xs text-zinc-500">{t("thread.planningUpdate", { who, changes, when: at })}</p>;
     }
+    case "handover": {
+      // Handed over when someone left the organization (0057).
+      const h = (e.metadata ?? {}) as { from?: string; to?: string; assignee?: boolean; owner?: boolean };
+      const what = [h.assignee && t("thread.handoverAssignee"), h.owner && t("thread.handoverOwner")].filter(Boolean).join(" · ");
+      return (
+        <p className="text-xs text-zinc-500">
+          {t("thread.handover", { who, from: nameOf(t, people, h.from ?? null, me), to: nameOf(t, people, h.to ?? null, me), what, when: at })}
+        </p>
+      );
+    }
     case "team_created":
       return <p className="text-xs text-zinc-500">{t("thread.teamCreated", { who, when: at })}</p>;
     case "helper_changed": {

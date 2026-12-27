@@ -1555,7 +1555,7 @@ export function useAnswerOrgInvitation(me: string | null | undefined) {
 }
 
 export type OrgPerson = {
-  user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; employment: "primary" | "secondary" | null;
+  user_id: string | null; display_name: string | null; avatar_path: string | null; role: string; employment: "primary" | "secondary" | null; leaving: boolean | null;
   address: string | null; invitation_id: string | null; invited_email: string | null; invited_at: string | null; expired: boolean | null;
 };
 
@@ -1804,5 +1804,53 @@ export function useMarkEngagementSeen() {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["engagementNews"] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Handover when someone leaves (0057, 3.I)
+// ---------------------------------------------------------------------------
+export type LeavingPerson = { user_id: string; display_name: string | null; avatar_path: string | null; ends_on: string | null; leaving: boolean; open_cases: number };
+export type HandoverCase = { case_id: string; title: string; due_date: string | null; is_assignee: boolean; is_sole_owner: boolean };
+
+export function useOrgLeaving(org: string) {
+  return useQuery({
+    queryKey: ["orgLeaving", org],
+    enabled: Boolean(org),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("org_leaving", { p_org: org });
+      if (error) throw error;
+      return (data ?? []) as LeavingPerson[];
+    },
+  });
+}
+
+export function useHandoverCases(org: string, user: string) {
+  return useQuery({
+    queryKey: ["handover", org, user],
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc("handover_cases", { p_org: org, p_user: user });
+      if (error) throw error;
+      return (data ?? []) as HandoverCase[];
+    },
+  });
+}
+
+export function useHandover(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (op: { kind: "end"; user: string } | { kind: "case"; caseId: string; from: string; to: string }) => {
+      const sb = getSupabase();
+      const { data, error } = op.kind === "end"
+        ? await sb.rpc("end_membership", { p_org: org, p_user: op.user })
+        : await sb.rpc("hand_over_case", { p_org: org, p_case: op.caseId, p_from: op.from, p_to: op.to });
+      if (error) throw error;
+      return data as number;
+    },
+    onSettled: () => {
+      for (const key of ["handover", "orgLeaving", "orgPeople", "teamLoad", "planningLoad", "inbox"]) {
+        void qc.invalidateQueries({ queryKey: [key] });
+      }
+    },
   });
 }

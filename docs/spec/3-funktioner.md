@@ -336,6 +336,7 @@ En tidpool **är ett ärende** (allt är ett ärende) med flaggan `cases.is_time
 - Når ett uppdrag sitt slutdatum utan att listan är tom: tiden upphör (planeras inte längre), men medlemskapet ligger kvar i läget **avslutas** – personen kan inte få nya ärenden – tills överlämningen är klar. Kundens admin får notis i förväg (t.ex. 14 dagar före slutdatum) med listan och ärendena markeras i teamplaneringen.
 - Efter avslut upphör all åtkomst till organisationens ärenden; kunden kan välja att ha kvar personen som gäst i enskilda ärenden. (Bekräftat 2026-12-27.)
 - Varje överlämning skrivs i ärendets tråd och i `audit_log`.
+- Byggt i `0057`: Organisation → Medlemmar → **Avsluta** visar listan; admin väljer ny person per ärende eller samma för alla. Ensam ägare → den nya blir ägare; ansvarig → den nya blir ansvarig. Ett uppdrag som tas bort i förtid, eller når sitt slutdatum (workern kontrollerar en gång i timmen), startar samma avslut för den som kom in genom uppdraget. Kortet **Slutar snart** visar vilka som avslutas och vilkas uppdrag slutar inom 14 dagar, med antal ärenden att lämna över. Vid avslut tas personens deltagande i organisationens ärenden bort och uppdragstiden upphör. Kvar: mejlnotis 14 dagar före (Postmark), markering i teamplaneringen, behålla personen som gäst i enskilda ärenden.
 
 **Söka personer**
 - Ingen global personsökning. Man söker bland dem man delar organisation eller ärende med; en ny person hittas med **exakt e-postadress**. Träffar visar foto, namn och organisation.

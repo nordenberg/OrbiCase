@@ -1,4 +1,5 @@
-// apps/worker – asynchronous work outside requests (section 2, principle 2). Today: notifications.
+// apps/worker – asynchronous work outside requests (section 2, principle 2). Today: notifications and
+// engagements that have reached their end date (0057, at most once an hour).
 // Run: pnpm worker (reads SUPABASE_DB_URL from the root .env). Hosting is not decided yet (section 4).
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,6 +23,8 @@ const local = /@(localhost|127\.0\.0\.1)[:/]/.test(DB_URL);
 const pool = new pg.Pool({ connectionString: DB_URL, max: 4, ssl: local ? false : { rejectUnauthorized: false } });
 const mailer = fileMailer(fileURLToPath(new URL("../.mail/", import.meta.url)));
 
+const ENDED_EVERY_MS = 60 * 60 * 1000;
+let endedAt = 0;
 let running = true;
 const stop = () => { running = false; };
 process.on("SIGINT", stop);
@@ -33,6 +36,11 @@ while (running) {
     const expanded = await expandOutbox(pool);
     const sent = await sendDue(pool, mailer, { appUrl: APP_URL });
     if (expanded || sent) console.log(`[worker] outbox ${expanded}, emails ${sent}`);
+    if (Date.now() - endedAt > ENDED_EVERY_MS) {
+      endedAt = Date.now();
+      const { rows } = await pool.query<{ n: number }>("select public.process_ended_engagements() as n");
+      if (rows[0]?.n) console.log(`[worker] ended engagements ${rows[0].n}`);
+    }
   } catch (e) {
     console.error("[worker] round failed:", e instanceof Error ? e.message : e);
   }

@@ -40,7 +40,7 @@ Status kontrollerad mot `supabase/migrations/` 2026-12-21.
 - [x] Anställd i flera företag (`0053`): huvudarbetsgivare och licens väljs av personen; sekundär arbetsgivare utan planering eller med egen tid utöver huvudtiden.
 - [x] Ärendets organisation (`0054`): välj vid nytt ärende (senast använda som standard), flytta ett huvudärende med hela trädet; ut ur ett företag bara av dess admin.
 - [x] Uppdrag som väg in hos kunden (4b, `0056`): medlemskapet (inte anställd) skapas när uppdraget godkänns; kunden föreslår med e-post; adressen hos kunden i uppdraget; notis i inkorgen. Förvaltade kundorganisationer för kunder utanför systemet. Samma uppdrag ger delad tid hos en sekundär arbetsgivare. Kvar: medlemskapet upphör med perioden (steg 5), mejlnotis (Postmark), föra över till kundens riktiga organisation.
-- [ ] Överlämning vid avslut: lista över pågående ärenden där personen är ansvarig eller ensam ägare, flytt per ärende, läget "avslutas", notis före slutdatum.
+- [x] Överlämning vid avslut (`0057`): lista över pågående ärenden där personen är ansvarig eller ensam ägare, flytt per ärende eller alla, läget "avslutas", uppdrag som slutar startar avslutet (workern), kortet Slutar snart. Kvar: mejlnotis före slutdatum (Postmark), markering i teamplaneringen, behålla som gäst.
 - [x] Personväljare med foto, egen organisation och etikett mot ärendets organisation (`0049`), i alla personval. Kvar: söka fram personer som ännu inte finns i listan (exakt e-post vid inbjudan).
 
 **Nästa (beslut 2026-12-21, i den här ordningen)**
