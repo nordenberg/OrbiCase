@@ -80,11 +80,9 @@ select is(pg_temp.kind('00000000-0000-0000-0000-0000000043a2', 'boss@konsult43.s
 select is(pg_temp.try($$ select save_engagement(null, '00000000-0000-0000-0000-0000000043a2', '00000000-0000-0000-0000-0000000043f3',
                           '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'forbidden',
     'An organization cannot be named directly by id');
-select is(pg_temp.try($$ select propose_engagements(null, array['00000000-0000-0000-0000-0000000043a2'::uuid], null, 'ny@gmail.com', false, null,
-                          '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'customer_unknown',
+select is(pg_temp.try($$ select propose_engagements(null, null, 'ny@gmail.com', false, null, (select jsonb_agg(jsonb_build_object('user', u, 'starts', '2027-03-01'::date, 'ends', null::date, 'weeks', 1, 'week1_start', '2027-03-01'::date, 'minutes', to_jsonb(array[0,480,0,0,0,0,0]))) from unnest(array['00000000-0000-0000-0000-0000000043a2'::uuid]::uuid[]) u)) $$), 'customer_unknown',
     'Nothing to propose to for an unknown customer');
-select is(pg_temp.try($$ insert into ids select 'e', propose_engagements(null, array['00000000-0000-0000-0000-0000000043a2'::uuid], null, 'kadm@kund43.se', false, null,
-                          '2027-03-01', null, 1, '2027-03-01', array[0,480,0,0,0,0,0]) $$), 'ok',
+select is(pg_temp.try($$ insert into ids select 'e', propose_engagements(null, null, 'kadm@kund43.se', false, null, (select jsonb_agg(jsonb_build_object('user', u, 'starts', '2027-03-01'::date, 'ends', null::date, 'weeks', 1, 'week1_start', '2027-03-01'::date, 'minutes', to_jsonb(array[0,480,0,0,0,0,0]))) from unnest(array['00000000-0000-0000-0000-0000000043a2'::uuid]::uuid[]) u)) $$), 'ok',
     'The consultant proposes to the customer by the contact''s address');
 select is((select string_agg(name || ':' || kind || ':' || coalesce(waiting, '-'), ',') from my_orgs()),
     'Konsult43:primary:-,Kund43:proposal:them', 'My organizations: the employer and the proposal waiting for the customer');

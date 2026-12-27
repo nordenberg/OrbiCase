@@ -939,8 +939,8 @@ type PlanningChange =
       name?: string | null; onlyName?: boolean }
   | { op: "proposeByEmail"; org: string; email: string; starts: string; ends: string | null;
       weeks: number; week1Start: string; minutes: number[] }
-  | { op: "proposeEngagements"; lender: string | null; users: string[]; org: string | null; email: string | null; adminContact: boolean; name: string | null;
-      starts: string; ends: string | null; weeks: number; week1Start: string; minutes: number[] }
+  | { op: "proposeEngagements"; lender: string | null; org: string | null; email: string | null; adminContact: boolean; name: string | null;
+      rows: { user: string; starts: string; ends: string | null; weeks: number; week1_start: string; minutes: number[] }[] }
   | { op: "acceptMany"; ids: string[] }
   | { op: "removeMany"; ids: string[] }
   | { op: "acceptEngagement"; id: string }
@@ -990,9 +990,8 @@ export function usePlanningChange() {
             p_org: c.org, p_email: c.email, p_starts: c.starts, p_ends: c.ends as string,
             p_weeks: c.weeks, p_week1_start: c.week1Start, p_minutes: c.minutes })
         : c.op === "proposeEngagements" ? await s.rpc("propose_engagements", {
-            p_lender: c.lender as string, p_users: c.users, p_org: c.org as string, p_email: c.email as string,
-            p_admin_contact: c.adminContact, p_name: c.name as string, p_starts: c.starts, p_ends: c.ends as string, p_weeks: c.weeks,
-            p_week1_start: c.week1Start, p_minutes: c.minutes })
+            p_lender: c.lender as string, p_org: c.org as string, p_email: c.email as string,
+            p_admin_contact: c.adminContact, p_name: c.name as string, p_rows: c.rows })
         : c.op === "acceptMany" ? await eachEngagement("accept_engagement", c.ids)
         : c.op === "removeMany" ? await eachEngagement("remove_engagement", c.ids)
         : c.op === "acceptEngagement" ? await s.rpc("accept_engagement", { p_id: c.id })

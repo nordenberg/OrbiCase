@@ -1172,7 +1172,7 @@ isOneToOne: false
 { Args: { "p_email": string,"p_ends": string,"p_minutes": (number)[],"p_org": string,"p_starts": string,"p_week1_start": string,"p_weeks": number }; Returns: string
                            },
 "propose_engagements":
-{ Args: { "p_admin_contact": boolean,"p_email": string,"p_ends": string,"p_lender": string,"p_minutes": (number)[],"p_name": string,"p_org": string,"p_starts": string,"p_users": (string)[],"p_week1_start": string,"p_weeks": number }; Returns: string
+{ Args: { "p_admin_contact": boolean,"p_email": string,"p_lender": string,"p_name": string,"p_org": string,"p_rows": Json }; Returns: string
                            },
 "purge_event":
 { Args: { "p_event": string,"p_reason"?: string }; Returns: undefined
