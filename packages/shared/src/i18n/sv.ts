@@ -579,6 +579,7 @@ export const sv = {
   lending: {
     title: "Uppdrag",
     myTitle: "Mina uppdrag",
+    starLegend: "* Kunden använder inte systemet – organisationen förvaltas av er arbetsgivare.",
     myHelp: "Dina uppdrag hos kunder. Här föreslår du uppdrag för dig själv – uppdrag för teamet görs i teamplaneringen.",
     name: "Namn på uppdraget (valfritt)",
     namePlaceholder: "t.ex. Nytt intranät",

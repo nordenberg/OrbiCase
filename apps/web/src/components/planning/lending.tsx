@@ -14,6 +14,9 @@ import { CreateCustomerOrg, EngagementForm, EngagementRow, FoundCustomer, NEW_CU
 
 type Person = { user_id: string; name: string };
 
+/** A customer outside the system (a customer organization someone manages, 0056) gets a star: "Iustum*". */
+export const customerName = (name: string, managed: boolean) => (managed ? `${name}*` : name);
+
 /**
  * Engagements from the lending side (0063): "Lending from Ecrucial AB" – an organization I am
  * admin of (its own people), or myself. One or more consultants at once, to a known customer or
@@ -42,6 +45,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
   const ids = new Set(consultants.map((p) => p.user_id));
   const q = useEngagements(lender ? {} : { user: me });
   const rows = (q.data ?? []).filter((e) => ids.has(e.user_id) && e.org_id !== lender);
+  const managed = new Set((useLendingCustomers(lender).data ?? []).filter((c) => c.managed).map((c) => c.id));
   const byCustomer = new Map<string, { name: string; rows: Engagement[] }>();
   for (const e of rows) {
     const g = byCustomer.get(e.org_id) ?? { name: e.org_name, rows: [] };
@@ -75,7 +79,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
       {q.isSuccess && rows.length === 0 && !adding && <p className="mt-3 text-sm text-zinc-500">{t("planning.noEngagements")}</p>}
       {[...byCustomer.entries()].map(([org, g]) => (
         <div key={org} className="mt-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">{g.name}</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">{customerName(g.name, managed.has(org))}</h3>
           <ul className="divide-y divide-zinc-200 text-sm">
             {g.rows.map((e) => (
               <li key={e.id} className="py-2">
@@ -87,6 +91,7 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
           </ul>
         </div>
       ))}
+      {[...byCustomer.keys()].some((o) => managed.has(o)) && <p className="mt-3 text-xs text-zinc-500">{t("lending.starLegend")}</p>}
     </Card>
   );
 }
@@ -157,7 +162,7 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
         <label className={label}>
           <span className={cap}>{t("planning.customer")}</span>
           <select value={customer} onChange={(e) => { setCustomer(e.target.value); setFound(null); }} className={INPUT}>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {customers.map((c) => <option key={c.id} value={c.id}>{customerName(c.name, c.managed)}</option>)}
             {customerRaw && customerRaw !== NEW_CUSTOMER && !customers.some((c) => c.id === customerRaw) && <option value={customerRaw}>…</option>}
             <option value={NEW_CUSTOMER}>{t("newCustomer.option")}</option>
           </select>

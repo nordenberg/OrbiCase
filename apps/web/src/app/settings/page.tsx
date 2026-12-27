@@ -108,7 +108,7 @@ export default function SettingsPage() {
                 <li key={`${o.kind}:${o.id}`} className="flex flex-wrap items-baseline gap-x-2 py-2 text-sm">
                   {o.kind === "proposal"
                     ? <span className="font-medium">{o.name}</span>
-                    : <Link href={`/org/${o.id}`} className="font-medium text-sky-700 hover:underline">{o.name}</Link>}
+                    : <Link href={`/org/${o.id}`} className="font-medium text-sky-700 hover:underline">{o.kind === "managed" ? `${o.name}*` : o.name}</Link>}
                   <OrgRelation org={o} />
                 </li>
               ))}

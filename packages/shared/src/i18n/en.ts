@@ -580,6 +580,7 @@ export const en: Messages = {
   lending: {
     title: "Engagements",
     myTitle: "My engagements",
+    starLegend: "* The customer does not use the system – the organization is managed by your employer.",
     myHelp: "Your engagements with customers. Here you propose engagements for yourself – the team’s are made in the team planning.",
     name: "Name of the engagement (optional)",
     namePlaceholder: "e.g. New intranet",
