@@ -10,7 +10,6 @@ import { AddressesCard } from "@/components/addresses-card";
 import { EmployersCard } from "@/components/employers-card";
 import { Card, PAGE } from "@/components/ui";
 import { OrgRelation } from "@/components/org-relation";
-import { FocusFactorField } from "@/components/focus-factor";
 import { browserLanguages, setLocale, useErrorText } from "@/lib/i18n";
 import {
   NOTIFY_MODES, useMe, useMyOrgs, useMyLocale, useNotifyMode, usePlanningEnabled, useSaveLocale, useSaveNotifyMode,
@@ -96,7 +95,6 @@ export default function SettingsPage() {
               {t("settings.planningOn")}
             </label>
           )}
-          <FocusFactorField me={me} />
           {(planning.isError || savePlanning.isError) && (
             <p className="mt-2 text-sm text-red-600">{errorText(planning.error ?? savePlanning.error)}</p>
           )}

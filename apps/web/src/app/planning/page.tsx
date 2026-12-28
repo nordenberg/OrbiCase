@@ -14,6 +14,7 @@ import { EngagementsCard } from "@/components/planning/engagements";
 import { LoadCard, WEEKS_AHEAD } from "@/components/planning/load";
 import { customerName, LendingCard } from "@/components/planning/lending";
 import { BarButton, Card, PAGE } from "@/components/ui";
+import { FocusFactorField } from "@/components/focus-factor";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import {
   useAvailability, useDaysOff, useEngagements, useMe, useMyPlanningOrgs, useOrgDaysOff, usePlanningChange, usePlanningEnabled,
@@ -253,6 +254,7 @@ function ScheduleForm({ user, saved }: { user: string; saved: NonNullable<Return
     change.mutate({ op: "cycle", user, weeks: cycle.weeks, week1Start: mondayOf(cycle.week1), minutes });
   }
 
+  const me = useMe().data;
   return (
     <Card title={t("planning.schedule")}>
       <p className="text-sm text-zinc-500">{t("planning.scheduleHelp")}</p>
@@ -267,6 +269,8 @@ function ScheduleForm({ user, saved }: { user: string; saved: NonNullable<Return
           {change.isError && <span className="text-sm text-red-600">{errorText(change.error)}</span>}
         </div>
       </form>
+      {/* The focus factor belongs with the schedule (decision 2026-12-28); only the person sets their own. */}
+      {user === me && <div className="mt-4 border-t border-zinc-100"><FocusFactorField me={me} /></div>}
     </Card>
   );
 }

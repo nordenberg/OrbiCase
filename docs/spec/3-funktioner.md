@@ -226,7 +226,7 @@ Ersätter kundernas projektplan i Excel: fördela tid i projekt så att deadline
 - **En dag** = cykelns timmar → 0 på helgdag om inte organisationen säger annat → högst organisationens dag → högst personens dag; en justering ersätter allt. `availability(person, från, till)` ger det dag för dag med orsak.
 
 **2. Effektivitetsfaktor**
-- `user_preferences.focus_factor`, standard 0,70 (Scrum focus factor). Ställs in av personen under Inställningar → Planering i procent (10–100 %), med en ⓘ som förklarar vad den är, hur den används och ett exempel (beslut 2026-12-28).
+- `user_preferences.focus_factor`, standard 0,70 (Scrum focus factor). Ställs in av personen själv (inte av admin) i kortet Schema på planeringssidan i procent (10–100 %), med en ⓘ som förklarar vad den är, hur den används och ett exempel (beslut 2026-12-28).
 - Effektiv kapacitet = tillgänglig tid × faktor. 40 h i kalendern → 28 h effektivt. UI visar båda talen.
 - Alla uppskattningar (`remaining_minutes`, tidpooler) anges i **effektiva timmar**; faktorn används bara på kalendersidan.
 - Senare ev. faktor per organisation (konsult hos flera kunder).
