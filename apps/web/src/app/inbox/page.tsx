@@ -10,6 +10,7 @@ import {
   type InboxItem, type InboxNode, type InboxSort, type InboxView,
 } from "@orbicase/shared";
 import { OrgInvitations } from "@/components/org-invitations";
+import { DateField } from "@/components/date-field";
 import { AppHeader } from "@/components/app-header";
 import { RemainingHours, Summary } from "@/components/planning/load";
 import { DueDate, PAGE, StatusBadge } from "@/components/ui";
@@ -260,9 +261,9 @@ export default function InboxPage() {
               className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900"
             />
             {/* Enter in any of the fields creates the case; Tab moves to the next one. */}
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} onKeyDown={submitOnEnter}
-              aria-label={t("inbox.newDeadline")} title={t("inbox.newDeadline")}
-              className="w-36 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm outline-none focus:border-zinc-900" />
+            {/* One tab stop, and a calendar with week numbers (not the browser's date input). */}
+            <DateField value={due} onChange={setDue} onKeyDown={submitOnEnter} label={t("inbox.newDeadline")}
+              className="w-32 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm tabular-nums outline-none focus:border-zinc-900" />
             <label className={`flex w-20 items-center rounded-lg border bg-white pr-2 text-sm focus-within:border-zinc-900 ${minutes === undefined ? "border-red-400" : "border-zinc-300"}`}
               title={t("inbox.newRemaining")}>
               <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} onKeyDown={submitOnEnter}

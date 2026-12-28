@@ -570,6 +570,13 @@ export const en: Messages = {
     changeInPlanning: "Change in planning →",
     notMember: "You are not a member of this organization.",
   },
+  dateField: {
+    week: "Wk",
+    previous: "Previous month",
+    next: "Next month",
+    today: "Today",
+    clear: "No date",
+  },
   caseOrg: {
     label: "Organization",
     private: "Private",

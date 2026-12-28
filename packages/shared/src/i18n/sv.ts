@@ -569,6 +569,13 @@ export const sv = {
     changeInPlanning: "Ändra i planeringen →",
     notMember: "Du är inte med i den här organisationen.",
   },
+  dateField: {
+    week: "v.",
+    previous: "Föregående månad",
+    next: "Nästa månad",
+    today: "I dag",
+    clear: "Inget datum",
+  },
   caseOrg: {
     label: "Organisation",
     private: "Privat",
