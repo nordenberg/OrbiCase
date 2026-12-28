@@ -59,7 +59,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.7.0  # pinned: "latest" asks the GitHub API and fails at its rate limit; keep in step with package.json
       - name: Start a local Supabase (applies every migration)
