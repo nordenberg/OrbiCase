@@ -216,7 +216,7 @@ function useViewState(orgId: string) {
  * A person's hours in a week; red with what is short in parentheses when the person's time that
  * week does not suffice (decision 2026-12-26), like the inbox's "10 (−2)".
  */
-function WeekHours({ minutes, margin }: { minutes: number; margin?: number }) {
+export function WeekHours({ minutes, margin }: { minutes: number; margin?: number }) {
   const format = useFormat();
   if (!minutes) return <td className="px-1" />;
   const short = margin !== undefined && margin < 0;
@@ -242,7 +242,7 @@ function weekOf(due: string | null, weeks: string[]): number {
  * The lowest margin on the deadline days of the cases in one week's cell (decision 2026-12-26):
  * red only when one of those deadlines does not fit, not because of another day of the week.
  */
-function cellMargins(rows: TeamLoadRow[], weeks: string[], marginOf: Map<string, number>): (number | undefined)[] {
+export function cellMargins(rows: { case_id: string; due_date: string | null }[], weeks: string[], marginOf: Map<string, number>): (number | undefined)[] {
   const out: (number | undefined)[] = weeks.map(() => undefined);
   for (const r of rows) {
     const i = weekOf(r.due_date, weeks);
@@ -445,11 +445,11 @@ function ProjectRows({ projects, people, weeks, view }: { projects: Project[]; p
   );
 }
 
-function signed(format: ReturnType<typeof useFormat>, m: number) {
+export function signed(format: ReturnType<typeof useFormat>, m: number) {
   return m < 0 ? `−${format.hoursUp(-m)}` : `+${format.hoursDown(m)}`;
 }
 
-function Margin({ minutes }: { minutes: number }) {
+export function Margin({ minutes }: { minutes: number }) {
   const format = useFormat();
   return (
     <span className={`inline-block min-w-10 rounded px-1 text-xs font-medium tabular-nums ${
