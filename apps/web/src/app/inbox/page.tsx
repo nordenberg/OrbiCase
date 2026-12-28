@@ -147,7 +147,7 @@ export default function InboxPage() {
   }
 
   // A date field does not always submit its form on Enter: do it here, the same for all fields.
-  function submitOnEnter(e: ReactKeyboardEvent<HTMLInputElement>) {
+  function submitOnEnter(e: ReactKeyboardEvent<HTMLInputElement | HTMLButtonElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     e.currentTarget.form?.requestSubmit();
@@ -261,9 +261,9 @@ export default function InboxPage() {
               className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900"
             />
             {/* Enter in any of the fields creates the case; Tab moves to the next one. */}
-            {/* One tab stop, and a calendar with week numbers (not the browser's date input). */}
+            {/* One tab stop – the picker itself – and a calendar with week numbers. */}
             <DateField value={due} onChange={setDue} onKeyDown={submitOnEnter} label={t("inbox.newDeadline")}
-              className="w-32 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm tabular-nums outline-none focus:border-zinc-900" />
+              className="w-36 rounded-lg border border-zinc-300 bg-white px-2 py-2 text-sm outline-none focus:border-zinc-900" />
             <label className={`flex w-20 items-center rounded-lg border bg-white pr-2 text-sm focus-within:border-zinc-900 ${minutes === undefined ? "border-red-400" : "border-zinc-300"}`}
               title={t("inbox.newRemaining")}>
               <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} onKeyDown={submitOnEnter}

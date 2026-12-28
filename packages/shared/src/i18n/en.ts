@@ -584,6 +584,7 @@ export const en: Messages = {
   },
   dateField: {
     week: "Wk",
+    none: "No date",
     previous: "Previous month",
     next: "Next month",
     today: "Today",

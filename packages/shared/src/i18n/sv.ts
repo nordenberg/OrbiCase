@@ -583,6 +583,7 @@ export const sv = {
   },
   dateField: {
     week: "v.",
+    none: "Inget datum",
     previous: "Föregående månad",
     next: "Nästa månad",
     today: "I dag",
