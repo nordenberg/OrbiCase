@@ -615,6 +615,32 @@ export function useSavePlanningEnabled(me: string | null | undefined) {
   });
 }
 
+/** My focus factor (0–1): the share of the scheduled time planning counts as effective (3.H.2). */
+export function useFocusFactor(me: string | null | undefined) {
+  return useQuery({
+    queryKey: ["focusFactor", me],
+    enabled: Boolean(me),
+    queryFn: async () => {
+      const { data, error } = await getSupabase().from("user_preferences").select("focus_factor").eq("user_id", me!).single();
+      if (error) throw error;
+      return Number(data.focus_factor);
+    },
+  });
+}
+
+export function useSaveFocusFactor(me: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (factor: number) => {
+      const { error } = await getSupabase().from("user_preferences").update({ focus_factor: factor }).eq("user_id", me!);
+      if (error) throw error;
+    },
+    onMutate: (factor) => qc.setQueryData(["focusFactor", me], factor),
+    // The whole planning is counted with it: fetch it again.
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
 export type MyLocale = { chosen: string | null; orgDefault: string | null };
 
 export function useMyLocale(me: string | null | undefined) {

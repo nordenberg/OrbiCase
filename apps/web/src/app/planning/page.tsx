@@ -443,6 +443,7 @@ function WeeksAhead({ user }: { user: string }) {
   const sample = q.data?.find((d) => d.minutes > 0);
   const factor = sample ? Math.round((sample.effective / sample.minutes) * 100) : 70;
   const [open, setOpen] = useState<string | null>(null);
+  const today = todayIso();
 
   return (
     <Card title={t("planning.weeksAhead")} padding="none">
@@ -464,14 +465,17 @@ function WeeksAhead({ user }: { user: string }) {
                   <button
                     key={d.day}
                     type="button"
-                    title={dayReason(t, d) || t("planning.adjustHint")}
+                    title={[d.day === today ? t("dateField.today") : "", dayReason(t, d) || t("planning.adjustHint")].filter(Boolean).join(" – ")}
+                    aria-current={d.day === today ? "date" : undefined}
                     onClick={() => setOpen(open === d.day ? null : d.day)}
-                    className={`rounded px-0.5 py-1 hover:ring-1 hover:ring-zinc-400 ${open === d.day ? "ring-2 ring-zinc-900" : ""} ${
+                    className={`rounded px-0.5 py-1 hover:ring-1 hover:ring-zinc-400 ${open === d.day ? "ring-2 ring-zinc-900" : d.day === today ? "ring-2 ring-blue-500" : ""} ${d.day < today ? "opacity-40" : ""} ${
                       d.reason === "adjusted" ? "bg-sky-100 font-medium text-sky-900"
                         : d.reason ? "bg-amber-50 text-amber-900" : d.minutes === 0 ? "text-zinc-400" : "bg-zinc-50"}`}
                   >
                     <div>{format.weekday(d.day)} {Number(d.day.slice(8))}</div>
                     <div className="tabular-nums">{d.minutes ? format.hours(d.minutes) : "–"}</div>
+                    {/* Today stands out: a blue frame and the word (decision 2026-12-28); passed days are faded. */}
+                    {d.day === today && <div className="text-[10px] font-semibold uppercase leading-tight text-blue-700">{t("dateField.today")}</div>}
                   </button>
                 ))}
               </div>

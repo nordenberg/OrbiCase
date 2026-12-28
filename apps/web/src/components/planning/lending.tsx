@@ -78,7 +78,19 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
           onDone={() => setAdding(false)} />
       )}
       {q.isSuccess && rows.length === 0 && !adding && <p className="mt-3 text-sm text-zinc-500">{t("planning.noEngagements")}</p>}
-      {[...byCustomer.entries()].map(([org, g]) => (
+      {/* On My engagements the customer is on the engagement's own line, with its status – no heading, no gap. */}
+      {myself && rows.length > 0 && (
+        <ul className="mt-2 divide-y divide-zinc-200 text-sm">
+          {rows.map((e) => (
+            <li key={e.id} className="py-2">
+              {editing === e.id
+                ? <EngagementForm engagement={e} user={e.user_id} org={e.org_id} onDone={() => setEditing(null)} />
+                : <EngagementRow e={e} who={customerName(e.org_name, managed.has(e.org_id))} onEdit={() => setEditing(e.id)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!myself && [...byCustomer.entries()].map(([org, g]) => (
         <div key={org} className="mt-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">{customerName(g.name, managed.has(org))}</h3>
           <ul className="divide-y divide-zinc-200 text-sm">

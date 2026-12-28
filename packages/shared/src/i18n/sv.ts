@@ -569,6 +569,18 @@ export const sv = {
     changeInPlanning: "Ändra i planeringen →",
     notMember: "Du är inte med i den här organisationen.",
   },
+  focus: {
+    label: "Fokusfaktor",
+    short: "En arbetsdag på 8 h räknas som {{hours}} h för ärenden.",
+    invalid: "Ange ett tal mellan 10 och 100.",
+    infoButton: "Vad är fokusfaktor?",
+    infoTitle: "Fokusfaktor",
+    what: "Fokusfaktorn är hur stor del av din arbetstid som faktiskt går till ärenden. Resten går till möten, mejl, frågor från kollegor, avbrott och pauser – sådant som inte står i något ärende men ändå tar tid.",
+    how: "Planeringen räknar din tid som schemat gånger fokusfaktorn. Det gäller all tid: marginaler, ledig tid, belastning och uppdragens tid. De timmar du skriver in i ärendena (tid kvar) räknas som de är. Ändrar du faktorn räknas planeringen om direkt.",
+    exampleTitle: "Exempel",
+    example: "Du jobbar 8 h om dagen och har fokusfaktor 70 %. Då räknas 8 × 0,7 = 5,6 h per dag för ärenden, 28 h på en vecka om 40 h. Ett ärende med 10 h kvar tar alltså knappt två arbetsdagar, inte en och en kvarts.",
+    tip: "70 % är en vanlig utgångspunkt (Scrum). Hinner du oftast mer än planeringen säger – höj den. Hinner du oftast mindre – sänk den.",
+  },
   dateField: {
     week: "v.",
     previous: "Föregående månad",

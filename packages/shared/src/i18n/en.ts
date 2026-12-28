@@ -570,6 +570,18 @@ export const en: Messages = {
     changeInPlanning: "Change in planning →",
     notMember: "You are not a member of this organization.",
   },
+  focus: {
+    label: "Focus factor",
+    short: "A working day of 8 h counts as {{hours}} h for cases.",
+    invalid: "Enter a number between 10 and 100.",
+    infoButton: "What is the focus factor?",
+    infoTitle: "Focus factor",
+    what: "The focus factor is how much of your working time actually goes to cases. The rest goes to meetings, email, questions from colleagues, interruptions and breaks – things that are in no case but still take time.",
+    how: "Planning counts your time as the schedule times the focus factor. That applies to all time: margins, free time, load and the engagements' time. The hours you enter in cases (time left) count as they are. Change the factor and planning is recounted at once.",
+    exampleTitle: "Example",
+    example: "You work 8 h a day with a focus factor of 70 %. Then 8 × 0.7 = 5.6 h a day count for cases, 28 h in a 40 h week. A case with 10 h left therefore takes almost two working days, not one and a quarter.",
+    tip: "70 % is a common starting point (Scrum). If you usually get more done than planning says – raise it. If you usually get less done – lower it.",
+  },
   dateField: {
     week: "Wk",
     previous: "Previous month",
