@@ -1022,8 +1022,10 @@ export type Engagement = Omit<Database["public"]["Functions"]["engagements_for"]
 export type PlanningTimeRow = Omit<Database["public"]["Functions"]["planning_time"]["Returns"][number], "org_id" | "engagement_id" | "wanted"> & {
   org_id: string | null; engagement_id: string | null; wanted: number | null;
 };
-export type PlanningLoadRow = Omit<Database["public"]["Functions"]["planning_load"]["Returns"][number], "title" | "pool_org" | "due_date" | "start_date" | "priority"> & {
+export type PlanningLoadRow = Omit<Database["public"]["Functions"]["planning_load"]["Returns"][number],
+  "title" | "pool_org" | "due_date" | "start_date" | "priority" | "owner_org_name" | "project_id" | "project_title"> & {
   title: string | null; pool_org: string | null; due_date: string | null; start_date: string | null; priority: number | null;
+  owner_org_name: string | null; project_id: string | null; project_title: string | null;
 };
 export type PlanningPerson = Omit<Database["public"]["Functions"]["planning_people"]["Returns"][number], "display_name"> & { display_name: string | null };
 

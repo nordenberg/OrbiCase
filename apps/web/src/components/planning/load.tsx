@@ -3,12 +3,12 @@
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { addDays, FREE_POOL, freeBy, hoursByWeek, isoWeek, lowestMargin, mondayOf, weekStarts, type MarginRow, type PoolPlan } from "@orbicase/shared";
+import { addDays, FREE_POOL, freeBy, hoursByWeek, isoWeek, lowestMargin, mondayOf, weeklyMargins, weekStarts, type MarginRow, type PoolPlan } from "@orbicase/shared";
 import { Card } from "@/components/ui";
 import { useErrorText, useFormat } from "@/lib/i18n";
 import { usePlan, WEEKS_AHEAD } from "@/lib/planning";
 import type { PlanningLoadRow } from "@/lib/queries";
-import { cellMargins, Margin as WeekMargin, WeekHours } from "./team";
+import { cellMargins, Margin as WeekMargin, signed, WeekHours } from "./team";
 
 export { WEEKS_AHEAD } from "@/lib/planning";
 const FREE_DAYS = 14; // "free the coming two weeks"
@@ -77,50 +77,41 @@ function Overview({ plans, today }: { plans: PoolPlan[]; today: string }) {
   );
 }
 
-type OrgRow = { key: string; label: string; load: PlanningLoadRow[]; hours: ReturnType<typeof hoursByWeek>; low: number | null };
-
 /**
- * The person's load like the team planning (decision 2026-12-28): one row per organization, the
- * hours left per week (in the deadline's week), red with what is short when a deadline does not
- * fit; a row unfolds into its cases. Lowest = the lowest margin on the row's deadlines.
+ * The person's load exactly as their row in the team planning (decision 2026-12-28): one row per
+ * pool – each customer with an engagement, and the rest of the time (named after the own
+ * organization) – with the balance per week (green, or red when a deadline that week does not fit),
+ * time left, later and the lowest margin with its day. A row unfolds into its projects (hours per
+ * week in the deadline's week, red with what is short), a project into its cases.
  */
-function OrgWeekTable({ plans, load, today, poolName }: {
-  plans: Map<string, PoolPlan>; load: PlanningLoadRow[]; today: string; poolName: (pool: string) => string;
+function PoolWeekTable({ plans, load, pools, today, poolName }: {
+  plans: Map<string, PoolPlan>; load: PlanningLoadRow[]; pools: string[]; today: string; poolName: (pool: string) => string;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const weeks = useMemo(() => weekStarts(today, WEEKS_AHEAD), [today]);
-  const marginOf = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of plans.values()) for (const r of p.margins) for (const c of r.cases) m.set(c, r.margin);
-    return m;
-  }, [plans]);
-  const rows = useMemo<OrgRow[]>(() => {
-    const groups = new Map<string, PlanningLoadRow[]>();
-    for (const l of load) {
-      const key = l.pool_org ?? `o:${l.owner_org_id}`;
-      groups.set(key, [...(groups.get(key) ?? []), l]);
-    }
-    return [...groups].map(([key, rs]) => {
-      const first = rs[0]!;
-      const margins = rs.map((r) => marginOf.get(r.case_id)).filter((m): m is number => m !== undefined);
-      return {
-        key, load: rs, hours: hoursByWeek(rs, weeks), low: margins.length ? Math.min(...margins) : null,
-        label: first.pool_org ? poolName(first.pool_org) : first.owner_is_personal ? t("caseOrg.private") : (first.owner_org_name ?? "…"),
-      };
-    }).sort((x, y) => (x.low ?? Infinity) - (y.low ?? Infinity) || x.label.localeCompare(y.label));
-  }, [load, weeks, marginOf, poolName, t]);
-  if (rows.length === 0) return <p className="px-4 py-3 text-sm text-zinc-500">{t("planning.nothingPlanned")}</p>;
-  const total = hoursByWeek(load, weeks);
   const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const rows = pools.map((pool) => {
+    const plan = plans.get(pool)!;
+    const work = load.filter((l) => (l.pool_org ?? FREE_POOL) === pool);
+    const marginOf = new Map<string, number>();
+    for (const r of plan.margins) for (const c of r.cases) marginOf.set(c, r.margin);
+    return { pool, plan, work, marginOf, weekly: weeklyMargins(plan, weeks), low: lowestMargin(plan), hours: hoursByWeek(work, weeks) };
+  });
+  const total = weeks.map((_, i) => rows.reduce((sum, r) => sum + r.weekly[i]!, 0));
+  // Projects as in the team planning; cases outside a project per organization.
+  const groupOf = (l: PlanningLoadRow, orgs: number) =>
+    l.project_id && l.project_title ? { key: `p:${l.project_id}`, label: l.project_title, href: `/cases/${l.project_id}` }
+      : { key: `o:${l.owner_org_id}`, href: null,
+          label: orgs > 1 ? t("planning.atOrg", { org: l.owner_is_personal ? t("caseOrg.private") : (l.owner_org_name ?? "") }) : t("planning.otherCases") };
 
   return (
     <div className="overflow-x-auto px-2 py-3">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-xs text-zinc-500">
-            <th className="px-2 text-left font-normal">{t("caseOrg.label")}</th>
+            <th className="px-2 text-left font-normal" />
             <th className="px-2 text-right font-normal">{t("planning.left")}</th>
             {weeks.map((w) => (
               <th key={w} className="px-1 text-right font-normal">
@@ -134,47 +125,75 @@ function OrgWeekTable({ plans, load, today, poolName }: {
         </thead>
         <tbody className="divide-y divide-zinc-100">
           {rows.map((r) => {
-            const isOpen = open.has(r.key);
-            const cells = cellMargins(r.load, weeks, marginOf);
+            const isOpen = open.has(r.pool);
+            const orgs = new Set(r.work.filter((l) => !(l.project_id && l.project_title)).map((l) => l.owner_org_id)).size;
+            const groups = new Map<string, { label: string; href: string | null; rows: PlanningLoadRow[] }>();
+            for (const l of r.work) {
+              const g = groupOf(l, orgs);
+              groups.set(g.key, { label: g.label, href: g.href, rows: [...(groups.get(g.key)?.rows ?? []), l] });
+            }
             return (
-              <Fragment key={r.key}>
+              <Fragment key={r.pool}>
                 <tr className="hover:bg-zinc-50">
                   <td className="whitespace-nowrap px-2 py-1.5">
-                    <button type="button" onClick={() => toggle(r.key)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
-                    <button type="button" onClick={() => toggle(r.key)} className="font-medium hover:underline">{r.label}</button>
+                    <button type="button" onClick={() => toggle(r.pool)} className="mr-1 w-4 text-zinc-500" aria-expanded={isOpen}>{isOpen ? "▾" : "▸"}</button>
+                    <button type="button" onClick={() => toggle(r.pool)} className="font-medium hover:underline">{poolName(r.pool)}</button>
                   </td>
                   <td className="px-2 text-right tabular-nums text-zinc-600">{format.hoursUp(r.hours.total)}</td>
-                  {r.hours.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={cells[i]} />)}
+                  {r.weekly.map((m, i) => <td key={i} className="px-1 py-1 text-right"><WeekMargin minutes={m} /></td>)}
                   <td className="px-2 text-right tabular-nums text-zinc-500">{r.hours.later ? format.hoursUp(r.hours.later) : ""}</td>
-                  <td className="px-2 text-right">{r.low !== null && <WeekMargin minutes={r.low} />}</td>
+                  <td className="whitespace-nowrap px-2 text-right text-xs">
+                    {r.low && <span className={r.low.margin < 0 ? "text-red-700" : "text-emerald-700"}>
+                      {signed(format, r.low.margin)} h · {format.date(r.low.day)}
+                    </span>}
+                  </td>
                 </tr>
-                {isOpen && [...r.load].sort((x, y) => (x.due_date ?? "9999").localeCompare(y.due_date ?? "9999")).map((l) => {
-                  const h = hoursByWeek([l], weeks);
+                {isOpen && [...groups].map(([key, g]) => {
+                  const h = hoursByWeek(g.rows, weeks);
+                  const cm = cellMargins(g.rows, weeks, r.marginOf);
+                  const sub = `${r.pool}/${key}`;
+                  const subOpen = open.has(sub);
                   return (
-                    <tr key={l.case_id} className="bg-zinc-100/60 text-xs text-zinc-600">
-                      <td className="py-1 pl-8 pr-2">
-                        {l.title
-                          ? <Link href={`/cases/${l.case_id}`} className="text-zinc-800 hover:underline">{l.title}</Link>
-                          : <span className="italic text-zinc-500">{t("planning.caseAt", { org: r.label })}</span>}
-                        {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
-                      </td>
-                      <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
-                      {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={marginOf.get(l.case_id)} />)}
-                      <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
-                      <td />
-                    </tr>
+                    <Fragment key={key}>
+                      <tr className="bg-zinc-50/60 text-xs text-zinc-600">
+                        <td className="py-1 pl-6 pr-2">
+                          <button type="button" onClick={() => toggle(sub)} className="mr-1 w-4 text-zinc-500" aria-expanded={subOpen}>{subOpen ? "▾" : "▸"}</button>
+                          {g.href ? <Link href={g.href} className="hover:underline">{g.label}</Link> : g.label}
+                        </td>
+                        <td className="px-2 text-right tabular-nums">{format.hoursUp(h.total)}</td>
+                        {h.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={cm[i]} />)}
+                        <td className="px-2 text-right tabular-nums">{h.later ? format.hoursUp(h.later) : ""}</td>
+                        <td />
+                      </tr>
+                      {subOpen && [...g.rows].sort((x, y) => (x.due_date ?? "9999").localeCompare(y.due_date ?? "9999")).map((l) => {
+                        const ch = hoursByWeek([l], weeks);
+                        return (
+                          <tr key={l.case_id} className="bg-zinc-100/60 text-xs text-zinc-600">
+                            <td className="py-1 pl-14 pr-2">
+                              {l.title
+                                ? <Link href={`/cases/${l.case_id}`} className="text-zinc-800 hover:underline">{l.title}</Link>
+                                : <span className="italic text-zinc-500">{t("planning.caseAt", { org: l.owner_org_name ?? "" })}</span>}
+                              {l.due_date && <span className="ml-2 text-zinc-500">{format.date(l.due_date)}</span>}
+                            </td>
+                            <td className="px-2 text-right tabular-nums">{format.hoursUp(ch.total)}</td>
+                            {ch.weeks.map((m, i) => <WeekHours key={i} minutes={m} margin={r.marginOf.get(l.case_id)} />)}
+                            <td className="px-2 text-right tabular-nums">{ch.later ? format.hoursUp(ch.later) : ""}</td>
+                            <td />
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
                   );
                 })}
               </Fragment>
             );
           })}
           {rows.length > 1 && (
-            <tr className="border-t border-zinc-300 text-zinc-700">
-              <td className="px-2 py-1.5 font-medium">{t("planning.total")}</td>
-              <td className="px-2 text-right tabular-nums">{format.hoursUp(total.total)}</td>
-              {total.weeks.map((m, i) => <td key={i} className="px-1 text-right tabular-nums">{m ? format.hoursUp(m) : ""}</td>)}
-              <td className="px-2 text-right tabular-nums">{total.later ? format.hoursUp(total.later) : ""}</td>
-              <td />
+            <tr className="border-t-2 border-zinc-300 font-medium">
+              <td className="px-2 py-1.5">{t("planning.total")}</td>
+              <td className="px-2 text-right tabular-nums text-zinc-600">{format.hoursUp(rows.reduce((sum, r) => sum + r.hours.total, 0))}</td>
+              {total.map((m, i) => <td key={i} className="px-1 py-1 text-right"><WeekMargin minutes={m} /></td>)}
+              <td colSpan={2} />
             </tr>
           )}
         </tbody>
@@ -214,7 +233,8 @@ export function LoadCard({ user, org = null, poolName }: { user: string; org?: s
           </p>
         );
       })}
-      {plans && <OrgWeekTable plans={plans} load={load} today={today} poolName={poolName} />}
+      {plans && pools.length > 0 && <PoolWeekTable plans={plans} load={load} pools={pools} today={today} poolName={poolName} />}
+      {plans && pools.length === 0 && <p className="px-4 py-3 text-sm text-zinc-500">{t("planning.nothingPlanned")}</p>}
       <div className="space-y-1 border-t border-zinc-200 bg-zinc-50 px-4 py-2 text-xs text-zinc-500">
         {plans && undated.length > 0 && (
           <p>

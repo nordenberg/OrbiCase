@@ -62,18 +62,19 @@ function Status({ q }: { q: { isPending: boolean; error: { message?: string } | 
 const isPaid = (o: PlanningOrg) => ["personal_plus", "growth", "scale", "enterprise"].includes(o.plan_tier);
 
 /** Pool names: the free time, or the customer of an engagement. */
-function usePoolName(user: string) {
+/** A pool's name: the customer (starred outside the system), or – the rest of the time – the own organization. */
+function usePoolName(user: string, ownName?: string) {
   const { t } = useTranslation();
   const engagements = useEngagements({ user });
   // A customer outside the system gets a star, as in the engagements card.
   const customers = useEngagementCustomers(user).data;
   return useCallback(
     (pool: string) => {
-      if (pool === FREE_POOL) return t("planning.freeTime");
+      if (pool === FREE_POOL) return ownName || t("planning.freeTime");
       const name = engagements.data?.find((e) => e.org_id === pool)?.org_name;
       return name ? customerName(name, Boolean(customers?.find((c) => c.id === pool)?.managed)) : "…";
     },
-    [engagements.data, customers, t],
+    [engagements.data, customers, t, ownName],
   );
 }
 
@@ -108,7 +109,7 @@ function MyPlanningOn({ me, orgs }: { me: string; orgs: PlanningOrg[] }) {
   const teams = orgs.filter((o) => o.is_admin && o.has_planning && o.org_type === "business");
   // Team planning opens on my own (home) organization when I am its admin.
   const team = teams.find((o) => o.is_home) ?? teams[0];
-  const poolName = usePoolName(me);
+  const poolName = usePoolName(me, own ? (own.org_type === "personal" ? t("caseOrg.private") : own.name) : undefined);
 
   return (
     <>
@@ -179,7 +180,7 @@ function MemberView({ user, orgs }: { user: string; orgs: PlanningOrg[] }) {
   const own = orgs.find((o) => o.is_admin && o.has_planning && o.org_type === "business");
   const people = usePlanningPeople(own?.id);
   const name = people.data?.find((p) => p.user_id === user)?.display_name ?? "";
-  const poolName = usePoolName(user);
+  const poolName = usePoolName(user, own?.name);
   const me = useMe().data;
   return (
     <>

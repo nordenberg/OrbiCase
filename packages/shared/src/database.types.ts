@@ -1192,7 +1192,7 @@ isOneToOne: false
                            },
 "planning_load":
 { Args: { "p_org"?: string,"p_user": string }; Returns: {
-              "case_id": string,"due_date": string,"owner_is_personal": boolean,"owner_org_id": string,"owner_org_name": string,"pool_org": string,"priority": number,"remaining_minutes": number,"start_date": string,"title": string
+              "case_id": string,"due_date": string,"owner_is_personal": boolean,"owner_org_id": string,"owner_org_name": string,"pool_org": string,"priority": number,"project_id": string,"project_title": string,"remaining_minutes": number,"start_date": string,"title": string
             }[]
                            },
 "planning_org":
