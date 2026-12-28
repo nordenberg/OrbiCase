@@ -40,7 +40,8 @@ export function LendingCard({ me, orgs, fixedUser, defaultLender, fixedLender = 
   const people = usePlanningPeople(lender);
   const all: Person[] = lender
     ? (people.data ?? []).filter((p) => p.is_own).map((p) => ({ user_id: p.user_id, name: p.user_id === me ? t("common.you") : (p.display_name ?? t("common.unknown")) }))
-    : [{ user_id: me, name: t("common.you") }];
+    // On "My engagements" all the time is mine: no name at all.
+    : [{ user_id: me, name: myself ? "" : t("common.you") }];
   const consultants = fixedUser ? all.filter((p) => p.user_id === fixedUser) : all;
   const ids = new Set(consultants.map((p) => p.user_id));
   const q = useEngagements(lender ? {} : { user: me });
@@ -212,7 +213,7 @@ function LendingForm({ lender, consultants, preselected, onDone }: {
           return (
             <div key={r.user} className="rounded-md border border-zinc-200 bg-white p-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {single ? <span className="font-medium">{consultants[0].name}</span> : (
+                {single ? (consultants[0].name && <span className="font-medium">{consultants[0].name}</span>) : (
                   <select value={r.user} onChange={(e) => setRow(i, { user: e.target.value })} aria-label={t("lending.consultant")} className={`${INPUT} w-44 font-medium`}>
                     {left.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
                   </select>

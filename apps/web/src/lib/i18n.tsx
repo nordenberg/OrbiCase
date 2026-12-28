@@ -99,6 +99,11 @@ export function useFormat() {
 /** An error (from the database or the network) as text in the user's language. */
 export function useErrorText() {
   const { t } = useTranslation();
-  return (err: { message?: string; code?: string } | null | undefined) =>
-    t(`errors.${errorKey(err)}`, { detail: err?.message ?? "" });
+  const format = useFormat();
+  // A database error may name a day in its detail (e.g. engagement_exceeds_schedule): {{day}}.
+  return (err: { message?: string; code?: string; details?: string } | null | undefined) => {
+    const day = typeof err?.details === "string" && /^\d{4}-\d{2}-\d{2}$/.test(err.details)
+      ? `${format.weekday(err.details)} ${format.date(err.details)}` : "";
+    return t(`errors.${errorKey(err)}`, { detail: err?.message ?? "", day });
+  };
 }

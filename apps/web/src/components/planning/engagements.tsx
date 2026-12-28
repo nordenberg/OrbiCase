@@ -75,7 +75,10 @@ export function EngagementRow({ e, who, onEdit }: { e: Engagement; who: string; 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span><span className="font-medium">{who}</span>{e.name && <span className="ml-2 text-zinc-600">{t("engagementNotice.named", { name: e.name })}</span>}</span>
+        <span>
+          {who && <span className="mr-2 font-medium">{who}</span>}
+          {e.name && <span className={who ? "text-zinc-600" : "font-medium"}>{who ? t("engagementNotice.named", { name: e.name }) : e.name}</span>}
+        </span>
         <EngagementStatus e={e} />
       </div>
       <div className="mt-0.5 text-xs text-zinc-600">

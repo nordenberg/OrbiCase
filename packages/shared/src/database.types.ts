@@ -947,6 +947,9 @@ isOneToOne: false
               "id": string,"managed": boolean,"name": string
             }[]
                            },
+"engagement_minutes_on":
+{ Args: { "e": Omit<Database["public"]['Tables']["engagements"]['Row'], Database["public"]['Tables']["engagements"]['ComputedFields']>,"p_day": string }; Returns: number
+                           },
 "engagement_requests":
 { Args: Record<PropertyKey, never>; Returns: {
               "batch_id": string,"contact_email": string,"ends_on": string,"id": string,"minutes": (number)[],"name": string,"org_id": string,"org_name": string,"starts_on": string,"user_name": string,"user_org_name": string,"weeks": number
