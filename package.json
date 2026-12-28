@@ -20,6 +20,6 @@
   "devDependencies": {
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
-    "supabase": "^3.7.0"
+    "supabase": "^3.8.0"
   }
 }

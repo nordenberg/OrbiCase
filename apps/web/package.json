@@ -10,9 +10,9 @@
   },
   "dependencies": {
     "@orbicase/shared": "workspace:*",
-    "@sentry/nextjs": "^11.28.0",
+    "@sentry/nextjs": "^11.29.0",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.108.9",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-mention": "^3.35.3",
@@ -25,11 +25,11 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/suggestion": "^3.35.3",
     "browser-image-compression": "^2.0.2",
-    "i18next": "^27.2.15",
+    "i18next": "^27.2.17",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-i18next": "^18.0.4",
+    "react-i18next": "^18.0.5",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
