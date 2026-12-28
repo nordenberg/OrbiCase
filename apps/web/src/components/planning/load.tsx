@@ -261,7 +261,7 @@ export function RemainingHours({ minutes, missing }: { minutes: number; missing:
   return (
     <span title={t("planning.missingHint", { hours: format.hoursUp(missing) })}
       className="shrink-0 rounded bg-red-100 px-1 text-xs font-medium tabular-nums text-red-800">
-      {t("case.hoursValue", { hours: format.hours(minutes) })} (−{format.hoursUp(missing)})
+      {t("case.hoursValue", { hours: format.hours(minutes) })}
     </span>
   );
 }
